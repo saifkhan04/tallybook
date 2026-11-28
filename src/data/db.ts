@@ -1,5 +1,6 @@
 import { Dexie, type EntityTable } from 'dexie';
 import type { Category, Expense, Ledger, LedgerCategory, Subcategory } from '../domain/model.ts';
+import type { Recurring } from '../domain/recurring.ts';
 
 /** The local database. Each version below is a schema; never edit a shipped one, add a new version. */
 export class TallyDatabase extends Dexie {
@@ -8,6 +9,7 @@ export class TallyDatabase extends Dexie {
   ledgers!: EntityTable<Ledger, 'id'>;
   ledgerCategories!: EntityTable<LedgerCategory, 'id'>;
   expenses!: EntityTable<Expense, 'id'>;
+  recurring!: EntityTable<Recurring, 'id'>;
 
   constructor(name = 'tally') {
     super(name);
@@ -18,6 +20,20 @@ export class TallyDatabase extends Dexie {
       ledgerCategories: 'id, ledgerId, categoryId, updatedAt',
       expenses: 'id, date, ledgerCategoryId, [ledgerCategoryId+date], updatedAt',
     });
+    // v2: recurring payments, and an index to find the expenses each one added.
+    this.version(2).stores({
+      expenses: 'id, date, ledgerCategoryId, [ledgerCategoryId+date], recurringId, updatedAt',
+      recurring: 'id, ledgerCategoryId, updatedAt',
+    });
+    // v3: categories gain their repeat rule; the starter Bills and Subscriptions get theirs.
+    this.version(3).upgrade((tx) =>
+      tx
+        .table<Category>('categories')
+        .toCollection()
+        .modify((category) => {
+          category.recurring = category.name === 'Subscriptions' ? 'subscription' : category.name === 'Bills' ? 'bill' : null;
+        }),
+    );
   }
 }
 

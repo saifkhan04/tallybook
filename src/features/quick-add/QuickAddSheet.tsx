@@ -2,11 +2,14 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { addExpense } from '../../data/expenses.ts';
-import { getLedgerView, type LedgerCategoryView } from '../../data/ledgers.ts';
+import { getLedgerView } from '../../data/ledgers.ts';
+import { addRecurring } from '../../data/recurring.ts';
 import { formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
-import type { Expense, Id } from '../../domain/model.ts';
+import type { Id } from '../../domain/model.ts';
 import { displayTypedAmount, formatPence, parseAmount, pressKey, type KeypadKey } from '../../domain/money.ts';
+import { describeSchedule, repeatRule, type RecurringEvery } from '../../domain/recurring.ts';
+import { AutoHeight } from '../../ui/AutoHeight.tsx';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
@@ -21,13 +24,23 @@ export interface QuickAddSheetProps {
   ledgerId: Id;
   today: IsoDate;
   onClose: () => void;
-  onSaved?: (expense: Expense) => void;
 }
+
+const EVERY_OPTIONS: readonly { value: RecurringEvery; label: string }[] = [
+  { value: 'month', label: 'Monthly' },
+  { value: 'year', label: 'Yearly' },
+];
+
+const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const formatShortDate = (date: IsoDate) => shortDate.format(new Date(`${date}T00:00:00Z`));
 
 const TYPED_KEYS = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.']);
 
-/** The quick add sheet: amount, category, optional subcategory, date and note. */
-export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddSheetProps) {
+/**
+ * The quick add sheet: amount, category, optional subcategory, date, note, and
+ * Repeat, which turns the expense into a monthly or yearly recurring payment.
+ */
+export function QuickAddSheet({ ledgerId, today, onClose }: QuickAddSheetProps) {
   const db = getDatabase();
   const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
 
@@ -36,17 +49,34 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
   const [subcategoryId, setSubcategoryId] = useState<Id | null>(null);
   const [date, setDate] = useState<IsoDate>(today);
   const [note, setNote] = useState('');
+  const [repeatChosen, setRepeatChosen] = useState(false);
+  const [every, setEvery] = useState<RecurringEvery>('month');
+  const [endDate, setEndDate] = useState<IsoDate | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const amount = parseAmount(amountText) ?? 0;
   const selected = view?.categories.find((c) => c.ledgerCategory.id === ledgerCategoryId);
-  const canSave = amount > 0 && selected !== undefined && !saving;
+  // Subscriptions always repeat, bills repeat if chosen, other categories never do.
+  const rule = selected ? repeatRule(selected.category) : 'never';
+  const repeating = rule === 'always' || (rule === 'optional' && repeatChosen);
+  const endsBeforeStart = repeating && endDate !== null && endDate < date;
+  const canSave = amount > 0 && selected !== undefined && !saving && !endsBeforeStart;
 
-  // Keeps showing the last category's subcategories while the row slides shut.
+  // The category grid swaps to the chosen category's subcategories in the same
+  // space, like picking a category and then a subcategory. "Back" shows the grid.
+  const [picking, setPicking] = useState(true);
   const hasSubcategories = selected !== undefined && selected.subcategories.length > 0;
-  const [shown, setShown] = useState<LedgerCategoryView | undefined>(undefined);
-  if (hasSubcategories && shown !== selected) setShown(selected);
+  const showGrid = picking || !hasSubcategories;
+
+  const chooseCategory = (id: Id, alreadyChosen: boolean) => {
+    setLedgerCategoryId(id);
+    setPicking(false);
+    if (!alreadyChosen) {
+      setSubcategoryId(null);
+      setRepeatChosen(false);
+    }
+  };
 
   const press = (key: KeypadKey) => setAmountText((text) => pressKey(text, key));
 
@@ -66,12 +96,12 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
     setSaving(true);
     setError(null);
     try {
-      const expense = await addExpense(
-        db,
-        { ledgerCategoryId: selected.ledgerCategory.id, subcategoryId, amount, date, note: cleanNote(note) },
-        new Date(),
-      );
-      onSaved?.(expense);
+      const base = { ledgerCategoryId: selected.ledgerCategory.id, subcategoryId, amount, note: cleanNote(note) };
+      if (repeating) {
+        await addRecurring(db, { ...base, every, startDate: date, endDate }, today, new Date());
+      } else {
+        await addExpense(db, { ...base, date }, new Date());
+      }
       onClose();
     } catch {
       setError("Couldn't save. Please try again.");
@@ -92,63 +122,68 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
       </header>
 
       <p className={styles.amount} aria-live="polite" aria-label={`Amount: ${displayTypedAmount(amountText)}`}>
-        {displayTypedAmount(amountText)}
+        <span className={amountText === '' ? styles.amountEmpty : undefined}>{displayTypedAmount(amountText)}</span>
+        <span className={styles.caret} aria-hidden="true" />
       </p>
 
-      <div role="group" aria-labelledby="qa-category" className={styles.group}>
-        <p id="qa-category" className={styles.label}>
-          Category
-        </p>
-        <div className={styles.scroller}>
-          <div className={styles.categories}>
+      <AutoHeight>
+        {showGrid ? (
+          <div role="group" aria-label="Category" className={styles.grid} key="grid">
             {view?.categories.map(({ ledgerCategory, category }) => {
               const on = ledgerCategory.id === ledgerCategoryId;
               return (
                 <HapticButton
                   key={ledgerCategory.id}
                   aria-pressed={on}
-                  className={`${styles.categoryChip} ${on ? styles.on : ''}`}
+                  className={`${styles.tile} ${on ? styles.on : ''}`}
                   style={categoryStyle(category.colour)}
-                  onClick={() => {
-                    setLedgerCategoryId(ledgerCategory.id);
-                    if (!on) setSubcategoryId(null);
-                  }}
+                  onClick={() => chooseCategory(ledgerCategory.id, on)}
                 >
-                  <CategoryIcon icon={category.icon} colour={category.colour} size="small" />
-                  {category.name}
+                  <CategoryIcon icon={category.icon} colour={category.colour} />
+                  <span className={styles.tileName}>{category.name}</span>
                 </HapticButton>
               );
             })}
           </div>
-        </div>
-      </div>
-
-      <div className={`${styles.reveal} ${hasSubcategories ? styles.open : ''}`} inert={!hasSubcategories}>
-        <div className={styles.revealInner}>
-          {shown && (
-            <div role="group" aria-labelledby="qa-subcategory" className={styles.group}>
+        ) : (
+          selected && (
+            <div className={styles.subView} key={selected.ledgerCategory.id}>
               <p id="qa-subcategory" className={styles.label}>
                 Subcategory <span className={styles.optional}>(optional)</span>
               </p>
-              <div className={styles.subcategories} style={categoryStyle(shown.category.colour)}>
-                {shown.subcategories.map((sub) => {
-                  const on = sub.id === subcategoryId;
-                  return (
-                    <HapticButton
-                      key={sub.id}
-                      aria-pressed={on}
-                      className={`${styles.subChip} ${on ? styles.on : ''}`}
-                      onClick={() => setSubcategoryId(on ? null : sub.id)}
-                    >
-                      {sub.name}
-                    </HapticButton>
-                  );
-                })}
+              <div
+                role="group"
+                aria-labelledby="qa-subcategory"
+                className={styles.subcategories}
+                style={categoryStyle(selected.category.colour)}
+              >
+              <HapticButton
+                aria-label={`Change category (now ${selected.category.name})`}
+                className={styles.backChip}
+                onClick={() => setPicking(true)}
+              >
+                <Icon name="chevron-left" size={16} strokeWidth={2.5} />
+                <CategoryIcon icon={selected.category.icon} colour={selected.category.colour} size="tiny" />
+                {selected.category.name}
+              </HapticButton>
+              {selected.subcategories.map((sub) => {
+                const on = sub.id === subcategoryId;
+                return (
+                  <HapticButton
+                    key={sub.id}
+                    aria-pressed={on}
+                    className={`${styles.subChip} ${on ? styles.on : ''}`}
+                    onClick={() => setSubcategoryId(on ? null : sub.id)}
+                  >
+                    {sub.name}
+                  </HapticButton>
+                );
+              })}
               </div>
             </div>
-          )}
-        </div>
-      </div>
+          )
+        )}
+      </AutoHeight>
 
       <div className={styles.row}>
         <label className={styles.dateButton}>
@@ -165,6 +200,16 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
             }}
           />
         </label>
+        {rule === 'optional' && (
+          <HapticButton
+            className={`${styles.repeatButton} ${repeating ? styles.repeatOn : ''}`}
+            aria-pressed={repeating}
+            onClick={() => setRepeatChosen(!repeatChosen)}
+          >
+            <Icon name="repeat" size={18} />
+            Repeat
+          </HapticButton>
+        )}
         <label className={styles.note}>
           <Icon name="pencil" size={16} />
           <span className={styles.visuallyHidden}>Note</span>
@@ -179,8 +224,47 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
         </label>
       </div>
 
+      <div className={`${styles.reveal} ${repeating ? styles.open : ''}`} inert={!repeating}>
+        <div className={styles.revealInner}>
+          <div className={styles.repeatPanel}>
+            <div className={styles.repeatControls}>
+              <div role="group" aria-label="How often" className={styles.segmented}>
+                {EVERY_OPTIONS.map((option) => (
+                  <HapticButton
+                    key={option.value}
+                    aria-pressed={every === option.value}
+                    className={`${styles.segment} ${every === option.value ? styles.segmentOn : ''}`}
+                    onClick={() => setEvery(option.value)}
+                  >
+                    {option.label}
+                  </HapticButton>
+                ))}
+              </div>
+              <label className={styles.endsButton}>
+                <span className={styles.endsLabel}>Ends</span>
+                <strong>{endDate === null ? 'Never' : formatShortDate(endDate)}</strong>
+                <Icon name="chevron-down" size={14} strokeWidth={2.5} />
+                <span className={styles.visuallyHidden}>End date</span>
+                <input
+                  type="date"
+                  className={styles.dateInput}
+                  value={endDate ?? ''}
+                  min={date}
+                  onChange={(event) => setEndDate(isIsoDate(event.target.value) ? event.target.value : null)}
+                />
+              </label>
+            </div>
+            {endsBeforeStart && (
+              <p className={styles.repeatWarning} role="alert">
+                The end date is before the first payment.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
       <div className={styles.bottom}>
-        <Keypad onPress={press} />
+        <Keypad onPress={press} className={styles.keys} />
 
         {error && (
           <p className={styles.error} role="alert">
@@ -188,8 +272,14 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
           </p>
         )}
 
-        <HapticButton className={styles.save} disabled={!canSave} onClick={() => void save()}>
-          {amount > 0 ? `Save ${formatPence(amount)}` : 'Save'}
+        <HapticButton
+          wrapClassName={styles.saveWrap}
+          className={styles.save}
+          disabled={!canSave}
+          onClick={() => void save()}
+        >
+          {amount > 0 ? `Add ${formatPence(amount)}` : 'Add'}
+          {repeating && amount > 0 && ` ${describeSchedule(every, date)}`}
         </HapticButton>
       </div>
     </div>

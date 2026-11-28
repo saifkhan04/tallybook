@@ -1,10 +1,17 @@
 .badge {
+  position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: var(--tint);
   color: var(--ink);
+}
+
+.tiny {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
 }
 
 .small {
@@ -17,4 +24,19 @@
   width: 40px;
   height: 40px;
   border-radius: 13px;
+}
+
+.repeat {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 2px solid var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }

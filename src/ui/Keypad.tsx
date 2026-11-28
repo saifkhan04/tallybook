@@ -7,12 +7,14 @@ const KEYS: readonly KeypadKey[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9',
 
 export interface KeypadProps {
   onPress: (key: KeypadKey) => void;
+  /** Sets the keypad's size; the four rows of keys share its height. */
+  className?: string | undefined;
 }
 
 /** The on-screen number pad for typing amounts. Every key gives a light haptic tap. */
-export function Keypad({ onPress }: KeypadProps) {
+export function Keypad({ onPress, className }: KeypadProps) {
   return (
-    <div className={styles.keypad}>
+    <div className={`${styles.keypad} ${className ?? ''}`}>
       {KEYS.map((key) => (
         <HapticButton
           key={key}

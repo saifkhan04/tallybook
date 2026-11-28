@@ -31,6 +31,9 @@ export interface SyncFields {
   deletedAt: string | null;
 }
 
+/** What a recurring payment is: a bill (rent, phone) or a subscription (ChatGPT, iCloud). */
+export type RecurringKind = 'bill' | 'subscription';
+
 export interface Category extends SyncFields {
   id: Id;
   name: string;
@@ -38,6 +41,13 @@ export interface Category extends SyncFields {
   colour: CategoryColour;
   sortOrder: number;
   archived: boolean;
+  /**
+   * Whether expenses in this category repeat:
+   * - 'subscription': always recurring (a subscription is recurring by definition);
+   * - 'bill': one-off or recurring, the user's choice;
+   * - null: never recurring.
+   */
+  recurring: RecurringKind | null;
 }
 
 export interface Subcategory extends SyncFields {

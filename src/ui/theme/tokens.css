@@ -22,6 +22,8 @@
   --link: #4f46e5;
   --accent: #4f46e5;
   --on-accent: #ffffff;
+  --accent-soft: #eeedfe;
+  --accent-soft-text: #3730a3;
   --hero: #4f46e5;
   --on-hero: #ffffff;
   --on-hero-2: #e0defc;
@@ -74,6 +76,8 @@
   --text-2: #aba8d6;
   --link: #a5b4fc;
   --on-ink: #16161d;
+  --accent-soft: rgba(129, 140, 248, 0.16);
+  --accent-soft-text: #c7d2fe;
 
   --cat-indigo-ink: #818cf8;
   --cat-indigo-tint: rgba(129, 140, 248, 0.22);

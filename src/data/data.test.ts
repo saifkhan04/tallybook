@@ -51,6 +51,13 @@ describe('seedIfEmpty', () => {
   it('saves the whole starter category list with sync fields', async () => {
     const categories = await db.categories.toArray();
     expect(categories).toHaveLength(20);
+    const recurring = [...categories]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .filter((c) => c.recurring !== null).map((c) => [c.name, c.recurring]);
+    expect(recurring).toEqual([
+      ['Bills', 'bill'],
+      ['Subscriptions', 'subscription'],
+    ]);
     expect(categories[0]).toMatchObject({ ownerId: null, deletedAt: null, updatedAt: now.toISOString() });
   });
 
