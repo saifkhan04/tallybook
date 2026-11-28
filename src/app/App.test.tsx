@@ -1,11 +1,15 @@
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
+import { createBackup } from '../data/backup.ts';
 import { getDatabase } from '../data/db.ts';
 import App from './App.tsx';
 
+const tabs = () => within(screen.getByRole('navigation', { name: 'Tabs' }));
+
 afterEach(async () => {
   cleanup();
+  window.history.replaceState(null, '', '/');
   const db = getDatabase();
   await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
 });
@@ -174,4 +178,42 @@ it('switches ledger from the home title and adds to that ledger by default', asy
   fireEvent.change(ledger, { target: { value: everydayOption.value } });
   expect(await sheet.findByRole('button', { name: /Food on the go/ })).toBeTruthy();
   expect(sheet.queryByRole('button', { name: /Gifts/ })).toBeNull();
+});
+
+it('opens Backup and restore from the Settings tab and checks a file before restoring', async () => {
+  render(<App />);
+  fireEvent.click(await within(await screen.findByRole('navigation', { name: 'Tabs' })).findByRole('button', { name: 'Settings' }));
+  expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeTruthy();
+  expect(tabs().getByRole('button', { name: 'Settings' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByText('No backup yet')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: /Backup and restore/ }));
+  expect(await screen.findByRole('heading', { name: 'Backup and restore', level: 1 })).toBeTruthy();
+  expect(window.location.pathname).toBe('/settings/backup');
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+  // A file that isn't a backup changes nothing.
+  await act(async () => {
+    fireEvent.change(input, { target: { files: [new File(['hello'], 'notes.txt')] } });
+  });
+  expect((await screen.findByRole('alert')).textContent).toBe("This file isn't a Tally backup.");
+
+  // A real backup is summarised and needs confirming.
+  const db = getDatabase();
+  const backup = await createBackup(db, new Date('2026-11-20T09:30:00Z'));
+  await act(async () => {
+    fireEvent.change(input, { target: { files: [new File([JSON.stringify(backup)], 'tally-backup.json')] } });
+  });
+  const confirm = within(await screen.findByRole('dialog', { name: 'Restore this backup?' }));
+  expect(confirm.getByText('4 ledgers')).toBeTruthy();
+  expect(confirm.getByText('0 expenses')).toBeTruthy();
+  fireEvent.click(confirm.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await db.ledgers.count()).toBe(4);
+
+  // The back button returns to Settings, and the Home tab to home.
+  fireEvent.click(screen.getByRole('button', { name: 'Settings', current: false }));
+  expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeTruthy();
+  fireEvent.click(tabs().getByRole('button', { name: 'Home' }));
+  expect(await screen.findByRole('heading', { name: 'Everyday', level: 1 })).toBeTruthy();
 });

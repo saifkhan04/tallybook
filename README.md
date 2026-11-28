@@ -84,7 +84,7 @@ When installed to the Home Screen, iOS only lets the page fill the whole screen 
 ├── src/
 │   ├── app/       App shell: root component, routing, providers, tab bar
 │   ├── features/  One folder per feature (screens, components, hooks)
-│   ├── data/      Local database, sync, Supabase client, import, backup, export
+│   ├── data/      Local database, sync, Supabase client, backup, export
 │   ├── domain/    Pure business logic and types (no React, no I/O)
 │   ├── ui/        Shared components and design tokens
 │   ├── main.tsx   Entry point
