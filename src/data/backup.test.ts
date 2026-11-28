@@ -1,7 +1,7 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CURRENT_SCHEMA_VERSION, summariseBackup } from '../domain/backup.ts';
+import { BACKUP_TABLES, CURRENT_SCHEMA_VERSION, summariseBackup } from '../domain/backup.ts';
 import { createBackup, readBackup, restoreBackup } from './backup.ts';
 import { TallyDatabase } from './db.ts';
 import { addExpense } from './expenses.ts';
@@ -52,14 +52,14 @@ describe('backup and restore', () => {
   it('restores every row, deleted ones included, through a JSON file', async () => {
     const { gone } = await addSampleData(source);
     const backup = await createBackup(source, now);
-    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 4, createdAt: now.toISOString() });
+    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 5, createdAt: now.toISOString() });
 
     const parsed = readBackup(target, JSON.stringify(backup));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     await restoreBackup(target, parsed.backup);
 
-    for (const table of ['categories', 'subcategories', 'ledgers', 'ledgerCategories', 'recurring', 'expenses'] as const) {
+    for (const table of BACKUP_TABLES) {
       expect(sortById(await target.table(table).toArray())).toEqual(sortById(await source.table(table).toArray()));
     }
     expect((await target.expenses.get(gone.id))?.deletedAt).toBe(now.toISOString());

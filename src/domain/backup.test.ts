@@ -6,7 +6,7 @@ const sync = { ownerId: null, updatedAt: '2026-11-28T09:30:00.000Z', deletedAt: 
 function sample(): Backup {
   return {
     format: 'tally-backup',
-    schemaVersion: 4,
+    schemaVersion: 5,
     createdAt: '2026-11-28T09:30:00.000Z',
     tables: {
       categories: [{ id: 'c1', name: 'Groceries', icon: 'cart', colour: 'green', sortOrder: 0, archived: false, recurring: null, ...sync }],
@@ -15,6 +15,7 @@ function sample(): Backup {
         { id: 'l1', name: 'Everyday', icon: 'wallet', colour: 'indigo', period: 'month', currency: 'GBP', sortOrder: 0, archived: false, ...sync },
       ],
       ledgerCategories: [{ id: 'lc1', ledgerId: 'l1', categoryId: 'c1', sortOrder: 0, ...sync }],
+      budgets: [{ id: 'b1', ledgerCategoryId: 'lc1', startsFrom: '2026-01', amount: 20000, ...sync }],
       recurring: [],
       expenses: [
         { id: 'e1', ledgerCategoryId: 'lc1', subcategoryId: 's1', amount: 1250, date: '2026-11-20', note: null, recurringId: null, ...sync },
@@ -24,8 +25,8 @@ function sample(): Backup {
   };
 }
 
-const parse = (value: unknown, version = 4) => parseBackup(typeof value === 'string' ? value : JSON.stringify(value), version);
-const problem = (value: unknown, version = 4) => {
+const parse = (value: unknown, version = 5) => parseBackup(typeof value === 'string' ? value : JSON.stringify(value), version);
+const problem = (value: unknown, version = 5) => {
   const result = parse(value, version);
   return result.ok ? null : result.problem;
 };
@@ -44,9 +45,21 @@ describe('parseBackup', () => {
   });
 
   it('rejects backups from a newer or too old schema', () => {
-    expect(problem({ ...sample(), schemaVersion: 5 })).toBe('newer-version');
+    expect(problem({ ...sample(), schemaVersion: 6 })).toBe('newer-version');
     expect(problem({ ...sample(), schemaVersion: 3 })).toBe('older-version');
-    expect(problem({ ...sample(), schemaVersion: 5 }, 5)).toBeNull();
+    expect(problem({ ...sample(), schemaVersion: 6 }, 6)).toBeNull();
+  });
+
+  it('upgrades a version 4 backup, which has no budgets', () => {
+    const old = sample() as unknown as { schemaVersion: number; tables: Record<string, unknown> };
+    old.schemaVersion = 4;
+    delete old.tables['budgets'];
+    const result = parse(old);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.backup.schemaVersion).toBe(5);
+      expect(result.backup.tables.budgets).toEqual([]);
+    }
   });
 
   it('rejects damaged backups', () => {
@@ -61,6 +74,10 @@ describe('parseBackup', () => {
     const badDate = sample();
     badDate.tables.expenses[0]!.date = '2026-02-30';
     expect(problem(badDate)).toBe('damaged');
+
+    const badBudget = sample();
+    badBudget.tables.budgets[0]!.startsFrom = '2026-13';
+    expect(problem(badBudget)).toBe('damaged');
 
     const noId = sample() as unknown as { tables: { ledgers: Record<string, unknown>[] } };
     delete noId.tables.ledgers[0]!['id'];

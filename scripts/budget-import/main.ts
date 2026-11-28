@@ -1,15 +1,17 @@
 // Turns Budget's portable .xlsx export into a Tally backup file, which is then
 // restored on the phone (Settings > Backup and restore).
 //
-//   npm run budget-to-tally -- [export.xlsx] [backup.json]
+//   npm run budget-to-tally -- [export.xlsx] [backup.json] [budgets.md]
 //
-// Defaults: ~/Desktop/Budget.xlsx in, ~/Desktop/tally-backup-from-budget.json out.
+// Defaults: ~/Desktop/Budget.xlsx in, ~/Desktop/tally-backup-from-budget.json out,
+// and starting budgets from notes/budgets.md when that file exists.
 // The output must be outside the repo, so real data is never committed.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseBudgetsFile } from './budgetsFile.ts';
 import { convertBudget, type ConversionReport } from './convert.ts';
 import { readXlsx } from './xlsx.ts';
 
@@ -31,19 +33,26 @@ function printReport(report: ConversionReport): void {
       `  ${s.kind.padEnd(12)} ${s.name.padEnd(28)} ${pounds(s.amount).padStart(9)} every ${s.every}, from ${s.startDate}, ${ends}, ${s.payments} past payments${missed}`,
     );
   }
+  console.log(`Budgets (${report.budgets.length}):`);
+  for (const b of report.budgets) console.log(`  ${b.ledger.padEnd(9)} from ${b.startsFrom.padEnd(7)} ${pounds(b.total).padStart(11)}`);
   console.log(`Skipped: ${report.skippedIncome} income, ${report.skippedIgnored} marked as ignored.`);
 }
 
 async function main(): Promise<number> {
-  const [input = resolve(homedir(), 'Desktop/Budget.xlsx'), output = resolve(homedir(), 'Desktop/tally-backup-from-budget.json')] =
-    process.argv.slice(2);
+  const [
+    input = resolve(homedir(), 'Desktop/Budget.xlsx'),
+    output = resolve(homedir(), 'Desktop/tally-backup-from-budget.json'),
+    budgetsPath = resolve(repoRoot, 'notes/budgets.md'),
+  ] = process.argv.slice(2);
   const outputPath = resolve(output);
   if (!relative(repoRoot, outputPath).startsWith('..')) {
     console.error(`Write the backup outside the repo (real data must never be committed): ${outputPath}`);
     return 1;
   }
 
-  const { backup, report } = await convertBudget(readXlsx(readFileSync(resolve(input))), new Date());
+  const budgets = existsSync(budgetsPath) ? parseBudgetsFile(readFileSync(budgetsPath, 'utf8')) : [];
+  if (budgets.length === 0) console.log(`No starting budgets (${budgetsPath} not found or empty).`);
+  const { backup, report } = await convertBudget(readXlsx(readFileSync(resolve(input))), new Date(), budgets);
   printReport(report);
   if (report.problems.length > 0) {
     console.error(`\n${report.problems.length} problem(s), so no backup was written:`);
