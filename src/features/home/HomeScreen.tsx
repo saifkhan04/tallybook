@@ -34,14 +34,26 @@ export interface HomeScreenProps {
  */
 export function HomeScreen({ ledgerId, today, onSwitchLedger, onSetBudget }: HomeScreenProps) {
   const db = getDatabase();
-  const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
-  const period = view ? periodContaining(view.ledger.period, today) : undefined;
-  const expenses = useLiveQuery(
-    () => (period ? listExpensesBetween(db, ledgerId, period.first, period.last) : undefined),
-    [db, ledgerId, period?.first, period?.last],
-  );
-  const recurring = useLiveQuery(() => listRecurring(db), [db]);
-  const budgets = useLiveQuery(() => listLedgerBudgets(db, ledgerId), [db, ledgerId]);
+  // Everything home shows comes from one query, so switching ledger swaps it
+  // all at once: the old ledger stays on screen until the new one is ready,
+  // instead of mixing the two for a moment.
+  const data = useLiveQuery(async () => {
+    const view = await getLedgerView(db, ledgerId);
+    if (!view) return undefined;
+    const period = periodContaining(view.ledger.period, today);
+    const [expenses, budgets, recurring] = await Promise.all([
+      listExpensesBetween(db, ledgerId, period.first, period.last),
+      listLedgerBudgets(db, ledgerId),
+      listRecurring(db),
+    ]);
+    return { ledgerId, view, period, expenses, budgets, recurring };
+  }, [db, ledgerId, today]);
+  const view = data?.view;
+  const period = data?.period;
+  const expenses = data?.expenses;
+  const budgets = data?.budgets;
+  const recurring = data?.recurring;
+  const shownLedgerId = data?.ledgerId ?? ledgerId;
   const [promptHidden, setPromptHidden] = useState(() => new Set<Id>());
   const recurringById = new Map(recurring?.map((r) => [r.id, r]));
 
@@ -59,10 +71,11 @@ export function HomeScreen({ ledgerId, today, onSwitchLedger, onSetBudget }: Hom
   const nextLabel = ledgerPeriod === 'month' ? formatMonth(nextKey).split(' ')[0]! : nextKey;
   const thisMonth = monthOf(today);
   const spentThisMonth = sumPence((expenses ?? []).filter((e) => monthOf(e.date) === thisMonth).map((e) => e.amount));
-  const showPrompt = budget === 0 && !promptHidden.has(ledgerId) && !isBudgetPromptHidden(ledgerId);
+  const showPrompt = budget === 0 && !promptHidden.has(shownLedgerId) && !isBudgetPromptHidden(shownLedgerId);
 
   return (
-    <main className={styles.home}>
+    // A new key when the ledger changes replays a short fade-in.
+    <main key={shownLedgerId} className={styles.home}>
       <header className={styles.header}>
         <h1 className={styles.title}>
           <HapticButton
@@ -95,8 +108,8 @@ export function HomeScreen({ ledgerId, today, onSwitchLedger, onSetBudget }: Hom
         <NoBudgetCard
           onSetBudget={onSetBudget}
           onNotNow={() => {
-            hideBudgetPrompt(ledgerId);
-            setPromptHidden((hidden) => new Set(hidden).add(ledgerId));
+            hideBudgetPrompt(shownLedgerId);
+            setPromptHidden((hidden) => new Set(hidden).add(shownLedgerId));
           }}
         />
       )}
