@@ -198,6 +198,29 @@ describe('editing expenses', () => {
     expect(await db.expenses.count()).toBe(1);
   });
 
+  it('moves an expense to another ledger, as the same expense', async () => {
+    const [everydayLedger, life] = await listLedgers(db);
+    const view = (await getLedgerView(db, everydayLedger!.id))!;
+    const lifeView = (await getLedgerView(db, life!.id))!;
+    const gifts = lifeView.categories.find((c) => c.category.name === 'Gifts')!;
+    const saved = await addExpense(
+      db,
+      { ledgerCategoryId: view.categories[2]!.ledgerCategory.id, subcategoryId: null, amount: 4000, date: '2026-11-20', note: 'Flowers' },
+      now,
+    );
+
+    await updateExpense(
+      db,
+      saved.id,
+      { ledgerCategoryId: gifts.ledgerCategory.id, subcategoryId: null, amount: 4000, date: '2026-11-20', note: 'Flowers' },
+      now,
+    );
+
+    expect(await listMonthExpenses(db, everydayLedger!.id, '2026-11')).toEqual([]);
+    expect((await listMonthExpenses(db, life!.id, '2026-11')).map((e) => e.id)).toEqual([saved.id]);
+    expect(await db.expenses.count()).toBe(1);
+  });
+
   it('refuses invalid changes and deleted expenses', async () => {
     const view = await everyday();
     const lc = view.categories[0]!.ledgerCategory.id;
