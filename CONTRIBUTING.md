@@ -46,4 +46,5 @@ Optional summary of what changed and why, 3-4 lines at most.
 - **Tests:** cover domain rules, data and sync logic; keep UI tests light.
 - **iOS layout:** follow the [iOS PWA layout rule](README.md#ios-pwa-layout-rule); never lock document scrolling.
 - **Secrets:** never commit `.env` files or service keys. Share a `.env.example` with placeholder values instead.
+- **No real data:** never commit real financial data such as bank or expense-app exports. Tests and fixtures use made-up sample data.
 - **Personal files:** keep personal notes and working files out of the repo by ignoring them locally in `.git/info/exclude`, not in `.gitignore`.

@@ -97,3 +97,7 @@ Dependencies point one way: `app → features → data → domain`, with `ui` sh
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, branch naming, Conventional Commits, pull request and code guidelines. AI coding agents also follow [AGENTS.md](AGENTS.md).
+
+## License
+
+[MIT](LICENSE)
