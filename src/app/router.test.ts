@@ -6,6 +6,7 @@ describe('screenFor', () => {
     expect(screenFor('/')).toEqual({ name: 'home' });
     expect(screenFor('/?ledger=abc')).toEqual({ name: 'home' });
     expect(screenFor('/transactions')).toEqual({ name: 'transactions' });
+    expect(screenFor('/reports')).toEqual({ name: 'reports' });
     expect(screenFor('/settings')).toEqual({ name: 'settings' });
     expect(screenFor('/settings/backup')).toEqual({ name: 'backup' });
     expect(screenFor('/settings/recurring')).toEqual({ name: 'recurring' });
@@ -17,7 +18,14 @@ describe('screenFor', () => {
       name: 'category',
       ledgerCategoryId: 'lc-1',
       period: '2026-10',
+      from: 'home',
     });
-    expect(screenFor('/category/lc-1')).toEqual({ name: 'category', ledgerCategoryId: 'lc-1', period: null });
+    expect(screenFor(paths.category('lc-1', '2026', 'reports'))).toEqual({
+      name: 'category',
+      ledgerCategoryId: 'lc-1',
+      period: '2026',
+      from: 'reports',
+    });
+    expect(screenFor('/category/lc-1')).toEqual({ name: 'category', ledgerCategoryId: 'lc-1', period: null, from: 'home' });
   });
 });

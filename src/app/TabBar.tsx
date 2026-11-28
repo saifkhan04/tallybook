@@ -17,17 +17,17 @@ interface Tab {
   screens: readonly Screen['name'][];
 }
 
-const HOME: Tab = { label: 'Home', icon: 'home', path: paths.home, screens: ['home', 'category'] };
+const HOME: Tab = { label: 'Home', icon: 'home', path: paths.home, screens: ['home'] };
 const TRANSACTIONS: Tab = { label: 'Transactions', icon: 'list', path: paths.transactions, screens: ['transactions'] };
+const REPORTS: Tab = { label: 'Reports', icon: 'chart', path: paths.reports, screens: ['reports'] };
 const SETTINGS: Tab = { label: 'Settings', icon: 'settings', path: paths.settings, screens: ['settings', 'backup', 'recurring'] };
 
-/**
- * The tab bar fixed at the bottom, with the + button in the middle. The slot
- * after it is kept for Reports, so the tabs don't move when it arrives.
- */
+/** The tab bar fixed at the bottom, with the + button in the middle. */
 export function TabBar({ screen, onAdd }: TabBarProps) {
   const tab = (t: Tab) => {
-    const current = t.screens.includes(screen.name);
+    // A category belongs to the tab it was opened from.
+    const current =
+      t.screens.includes(screen.name) || (screen.name === 'category' && (screen.from === 'reports' ? t === REPORTS : t === HOME));
     return (
       <HapticButton
         className={`${styles.tab} ${current ? styles.current : ''}`}
@@ -45,7 +45,7 @@ export function TabBar({ screen, onAdd }: TabBarProps) {
       {tab(HOME)}
       {tab(TRANSACTIONS)}
       <AddButton wrapClassName={styles.add} onClick={onAdd} />
-      <span aria-hidden="true" />
+      {tab(REPORTS)}
       {tab(SETTINGS)}
     </nav>
   );

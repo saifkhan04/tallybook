@@ -4,21 +4,31 @@ import { useSyncExternalStore } from 'react';
 export type Screen =
   | { name: 'home' }
   | { name: 'transactions' }
+  | { name: 'reports' }
   | { name: 'settings' }
   | { name: 'backup' }
   | { name: 'recurring' }
-  /** One category in a ledger, for a month (or year) given as a period key, or the current one. */
-  | { name: 'category'; ledgerCategoryId: string; period: string | null };
+  /**
+   * One category in a ledger, for a month (or year) given as a period key, or
+   * the current one. `from` is the tab it was opened from, where Back returns.
+   */
+  | { name: 'category'; ledgerCategoryId: string; period: string | null; from: CategoryFrom };
+
+/** Where a category was opened from: home's tiles or Reports. */
+export type CategoryFrom = 'home' | 'reports';
 
 /** The URL for each screen. */
 export const paths = {
   home: '/',
   transactions: '/transactions',
+  reports: '/reports',
   settings: '/settings',
   backup: '/settings/backup',
   recurring: '/settings/recurring',
-  category: (ledgerCategoryId: string, period: string) =>
-    `/category/${encodeURIComponent(ledgerCategoryId)}?period=${encodeURIComponent(period)}`,
+  category: (ledgerCategoryId: string, period: string, from: CategoryFrom = 'home') =>
+    `/category/${encodeURIComponent(ledgerCategoryId)}?period=${encodeURIComponent(period)}${
+      from === 'home' ? '' : `&from=${from}`
+    }`,
 };
 
 const CHANGE = 'tally:navigate';
@@ -38,6 +48,7 @@ const currentLocation = () => window.location.pathname + window.location.search;
 export function screenFor(location: string): Screen {
   const url = new URL(location, 'http://tally.local');
   if (url.pathname === paths.transactions) return { name: 'transactions' };
+  if (url.pathname === paths.reports) return { name: 'reports' };
   if (url.pathname === paths.settings) return { name: 'settings' };
   if (url.pathname === paths.backup) return { name: 'backup' };
   if (url.pathname === paths.recurring) return { name: 'recurring' };
@@ -47,6 +58,7 @@ export function screenFor(location: string): Screen {
       name: 'category',
       ledgerCategoryId: decodeURIComponent(category[1]!),
       period: url.searchParams.get('period'),
+      from: url.searchParams.get('from') === 'reports' ? 'reports' : 'home',
     };
   }
   return { name: 'home' };

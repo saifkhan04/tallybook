@@ -26,6 +26,11 @@ export function formatPence(amount: Pence): string {
   return gbp.format(amount / 100);
 }
 
+/** Whole pounds without pence when there are none: "£1,600" or "£64.99". */
+export function formatPounds(amount: Pence): string {
+  return amount % 100 === 0 ? `£${(amount / 100).toLocaleString('en-GB')}` : formatPence(amount);
+}
+
 export type KeypadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '.' | 'delete';
 
 /**

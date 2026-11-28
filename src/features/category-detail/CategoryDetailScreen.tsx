@@ -1,5 +1,4 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { CSSProperties } from 'react';
 import { listLedgerBudgets } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { firstCategoryExpenseDate, listCategoryExpenses } from '../../data/expenses.ts';
@@ -17,8 +16,9 @@ import { monthBars, monthsEnding, monthsOfYear, subcategorySplit } from '../../d
 import { formatDay, monthOf, type IsoDate } from '../../domain/dates.ts';
 import { describeExpense, groupByDay } from '../../domain/expense.ts';
 import type { Expense, Id } from '../../domain/model.ts';
-import { formatPence, sumPence, type Pence } from '../../domain/money.ts';
+import { formatPence, formatPounds, sumPence } from '../../domain/money.ts';
 import { periodOfKey } from '../../domain/period.ts';
+import { BarChart, ChartLegend } from '../../ui/BarChart.tsx';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
 import { ExpenseList } from '../../ui/ExpenseList.tsx';
@@ -31,18 +31,21 @@ export interface CategoryDetailScreenProps {
   /** The month (or year) to show, or null for the current one. */
   period: PeriodKey | null;
   today: IsoDate;
+  /** The Back button's label, or null for the ledger's name. */
+  backLabel: string | null;
   onBack: () => void;
   onChangePeriod: (period: PeriodKey) => void;
   onEditExpense: (expense: Expense, ledgerId: Id) => void;
   onDeleteExpense: (expense: Expense) => void;
+  /** Opens Transactions filtered to this ledger, period and category. */
+  onSeeAll: (ledgerId: Id, period: PeriodKey, categoryId: Id) => void;
 }
+
+/** How many of the period's expenses the page lists; Transactions has the rest. */
+const LATEST_COUNT = 5;
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
 const YEAR_KEY = /^\d{4}$/;
-
-/** Whole pounds without pence when there are none: "£140" or "£64.99". */
-const shortPounds = (amount: Pence) =>
-  amount % 100 === 0 ? `£${(amount / 100).toLocaleString('en-GB')}` : formatPence(amount);
 
 /**
  * One category over a month (or a year, for a yearly ledger): spending
@@ -53,10 +56,12 @@ export function CategoryDetailScreen({
   ledgerCategoryId,
   period,
   today,
+  backLabel,
   onBack,
   onChangePeriod,
   onEditExpense,
   onDeleteExpense,
+  onSeeAll,
 }: CategoryDetailScreenProps) {
   const db = getDatabase();
   // Everything comes from one query, so changing month swaps it all at once.
@@ -88,7 +93,7 @@ export function CategoryDetailScreen({
   if (data === null) {
     return (
       <main className={styles.screen}>
-        <BackButton label="Home" onBack={onBack} />
+        <BackButton label={backLabel ?? 'Home'} onBack={onBack} />
         <p className={styles.missing}>This category no longer exists.</p>
       </main>
     );
@@ -122,7 +127,7 @@ export function CategoryDetailScreen({
 
   return (
     <main key={`${ledgerCategoryId}/${key}`} className={styles.screen} style={categoryStyle(category.colour)}>
-      <BackButton label={ledger.name} onBack={onBack} />
+      <BackButton label={backLabel ?? ledger.name} onBack={onBack} />
 
       <header className={styles.header}>
         <div className={styles.titles}>
@@ -240,22 +245,23 @@ export function CategoryDetailScreen({
           {ledgerPeriod === 'month' ? 'Last 6 months' : `By month, ${key}`}
         </h2>
         <div className={styles.card}>
-          <MonthChart bars={bars} shownMonth={ledgerPeriod === 'month' ? key : monthOf(today)} />
+          <MonthChart bars={bars} shownMonth={ledgerPeriod === 'month' ? key : monthOf(today)} today={today} />
         </div>
       </section>
 
       <section className={styles.section} aria-labelledby="expenses">
         <h2 id="expenses" className={styles.sectionTitle}>
-          Expenses
+          {inPeriod.length > LATEST_COUNT ? 'Latest expenses' : 'Expenses'}
         </h2>
         {inPeriod.length === 0 ? (
           <p className={`${styles.card} ${styles.nothing}`}>No expenses in {range.label}.</p>
         ) : (
           <ExpenseList
-            sections={groupByDay(inPeriod).map((day) => ({
+            sections={groupByDay(inPeriod.slice(0, LATEST_COUNT)).map((day) => ({
               key: day.date,
               title: formatDay(day.date, today),
-              total: formatPence(sumPence(day.items.map((e) => e.amount))),
+              // The whole day's total, even when only some of its expenses are listed.
+              total: formatPence(sumPence(inPeriod.filter((e) => e.date === day.date).map((e) => e.amount))),
               rows: day.items.map((expense) => ({
                 id: expense.id,
                 ...describeExpense(expense, {
@@ -279,6 +285,16 @@ export function CategoryDetailScreen({
               if (expense) onDeleteExpense(expense);
             }}
           />
+        )}
+        {inPeriod.length > LATEST_COUNT && (
+          <HapticButton
+            wrapClassName={styles.seeAllWrap}
+            className={styles.seeAll}
+            onClick={() => onSeeAll(ledger.id, key, category.id)}
+          >
+            See all {inPeriod.length} in Transactions
+            <Icon name="chevron-right" size={18} strokeWidth={2.5} />
+          </HapticButton>
         )}
       </section>
     </main>
@@ -304,48 +320,36 @@ interface MonthChartProps {
   bars: ReturnType<typeof monthBars>;
   /** The month drawn in full colour. */
   shownMonth: string;
+  today: IsoDate;
 }
 
 /** Spending per month as bars, with each month's budget as a dashed mark when there is one. */
-function MonthChart({ bars, shownMonth }: MonthChartProps) {
-  const top = Math.max(1, ...bars.map((b) => Math.max(b.spent, b.budget ?? 0)));
-  const showValues = bars.length <= 6;
-  const over = bars.filter((b) => b.budget !== null && b.budget > 0 && b.spent > b.budget).map((b) => b.label);
+function MonthChart({ bars, shownMonth, today }: MonthChartProps) {
+  const isOver = (b: (typeof bars)[number]) => b.budget !== null && b.budget > 0 && b.spent > b.budget;
+  const over = bars.filter(isOver).map((b) => b.label);
   const description =
     bars.map((b) => `${b.label} ${formatPence(b.spent)}${b.budget ? ` of ${formatPence(b.budget)}` : ''}`).join(', ') +
     (over.length > 0 ? `. Over budget in ${over.join(', ')}.` : '.');
+  const showValues = bars.length <= 6;
 
   return (
-    <div className={styles.chart} role="img" aria-label={`Spending by month: ${description}`}>
-      <div className={styles.columns}>
-        {bars.map((bar) => {
-          const isOver = bar.budget !== null && bar.budget > 0 && bar.spent > bar.budget;
-          return (
-            <div key={bar.month} className={styles.column}>
-              {showValues && (
-                <span className={`${styles.value} ${bar.month === shownMonth ? styles.strong : ''}`}>
-                  {bar.spent > 0 ? shortPounds(Math.round(bar.spent / 100) * 100) : ''}
-                </span>
-              )}
-              <div className={styles.plot}>
-                {bar.budget !== null && bar.budget > 0 && (
-                  <div className={styles.budgetMark} style={{ bottom: `${(bar.budget / top) * 100}%` }} />
-                )}
-                <div
-                  className={`${styles.barFill} ${bar.month === shownMonth ? styles.barShown : ''} ${isOver ? styles.barOver : ''}`}
-                  style={{ height: `${(bar.spent / top) * 100}%` } as CSSProperties}
-                />
-              </div>
-              <span className={`${styles.monthLabel} ${bar.month === shownMonth ? styles.strong : ''}`}>{bar.label}</span>
-            </div>
-          );
-        })}
-      </div>
-      {bars.some((b) => b.budget !== null && b.budget > 0) && (
-        <p className={styles.legend}>
-          <span className={styles.legendMark} aria-hidden="true" /> Budget that month
-        </p>
-      )}
-    </div>
+    <BarChart
+      description={`Spending by month: ${description}`}
+      bars={bars.map((bar) => ({
+        key: bar.month,
+        label: bar.label,
+        value: bar.spent,
+        budget: bar.budget,
+        highlight: bar.month === shownMonth,
+        over: isOver(bar),
+        future: bar.month > monthOf(today),
+        ...(showValues ? { valueLabel: bar.spent > 0 ? formatPounds(Math.round(bar.spent / 100) * 100) : '' } : {}),
+      }))}
+      legend={
+        bars.some((b) => b.budget !== null && b.budget > 0) && (
+          <ChartLegend items={[{ mark: 'budget', label: 'Budget that month' }]} />
+        )
+      }
+    />
   );
 }
