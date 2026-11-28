@@ -12,12 +12,27 @@
   overscroll-behavior: contain;
 }
 
-.sheet[open] {
-  animation: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+/* The sheet itself takes focus on open; only its controls show a focus ring. */
+.sheet:focus {
+  outline: none;
 }
 
-.sheet::backdrop {
+/* Slides up from the bottom with the iOS sheet curve, and back down on close. */
+.sheet[open] {
+  animation: slide-up 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sheet[open]::backdrop {
   background: var(--scrim);
+  animation: fade-in 380ms ease-out;
+}
+
+.sheet.closing {
+  animation: slide-down 280ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.sheet.closing::backdrop {
+  animation: fade-out 280ms ease-in forwards;
 }
 
 .body {
@@ -35,15 +50,35 @@
   align-self: center;
 }
 
-@keyframes rise {
+@keyframes slide-up {
   from {
-    transform: translateY(40px);
+    transform: translateY(100%);
+  }
+}
+
+@keyframes slide-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
     opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet[open] {
+  .sheet[open],
+  .sheet.closing,
+  .sheet[open]::backdrop,
+  .sheet.closing::backdrop {
     animation: none;
   }
 }

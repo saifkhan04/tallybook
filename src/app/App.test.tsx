@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { getDatabase } from '../data/db.ts';
 import App from './App.tsx';
@@ -16,7 +16,9 @@ it('adds an expense with quick add and shows it on home', async () => {
   expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
-  const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
+  expect(document.activeElement).toBe(dialog);
+  const sheet = within(dialog);
   const save = sheet.getByRole('button', { name: /^Save/ });
   expect((save as HTMLButtonElement).disabled).toBe(true);
 
@@ -36,7 +38,7 @@ it('adds an expense with quick add and shows it on home', async () => {
   expect(await screen.findByText('Sandwich and coffee')).toBeTruthy();
   expect(screen.getByText('Food on the go · Quick bites')).toBeTruthy();
   expect(screen.getByText('1 expense')).toBeTruthy();
-  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
 it('closes quick add on Cancel without saving', async () => {
@@ -46,6 +48,6 @@ it('closes quick add on Cancel without saving', async () => {
   fireEvent.click(sheet.getByRole('button', { name: '5' }));
   fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }));
 
-  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await getDatabase().expenses.count()).toBe(0);
 });
