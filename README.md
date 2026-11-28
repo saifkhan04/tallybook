@@ -107,7 +107,7 @@ A `supabase/` folder for the database schema and migrations will be added when s
 ## Conventions
 
 - **Branches:** `type/short-name`, lowercase and hyphenated, for example `feature/csv-import` or `fix/tab-bar-safe-area`. Work happens on branches and merges into `main`.
-- **Commits:** short imperative subject line, for example `Add CSV importer`.
+- **Commits and PR titles:** [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), for example `feat(import): add CSV importer`, so changelogs can be generated. Full rules are in `AGENTS.md`.
 - **Secrets:** never commit `.env` files or service keys. Supabase's anon key is designed to be public, but the service-role key is not. Share a `.env.example` with placeholder values instead.
 - **Names:** the repo is `tallybook`, and the app is shown as **Tally** under the Home Screen icon.
 
