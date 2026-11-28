@@ -24,7 +24,7 @@ Optional summary of what changed and why, 3-4 lines at most.
 
 ## Branches and pull requests
 
-- One branch per backlog item, named `type/short-name`, for example `feature/csv-import` or `fix/tab-bar-safe-area`.
+- One branch per change, named `type/short-name`, for example `feature/csv-import` or `fix/tab-bar-safe-area`.
 - PR titles use the same Conventional Commits format as commit subjects.
 - Merge PRs with **squash merge**: the PR title becomes the single commit subject on `main` (GitHub appends `(#N)`) and the commit body is the summary and list of changes. No merge commits.
 - PR descriptions: a short summary, a list of changes and a test plan. No AI attribution footer.
@@ -36,8 +36,6 @@ Optional summary of what changed and why, 3-4 lines at most.
 
 - Design first: no feature code until the architecture and repo structure are agreed and written down.
 - Follow the iOS standalone layout rule in the README: the document must stay scrollable.
+- Write tests where the logic matters (domain rules, data and sync).
 - Never commit secrets, `.env` files or service keys.
-
-## Local-only files
-
-Personal working files such as `BACKLOG.md` and `CLAUDE.local.md` are ignored through `.git/info/exclude` on the owner's machine. Do not add them to `.gitignore` and do not commit them.
+- Keep personal working files out of the repo: ignore them locally through `.git/info/exclude`, not `.gitignore`.
