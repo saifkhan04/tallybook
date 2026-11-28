@@ -1,21 +1,29 @@
+/*
+ * The dialog only moves; its inner .body scrolls when content doesn't fit.
+ * Keeping transform and scrolling on separate elements avoids a Safari bug
+ * where content inside a moving scroll area isn't drawn.
+ */
 .sheet {
+  position: fixed;
+  top: auto;
+  bottom: 0;
+  left: 0;
+  right: 0;
   width: 100%;
   max-width: 560px;
-  max-height: calc(100dvh - env(safe-area-inset-top) - 24px);
-  margin: auto auto 0;
+  max-height: none;
+  margin: 0 auto;
   padding: 0;
   border: 0;
   border-radius: 28px 28px 0 0;
   background: var(--sheet);
   color: var(--text);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  will-change: transform;
+  overflow: hidden;
 }
 
-/* Same height whatever the content, so nothing jumps while it slides in. */
-.tall {
-  height: calc(100dvh - env(safe-area-inset-top) - 24px);
+/* The sheet is as tall as its content, up to just below the status bar. */
+.body {
+  max-height: calc(100vh - env(safe-area-inset-top) - 24px);
 }
 
 /* The sheet itself takes focus on open; only its controls show a focus ring. */
@@ -48,8 +56,9 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-height: 100%;
-  padding: 0 20px calc(env(safe-area-inset-bottom) + 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px calc(env(safe-area-inset-bottom) + 16px);
 }
 
 /* The handle is a tall, easy-to-grab strip with the small bar in its middle. */

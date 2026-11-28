@@ -6,8 +6,6 @@ export interface SheetProps {
   onClose: () => void;
   /** The id of the heading inside the sheet, for screen readers. */
   labelledBy: string;
-  /** A tall sheet keeps the same height whatever it shows, like an iOS page sheet. */
-  tall?: boolean;
   children: ReactNode;
 }
 
@@ -32,7 +30,7 @@ interface Drag {
  * above it closes it too. The page behind keeps its own scrolling, as the iOS
  * layout rule requires.
  */
-export function Sheet({ open, onClose, labelledBy, tall = false, children }: SheetProps) {
+export function Sheet({ open, onClose, labelledBy, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useRef<Drag | null>(null);
   // While closing, the content stays on screen until the slide-down ends.
@@ -147,7 +145,7 @@ export function Sheet({ open, onClose, labelledBy, tall = false, children }: She
     <dialog
       ref={ref}
       tabIndex={-1}
-      className={`${styles.sheet} ${tall ? styles.tall : ''} ${closing ? styles.closing : ''}`}
+      className={`${styles.sheet} ${closing ? styles.closing : ''}`}
       aria-labelledby={labelledBy}
       onCancel={(event) => {
         event.preventDefault();

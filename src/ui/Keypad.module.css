@@ -5,7 +5,7 @@
 }
 
 .key {
-  height: 52px;
+  height: 48px;
   border: 0;
   border-radius: var(--radius-control);
   background: var(--control);

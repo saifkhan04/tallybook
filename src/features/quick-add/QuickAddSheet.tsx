@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { addExpense } from '../../data/expenses.ts';
-import { getLedgerView } from '../../data/ledgers.ts';
+import { getLedgerView, type LedgerCategoryView } from '../../data/ledgers.ts';
 import { formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
 import type { Expense, Id } from '../../domain/model.ts';
@@ -42,6 +42,11 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
   const amount = parseAmount(amountText) ?? 0;
   const selected = view?.categories.find((c) => c.ledgerCategory.id === ledgerCategoryId);
   const canSave = amount > 0 && selected !== undefined && !saving;
+
+  // Keeps showing the last category's subcategories while the row slides shut.
+  const hasSubcategories = selected !== undefined && selected.subcategories.length > 0;
+  const [shown, setShown] = useState<LedgerCategoryView | undefined>(undefined);
+  if (hasSubcategories && shown !== selected) setShown(selected);
 
   const press = (key: KeypadKey) => setAmountText((text) => pressKey(text, key));
 
@@ -121,32 +126,36 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
         </div>
       </div>
 
-      {selected && selected.subcategories.length > 0 && (
-        <div role="group" aria-labelledby="qa-subcategory" className={styles.group}>
-          <p id="qa-subcategory" className={styles.label}>
-            Subcategory <span className={styles.optional}>(optional)</span>
-          </p>
-          <div className={styles.subcategories} style={categoryStyle(selected.category.colour)}>
-            {selected.subcategories.map((sub) => {
-              const on = sub.id === subcategoryId;
-              return (
-                <button
-                  key={sub.id}
-                  type="button"
-                  aria-pressed={on}
-                  className={`${styles.subChip} ${on ? styles.on : ''}`}
-                  onClick={() => {
-                    hapticTap();
-                    setSubcategoryId(on ? null : sub.id);
-                  }}
-                >
-                  {sub.name}
-                </button>
-              );
-            })}
-          </div>
+      <div className={`${styles.reveal} ${hasSubcategories ? styles.open : ''}`} inert={!hasSubcategories}>
+        <div className={styles.revealInner}>
+          {shown && (
+            <div role="group" aria-labelledby="qa-subcategory" className={styles.group}>
+              <p id="qa-subcategory" className={styles.label}>
+                Subcategory <span className={styles.optional}>(optional)</span>
+              </p>
+              <div className={styles.subcategories} style={categoryStyle(shown.category.colour)}>
+                {shown.subcategories.map((sub) => {
+                  const on = sub.id === subcategoryId;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      aria-pressed={on}
+                      className={`${styles.subChip} ${on ? styles.on : ''}`}
+                      onClick={() => {
+                        hapticTap();
+                        setSubcategoryId(on ? null : sub.id);
+                      }}
+                    >
+                      {sub.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       <div className={styles.row}>
         <label className={styles.dateButton}>

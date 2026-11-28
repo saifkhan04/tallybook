@@ -26,17 +26,21 @@ function isIos(): boolean {
   );
 }
 
+/**
+ * Clicks the label of a hidden `<input type="checkbox" switch>` placed in
+ * <head>. Being in <head> keeps it out of the page (and out of reach of a
+ * modal dialog making the page inert), which is how the widely used
+ * `ios-haptics` approach does it.
+ */
 function toggleHiddenSwitch(): void {
   const label = document.createElement('label');
+  label.setAttribute('aria-hidden', 'true');
+  label.style.display = 'none';
   const input = document.createElement('input');
   input.type = 'checkbox';
   input.setAttribute('switch', '');
-  input.tabIndex = -1;
-  label.setAttribute('aria-hidden', 'true');
-  label.style.cssText = 'position:fixed;left:-100px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
   label.append(input);
-  // Inside an open modal dialog, the rest of the page is inert, so add it to the dialog.
-  (document.querySelector('dialog[open]') ?? document.body).append(label);
+  document.head.append(label);
   label.click();
   label.remove();
 }

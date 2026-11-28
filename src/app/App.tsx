@@ -33,7 +33,7 @@ export default function App() {
     <>
       <HomeScreen ledgerId={ledgerId} today={today} />
       <AddButton onClick={() => setAdding(true)} />
-      <Sheet open={adding} onClose={() => setAdding(false)} labelledBy={QUICK_ADD_TITLE_ID} tall>
+      <Sheet open={adding} onClose={() => setAdding(false)} labelledBy={QUICK_ADD_TITLE_ID}>
         <QuickAddSheet ledgerId={ledgerId} today={today} onClose={() => setAdding(false)} />
       </Sheet>
     </>
