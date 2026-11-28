@@ -1,11 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
-import { getLastBackupAt } from '../../data/deviceSettings.ts';
+import { getAppearance, getLastBackupAt, setAppearance, type Appearance } from '../../data/deviceSettings.ts';
+import { exportExpensesCsv, summariseExpenses } from '../../data/export.ts';
 import { listRecurring } from '../../data/recurring.ts';
+import { csvFileName, describeExport } from '../../domain/csv.ts';
 import { describeLastBackup, type IsoDate } from '../../domain/dates.ts';
 import { recurringStatus } from '../../domain/recurring.ts';
+import { applyAppearance } from '../../ui/appearance.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
+import { saveFile } from '../../ui/saveFile.ts';
 import styles from './SettingsScreen.module.css';
 
 export interface SettingsScreenProps {
@@ -16,6 +21,12 @@ export interface SettingsScreenProps {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+const APPEARANCES: readonly { value: Appearance; label: string; icon: string }[] = [
+  { value: 'system', label: 'System', icon: 'phone' },
+  { value: 'light', label: 'Light', icon: 'sun' },
+  { value: 'dark', label: 'Dark', icon: 'moon' },
+];
+
 /** Settings. Only rows for what's built so far are shown. */
 export function SettingsScreen({ today, onOpenBackup, onOpenRecurring }: SettingsScreenProps) {
   const lastBackup = getLastBackupAt();
@@ -25,6 +36,29 @@ export function SettingsScreen({ today, onOpenBackup, onOpenRecurring }: Setting
   const bills = running.filter((r) => r.kind === 'bill').length;
   const recurringDetail =
     recurring === undefined ? '' : `${count(bills, 'bill', 'bills')}, ${count(running.length - bills, 'subscription', 'subscriptions')}`;
+  const expenses = useLiveQuery(() => summariseExpenses(db), [db]);
+  const [exporting, setExporting] = useState(false);
+  const [exportProblem, setExportProblem] = useState(false);
+  const [appearance, setChosenAppearance] = useState(getAppearance);
+
+  const chooseAppearance = (choice: Appearance) => {
+    setAppearance(choice);
+    applyAppearance(choice);
+    setChosenAppearance(choice);
+  };
+
+  const exportCsv = async () => {
+    setExporting(true);
+    setExportProblem(false);
+    try {
+      const csv = await exportExpensesCsv(db);
+      await saveFile(new File([csv], csvFileName(today), { type: 'text/csv' }));
+    } catch {
+      setExportProblem(true);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <main className={styles.screen}>
@@ -69,6 +103,50 @@ export function SettingsScreen({ today, onOpenBackup, onOpenRecurring }: Setting
               <Icon name="chevron-right" size={16} strokeWidth={2.5} />
             </span>
           </HapticButton>
+          <HapticButton
+            wrapClassName={styles.rowWrap}
+            className={styles.row}
+            disabled={exporting || !expenses || expenses.count === 0}
+            onClick={() => void exportCsv()}
+          >
+            <span className={`${styles.rowIcon} ${styles.exportIcon}`}>
+              <Icon name="upload" size={18} />
+            </span>
+            <span className={styles.rowText}>
+              <span className={styles.rowName}>Export (CSV)</span>
+              <span className={styles.rowDetail}>
+                {exporting
+                  ? 'Preparing the file…'
+                  : exportProblem
+                    ? "Couldn't make the file. Please try again."
+                    : expenses
+                      ? describeExport(expenses.count, expenses.first, expenses.last)
+                      : ''}
+              </span>
+            </span>
+          </HapticButton>
+        </div>
+      </section>
+
+      <section aria-labelledby="settings-appearance">
+        <h2 id="settings-appearance" className={styles.groupTitle}>
+          Appearance
+        </h2>
+        <div className={`${styles.group} ${styles.appearance}`}>
+          <div role="group" aria-labelledby="settings-appearance" className={styles.segmented}>
+            {APPEARANCES.map((option) => (
+              <HapticButton
+                key={option.value}
+                aria-pressed={appearance === option.value}
+                className={`${styles.segment} ${appearance === option.value ? styles.segmentOn : ''}`}
+                onClick={() => chooseAppearance(option.value)}
+              >
+                <Icon name={option.icon} size={16} />
+                {option.label}
+              </HapticButton>
+            ))}
+          </div>
+          <p className={styles.hint}>System follows your iPhone's Light/Dark setting.</p>
         </div>
       </section>
 

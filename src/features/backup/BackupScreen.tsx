@@ -6,6 +6,7 @@ import { backupFileName, describeBackupProblem, summariseBackup, type Backup } f
 import { describeLastBackup, toIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
+import { canShareFiles, saveFile } from '../../ui/saveFile.ts';
 import { Sheet, SHEET_GRAB_ATTRIBUTE } from '../../ui/Sheet.tsx';
 import styles from './BackupScreen.module.css';
 
@@ -19,33 +20,6 @@ export interface BackupScreenProps {
 const RESTORE_TITLE_ID = 'restore-title';
 
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString('en-GB')} ${count === 1 ? one : many}`;
-
-/** Sharing files needs HTTPS; on the plain-HTTP dev server the backup downloads instead. */
-const canShareFiles = () => typeof navigator.canShare === 'function';
-
-/**
- * Hands a file to the iPhone share sheet (Save to Files, AirDrop) when the
- * browser can share files, which needs HTTPS. Otherwise it downloads the file.
- * Returns false if the person closed the share sheet without saving.
- */
-async function saveFile(file: File): Promise<boolean> {
-  if (canShareFiles() && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return true;
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return false;
-      throw error;
-    }
-  }
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  return true;
-}
 
 /** Back up everything to a file, or replace everything with a backup file. */
 export function BackupScreen({ today, onBack, onRestored }: BackupScreenProps) {

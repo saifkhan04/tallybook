@@ -41,3 +41,27 @@ export function hideBudgetPrompt(ledgerId: string): void {
     // Not saved; the prompt shows again next time.
   }
 }
+
+/** The Appearance setting: follow the iPhone, or always light or dark. */
+export type Appearance = 'system' | 'light' | 'dark';
+
+/** Also read by the script in index.html, which sets the theme before the first paint. */
+export const APPEARANCE_KEY = 'tally.theme';
+
+export function getAppearance(): Appearance {
+  try {
+    const saved = window.localStorage.getItem(APPEARANCE_KEY);
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+export function setAppearance(appearance: Appearance): void {
+  try {
+    if (appearance === 'system') window.localStorage.removeItem(APPEARANCE_KEY);
+    else window.localStorage.setItem(APPEARANCE_KEY, appearance);
+  } catch {
+    // Not saved; the choice still applies until the app is closed.
+  }
+}

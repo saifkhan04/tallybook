@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { addExpense, deleteExpense, updateExpense } from '../../data/expenses.ts';
-import { getLedgerView, listLedgers } from '../../data/ledgers.ts';
+import { getLedgerView, listLedgers, listLedgersWithRepeating } from '../../data/ledgers.ts';
 import { addRecurring, updateRecurring } from '../../data/recurring.ts';
 import { addDays, formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
@@ -48,6 +48,11 @@ export interface QuickAddSheetProps {
   onDeleted?: (expense: Expense) => void;
   /** A recurring payment to edit from its next payment (`nextDate`) onwards; `ledgerId` is its ledger. */
   editingRecurring?: { recurring: Recurring; nextDate: IsoDate };
+  /**
+   * Adding a recurring payment (from Recurring payments): only bill and
+   * subscription categories are offered, and the payment always repeats.
+   */
+  recurringOnly?: boolean;
 }
 
 const EVERY_OPTIONS: readonly { value: RecurringEvery; label: string }[] = [
@@ -73,11 +78,23 @@ export function QuickAddSheet({
   editing,
   onDeleted,
   editingRecurring,
+  recurringOnly = false,
 }: QuickAddSheetProps) {
   const rec = editingRecurring?.recurring;
+  // A recurring payment, new or edited, can only be in a bill or subscription category.
+  const onlyRepeating = rec !== undefined || recurringOnly;
   const db = getDatabase();
   const [ledgerId, setLedgerId] = useState<Id>(initialLedgerId);
-  const ledgers = useLiveQuery(() => listLedgers(db), [db]);
+  const ledgers = useLiveQuery(
+    async () => (onlyRepeating ? listLedgersWithRepeating(db) : listLedgers(db)),
+    [db, onlyRepeating],
+  );
+  // Adding a recurring payment in a ledger with no bills or subscriptions starts in one that has them.
+  useEffect(() => {
+    if (recurringOnly && ledgers && ledgers.length > 0 && !ledgers.some((l) => l.id === ledgerId)) {
+      setLedgerId(ledgers[0]!.id);
+    }
+  }, [recurringOnly, ledgers, ledgerId]);
   const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
 
   const existing = editing ?? rec;
@@ -99,7 +116,7 @@ export function QuickAddSheet({
   // Subscriptions always repeat, bills repeat if chosen, other categories never
   // do. Editing changes one expense, so there's no Repeat; editing a recurring
   // payment always repeats.
-  const rule = rec ? 'always' : selected && !editing ? repeatRule(selected.category) : 'never';
+  const rule = onlyRepeating ? 'always' : selected && !editing ? repeatRule(selected.category) : 'never';
   const repeating = rule === 'always' || (rule === 'optional' && repeatChosen);
   const endsBeforeStart = repeating && endDate !== null && endDate < date;
   const canSave = amount > 0 && selected !== undefined && !saving && !endsBeforeStart;
@@ -189,7 +206,7 @@ export function QuickAddSheet({
           Cancel
         </button>
         <h1 id={QUICK_ADD_TITLE_ID} className={styles.title}>
-          {rec ? 'Edit payment' : editing ? 'Edit expense' : 'Add expense'}
+          {rec ? 'Edit payment' : editing ? 'Edit expense' : recurringOnly ? 'Add payment' : 'Add expense'}
         </h1>
         {view && (
           <label className={styles.ledger}>
@@ -238,8 +255,7 @@ export function QuickAddSheet({
         {showGrid ? (
           <div role="group" aria-label="Category" className={styles.grid} key="grid">
             {view?.categories
-              // A recurring payment can only be in a bill or subscription category.
-              .filter(({ category }) => !rec || category.recurring !== null)
+              .filter(({ category }) => !onlyRepeating || category.recurring !== null)
               .map(({ ledgerCategory, category }) => {
               const on = ledgerCategory.id === ledgerCategoryId;
               return (
