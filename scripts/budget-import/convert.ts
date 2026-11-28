@@ -1,0 +1,420 @@
+import { addMissingStarterLedgers } from '../../src/data/starter.ts';
+import { BACKUP_FORMAT, CURRENT_SCHEMA_VERSION, type Backup } from '../../src/domain/backup.ts';
+import { monthOf, type IsoDate } from '../../src/domain/dates.ts';
+import { cleanNote } from '../../src/domain/expense.ts';
+import type { Category, Expense, Id, Ledger, LedgerCategory, Subcategory } from '../../src/domain/model.ts';
+import { dueDates, recurringExpenseId, type Recurring, type RecurringEvery } from '../../src/domain/recurring.ts';
+import { uuidV5 } from '../../src/domain/uuid.ts';
+import { mapCategory, type Target, type TallyLedger } from './mapping.ts';
+import type { CellValue, SheetRow } from './xlsx.ts';
+
+/** Namespace for the IDs of imported rows, so converting the same export twice gives the same IDs. */
+const BUDGET_NAMESPACE = '4f1c7e2a-9b3d-4c8e-a6f5-1d2e3b4c5a69';
+const importedId = (kind: string, sourceId: string) => uuidV5(`${kind}/${sourceId}`, BUDGET_NAMESPACE);
+
+export interface LedgerTotal {
+  ledger: TallyLedger;
+  expenses: number;
+  total: number;
+}
+
+export interface SeriesReport {
+  name: string;
+  kind: 'bill' | 'subscription';
+  amount: number;
+  every: RecurringEvery;
+  startDate: IsoDate;
+  endDate: IsoDate | null;
+  payments: number;
+  /** Months with no payment in Budget, kept empty so the catch-up doesn't add them. */
+  missedMonths: IsoDate[];
+}
+
+export interface ConversionReport {
+  exportedAt: string;
+  firstDate: IsoDate | null;
+  lastDate: IsoDate | null;
+  ledgers: LedgerTotal[];
+  series: SeriesReport[];
+  skippedIncome: number;
+  skippedIgnored: number;
+  /** Anything that couldn't be converted. The backup shouldn't be used while this isn't empty. */
+  problems: string[];
+}
+
+export interface Conversion {
+  backup: Backup;
+  report: ConversionReport;
+}
+
+/** In-memory tables, so the app's own starter-ledger code builds the categories and ledgers. */
+function memoryTable<T>() {
+  const rows: T[] = [];
+  return {
+    rows,
+    toArray: async () => [...rows],
+    bulkAdd: async (added: T[]) => {
+      rows.push(...added);
+    },
+  };
+}
+
+const text = (value: CellValue | undefined): string | null =>
+  value === null || value === undefined || value === '' ? null : String(value).trim() || null;
+
+/** The calendar date of an instant in a time zone, as YYYY-MM-DD. */
+export function dateIn(instant: string, timeZone: string): IsoDate {
+  const date = new Date(instant);
+  if (Number.isNaN(date.getTime())) throw new Error(`Not a date: ${instant}`);
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    date,
+  );
+}
+
+/** Pounds as a float (with float noise such as 9.629999999999999) to whole pence. */
+export const toPence = (pounds: number) => Math.round(pounds * 100);
+
+interface Payment {
+  sourceId: string;
+  date: IsoDate;
+  amount: number;
+  note: string | null;
+}
+
+/**
+ * Converts Budget's portable `.xlsx` export (already read into sheets) into a
+ * Tally backup: the four starter ledgers, every expense, and bills and
+ * subscriptions as recurring payments. Income is skipped.
+ */
+export async function convertBudget(sheets: Map<string, SheetRow[]>, now: Date): Promise<Conversion> {
+  const problems: string[] = [];
+  const sheet = (name: string) => {
+    const rows = sheets.get(name);
+    if (!rows) throw new Error(`The export has no ${name} sheet. Is this Budget's portable .xlsx export?`);
+    return rows;
+  };
+
+  const manifest = new Map(sheet('_Manifest').map((row) => [text(row['key']), text(row['value'])]));
+  if (manifest.get('format_id') !== 'com.budget.portable-xlsx') {
+    throw new Error("This isn't Budget's portable .xlsx export (format_id doesn't match).");
+  }
+  if (manifest.get('base_currency') !== 'GBP') problems.push(`Base currency is ${manifest.get('base_currency')}, not GBP.`);
+  const timeZone = manifest.get('timezone') ?? 'Europe/London';
+  const exportedAt = manifest.get('exported_at_utc') ?? now.toISOString();
+  const exportMonth = monthOf(dateIn(exportedAt, timeZone));
+
+  // The app's starter categories and ledgers.
+  const tables = {
+    categories: memoryTable<Category>(),
+    subcategories: memoryTable<Subcategory>(),
+    ledgers: memoryTable<Ledger>(),
+    ledgerCategories: memoryTable<LedgerCategory>(),
+  };
+  await addMissingStarterLedgers(tables, now);
+  const sync = { ownerId: null, updatedAt: now.toISOString(), deletedAt: null };
+
+  const ledgerByName = new Map(tables.ledgers.rows.map((l) => [l.name, l]));
+  const categoryByName = new Map(tables.categories.rows.map((c) => [c.name, c]));
+  const resolve = (target: Target) => {
+    const ledger = ledgerByName.get(target.ledger);
+    const category = categoryByName.get(target.category);
+    const ledgerCategory = tables.ledgerCategories.rows.find(
+      (lc) => lc.ledgerId === ledger?.id && lc.categoryId === category?.id,
+    );
+    if (!ledger || !category || !ledgerCategory) throw new Error(`No ${target.category} in ${target.ledger}`);
+    const subcategory =
+      target.subcategory === null
+        ? null
+        : tables.subcategories.rows.find((s) => s.categoryId === category.id && s.name === target.subcategory);
+    if (subcategory === undefined) throw new Error(`No ${target.subcategory} in ${target.category}`);
+    return { ledger, category, ledgerCategoryId: ledgerCategory.id, subcategoryId: subcategory?.id ?? null };
+  };
+
+  const expenses: Expense[] = [];
+  const recurring: Recurring[] = [];
+  const series: SeriesReport[] = [];
+  let skippedIncome = 0;
+  let skippedIgnored = 0;
+
+  const amountOf = (value: CellValue | undefined, where: string): number | null => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      problems.push(`${where}: the amount is missing.`);
+      return null;
+    }
+    const pence = toPence(value);
+    if (pence <= 0) {
+      problems.push(`${where}: the amount ${value} isn't positive.`);
+      return null;
+    }
+    return pence;
+  };
+
+  // Records: plain expenses, and bills grouped by booking_id.
+  const bookings = new Map<string, { target: Target; payments: Payment[] }>();
+  for (const row of sheet('Records')) {
+    const id = text(row['source_uid']);
+    if (!id) {
+      problems.push('A record has no source_uid.');
+      continue;
+    }
+    if (text(row['record_type']) === 'income' || row['is_income'] === true) {
+      skippedIncome++;
+      continue;
+    }
+    if (row['ignore'] === true || row['ignore_from_expend'] === true) {
+      skippedIgnored++;
+      continue;
+    }
+    const where = `Record ${id}`;
+    const currency = text(row['original_currency']);
+    if (currency !== 'GBP') {
+      problems.push(`${where}: currency ${currency}, not GBP.`);
+      continue;
+    }
+    const ledgerName = text(row['ledger_name']) ?? '';
+    const categoryName = text(row['category_name']) ?? '';
+    const subcategoryName = text(row['subcategory_name']);
+    const target = mapCategory(ledgerName, categoryName, subcategoryName);
+    if (!target) {
+      problems.push(`No mapping for ${ledgerName} > ${categoryName} > ${subcategoryName ?? '(none)'}.`);
+      continue;
+    }
+    const occurredAt = text(row['occurred_at_utc']);
+    if (!occurredAt) {
+      problems.push(`${where}: the date is missing.`);
+      continue;
+    }
+    const amount = amountOf(row['original_amount'], where);
+    if (amount === null) continue;
+    const payment: Payment = {
+      sourceId: id,
+      date: dateIn(occurredAt, text(row['timezone']) ?? timeZone),
+      amount,
+      note: cleanNote(text(row['note']) ?? ''),
+    };
+
+    const bookingId = text(row['booking_id']);
+    if (bookingId) {
+      const group = bookings.get(bookingId) ?? { target, payments: [] };
+      group.payments.push(payment);
+      bookings.set(bookingId, group);
+      continue;
+    }
+    const { ledgerCategoryId, subcategoryId } = resolve(target);
+    expenses.push({
+      id: importedId('record', id),
+      ledgerCategoryId,
+      subcategoryId,
+      amount: payment.amount,
+      date: payment.date,
+      note: payment.note,
+      recurringId: null,
+      ...sync,
+    });
+  }
+
+  /**
+   * Adds a recurring payment and its past payments. Each payment takes the ID
+   * the catch-up would give its month, so the catch-up never adds it again.
+   * Months with no payment get a deleted placeholder for the same reason.
+   */
+  const addSeries = (input: {
+    id: Id;
+    name: string;
+    target: Target;
+    every: RecurringEvery;
+    startDate: IsoDate;
+    endDate: IsoDate | null;
+    payments: Payment[];
+  }) => {
+    const { ledgerCategoryId, subcategoryId, category } = resolve(input.target);
+    if (category.recurring === null) {
+      problems.push(`${input.name}: ${category.name} payments can't repeat.`);
+      return;
+    }
+    const payments = [...input.payments].sort((a, b) => a.date.localeCompare(b.date));
+    const last = payments.at(-1);
+    const rule: Recurring = {
+      id: input.id,
+      ledgerCategoryId,
+      subcategoryId,
+      amount: last?.amount ?? 0,
+      note: null,
+      kind: category.recurring,
+      every: input.every,
+      startDate: input.startDate,
+      endDate: input.endDate,
+      paused: false,
+      ...sync,
+    };
+    if (rule.amount <= 0) {
+      problems.push(`${input.name}: no payments to take the amount from.`);
+      return;
+    }
+    recurring.push(rule);
+
+    const period = (date: IsoDate) => (input.every === 'month' ? monthOf(date) : date.slice(0, 4));
+    const upTo = last && last.date > input.startDate ? last.date : input.startDate;
+    const due = new Map(dueDates(rule, upTo).map((date) => [period(date), date]));
+    const used = new Set<IsoDate>();
+    for (const payment of payments) {
+      const dueDate = due.get(period(payment.date));
+      const id =
+        dueDate !== undefined && !used.has(dueDate)
+          ? recurringExpenseId(rule.id, dueDate)
+          : importedId('payment', payment.sourceId);
+      if (dueDate !== undefined) used.add(dueDate);
+      expenses.push({
+        id,
+        ledgerCategoryId,
+        subcategoryId,
+        amount: payment.amount,
+        date: payment.date,
+        note: payment.note,
+        recurringId: rule.id,
+        ...sync,
+      });
+    }
+    const missedMonths = [...due.values()].filter((date) => !used.has(date) && (!last || date <= last.date));
+    for (const date of missedMonths) {
+      expenses.push({
+        id: recurringExpenseId(rule.id, date),
+        ledgerCategoryId,
+        subcategoryId,
+        amount: rule.amount,
+        date,
+        note: null,
+        recurringId: rule.id,
+        ...sync,
+        deletedAt: now.toISOString(),
+      });
+    }
+    series.push({
+      name: input.name,
+      kind: category.recurring,
+      amount: rule.amount,
+      every: rule.every,
+      startDate: rule.startDate,
+      endDate: rule.endDate,
+      payments: payments.length,
+      missedMonths,
+    });
+  };
+
+  // Bills: Budget's bookings, monthly from the first payment. A series with no
+  // payment this month or last has ended on its last payment.
+  for (const [bookingId, { target, payments }] of bookings) {
+    const sorted = [...payments].sort((a, b) => a.date.localeCompare(b.date));
+    const first = sorted[0]!;
+    const last = sorted.at(-1)!;
+    const lastMonth = monthOf(last.date);
+    const ended = lastMonth < previousMonth(exportMonth);
+    addSeries({
+      id: importedId('booking', bookingId),
+      name: `${target.category}${target.subcategory ? ` > ${target.subcategory}` : ''}`,
+      target,
+      every: 'month',
+      startDate: first.date,
+      endDate: ended ? last.date : null,
+      payments: sorted,
+    });
+  }
+
+  // Subscriptions, with their payments from a separate sheet.
+  const subscriptionPayments = new Map<string, Payment[]>();
+  for (const row of sheet('SubscriptionRecords')) {
+    const id = text(row['source_uid']);
+    const subscriptionId = text(row['subscription_id']);
+    const occurredAt = text(row['occurred_at_utc']);
+    if (!id || !subscriptionId || !occurredAt) {
+      problems.push('A subscription payment is missing its ID, subscription or date.');
+      continue;
+    }
+    const amount = amountOf(row['amount'], `Subscription payment ${id}`);
+    if (amount === null) continue;
+    const list = subscriptionPayments.get(subscriptionId) ?? [];
+    list.push({ sourceId: id, date: dateIn(occurredAt, timeZone), amount, note: cleanNote(text(row['note']) ?? '') });
+    subscriptionPayments.set(subscriptionId, list);
+  }
+  for (const row of sheet('SubscriptionModels')) {
+    const id = text(row['source_uid']);
+    const name = text(row['name']);
+    const firstBill = text(row['payment_date_utc']);
+    if (!id || !name || !firstBill) {
+      problems.push('A subscription is missing its ID, name or first bill date.');
+      continue;
+    }
+    const cycle = text(row['Cycle']);
+    const every: RecurringEvery | null = cycle === 'Monthly' ? 'month' : cycle === 'Yearly' ? 'year' : null;
+    if (every === null) {
+      problems.push(`Subscription ${name}: unknown cycle ${cycle}.`);
+      continue;
+    }
+    // Monthly subscriptions go to Everyday; yearly ones (annual plans) to Life.
+    const target: Target = { ledger: every === 'month' ? 'Everyday' : 'Life', category: 'Subscriptions', subcategory: name };
+    if (!tables.subcategories.rows.some((s) => s.name === name && s.categoryId === categoryByName.get('Subscriptions')?.id)) {
+      problems.push(`Subscription ${name} has no subcategory in Subscriptions.`);
+      continue;
+    }
+    const payments = subscriptionPayments.get(id) ?? [];
+    const firstDate = dateIn(firstBill, timeZone);
+    const earliest = payments.reduce((min, p) => (p.date < min ? p.date : min), firstDate);
+    const end = text(row['end_date_utc']);
+    addSeries({
+      id: importedId('subscription', id),
+      name: `Subscriptions > ${name}`,
+      target,
+      every,
+      startDate: earliest,
+      endDate: end ? dateIn(end, timeZone) : null,
+      payments,
+    });
+  }
+
+  const live = expenses.filter((e) => e.deletedAt === null);
+  const dates = live.map((e) => e.date).sort();
+  const ledgerOf = new Map(tables.ledgerCategories.rows.map((lc) => [lc.id, lc.ledgerId]));
+  const ledgers: LedgerTotal[] = tables.ledgers.rows.map((ledger) => {
+    const own = live.filter((e) => ledgerOf.get(e.ledgerCategoryId) === ledger.id);
+    return {
+      ledger: ledger.name as TallyLedger,
+      expenses: own.length,
+      total: own.reduce((sum, e) => sum + e.amount, 0),
+    };
+  });
+
+  const duplicateIds = expenses.length - new Set(expenses.map((e) => e.id)).size;
+  if (duplicateIds > 0) problems.push(`${duplicateIds} expenses share an ID.`);
+
+  return {
+    backup: {
+      format: BACKUP_FORMAT,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      createdAt: now.toISOString(),
+      tables: {
+        categories: tables.categories.rows,
+        subcategories: tables.subcategories.rows,
+        ledgers: tables.ledgers.rows,
+        ledgerCategories: tables.ledgerCategories.rows,
+        recurring,
+        expenses,
+      },
+    },
+    report: {
+      exportedAt,
+      firstDate: dates[0] ?? null,
+      lastDate: dates.at(-1) ?? null,
+      ledgers,
+      series,
+      skippedIncome,
+      skippedIgnored,
+      problems,
+    },
+  };
+}
+
+/** "2026-11" → "2026-10". */
+function previousMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}

@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import { dueDates, recurringExpenseId } from '../../src/domain/recurring.ts';
+import { convertBudget, dateIn, toPence } from './convert.ts';
+import { mapCategory } from './mapping.ts';
+import { makeXlsx, type TestCell } from './testWorkbook.ts';
+import { readXlsx } from './xlsx.ts';
+
+// Made-up sample data in the shape of Budget's portable export. Never real data.
+const now = new Date('2026-11-28T10:00:00Z');
+const RECORD_HEADER = [
+  'source_uid', 'record_type', 'ledger_name', 'category_name', 'subcategory_name', 'occurred_at_utc', 'timezone',
+  'original_currency', 'original_amount', 'note', 'booking_id', 'is_income', 'ignore', 'ignore_from_expend',
+];
+type RecordInput = { id: string; ledger: string; category: string; sub?: string | null; at: string; amount: number; note?: string; booking?: string; type?: string };
+const record = (r: RecordInput): TestCell[] => [
+  r.id, r.type ?? 'expense', r.ledger, r.category, r.sub ?? null, r.at, 'Europe/London', 'GBP', r.amount, r.note ?? null,
+  r.booking ?? null, r.type === 'income', false, false,
+];
+
+function sampleExport(records: RecordInput[], options: { exportedAt?: string } = {}) {
+  return readXlsx(
+    makeXlsx({
+      _Manifest: [
+        ['key', 'value'],
+        ['format_id', 'com.budget.portable-xlsx'],
+        ['timezone', 'Europe/London'],
+        ['base_currency', 'GBP'],
+        ['exported_at_utc', options.exportedAt ?? '2026-11-28T01:00:00.000Z'],
+      ],
+      Records: [RECORD_HEADER, ...records.map(record)],
+      SubscriptionModels: [
+        ['source_uid', 'name', 'Cycle', 'payment_date_utc', 'end_date_utc', 'amount'],
+        ['sub-1', 'Claude', 'Monthly', '2026-09-01T00:30:00.000Z', null, 18],
+      ],
+      SubscriptionRecords: [
+        ['source_uid', 'subscription_id', 'occurred_at_utc', 'amount', 'note'],
+        ['sp-1', 'sub-1', '2026-09-01T00:30:00.000Z', 18, null],
+        ['sp-2', 'sub-1', '2026-10-01T00:30:00.000Z', 18, null],
+        ['sp-3', 'sub-1', '2026-11-01T00:30:00.000Z', 18, null],
+      ],
+    }),
+  );
+}
+
+const SAMPLE: RecordInput[] = [
+  { id: 'r1', ledger: 'Everyday', category: 'Eating Out', sub: 'Quick Eats', at: '2026-09-30T23:00:00.000Z', amount: 9.629999999999999, note: '  Meal deal ' },
+  { id: 'r2', ledger: 'Shopping ', category: 'Self Care', sub: 'Cleaning ', at: '2026-10-10T12:00:00.000Z', amount: 12 },
+  { id: 'r3', ledger: 'Shopping ', category: 'Gifts', sub: 'General', at: '2026-10-11T12:00:00.000Z', amount: 25 },
+  { id: 'r4', ledger: 'Travel', category: 'Food & Drink', sub: 'Bar', at: '2026-07-04T19:00:00.000Z', amount: 7.5 },
+  { id: 'r5', ledger: 'Travel', category: ' Visa', at: '2026-06-01T09:00:00.000Z', amount: 100 },
+  { id: 'i1', ledger: 'Everyday', category: 'Salary', sub: 'Salary', at: '2026-11-01T00:22:00.000Z', amount: 2000, type: 'income', booking: 'b-salary' },
+  // Rent on the 1st, with no payment in October and a rise in November.
+  { id: 'b1', ledger: 'Everyday', category: 'Home Bills', sub: 'Rent', at: '2026-08-01T00:47:00.000Z', amount: 900, booking: 'b-rent' },
+  { id: 'b2', ledger: 'Everyday', category: 'Home Bills', sub: 'Rent', at: '2026-09-01T00:47:00.000Z', amount: 900, booking: 'b-rent' },
+  { id: 'b3', ledger: 'Everyday', category: 'Home Bills', sub: 'Rent', at: '2026-11-02T09:00:00.000Z', amount: 950, booking: 'b-rent' },
+];
+
+describe('convertBudget', () => {
+  it('maps records to Tally ledgers, categories, London dates and pence', async () => {
+    const { backup, report } = await convertBudget(sampleExport(SAMPLE), now);
+    expect(report.problems).toEqual([]);
+    const { tables } = backup;
+    const ledgerOf = (lcId: string) => {
+      const lc = tables.ledgerCategories.find((l) => l.id === lcId)!;
+      return [tables.ledgers.find((l) => l.id === lc.ledgerId)!.name, tables.categories.find((c) => c.id === lc.categoryId)!.name];
+    };
+    const plain = tables.expenses
+      .filter((e) => e.recurringId === null)
+      .map((e) => [...ledgerOf(e.ledgerCategoryId), tables.subcategories.find((s) => s.id === e.subcategoryId)?.name ?? null, e.date, e.amount, e.note])
+      .sort((a, b) => String(a[3]).localeCompare(String(b[3])));
+    expect(plain).toEqual([
+      ['Travel', 'Visa and documents', null, '2026-06-01', 10000, null],
+      ['Travel', 'Food and drink', null, '2026-07-04', 750, null],
+      ['Everyday', 'Food on the go', 'Quick bites', '2026-10-01', 963, 'Meal deal'],
+      ['Shopping', 'Home', 'Cleaning and laundry', '2026-10-10', 1200, null],
+      ['Life', 'Gifts', 'Other', '2026-10-11', 2500, null],
+    ]);
+    expect(report.skippedIncome).toBe(1);
+    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 4 });
+    expect(tables.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
+  });
+
+  it('turns bills and subscriptions into recurring payments the catch-up will not repeat', async () => {
+    const { backup, report } = await convertBudget(sampleExport(SAMPLE), now);
+    const { recurring, expenses } = backup.tables;
+    expect(recurring.map((r) => [r.kind, r.amount, r.every, r.startDate, r.endDate])).toEqual([
+      ['bill', 95000, 'month', '2026-08-01', null],
+      ['subscription', 1800, 'month', '2026-09-01', null],
+    ]);
+    // Every due date up to today has a row, so the catch-up adds nothing.
+    const ids = new Set(expenses.map((e) => e.id));
+    for (const r of recurring) {
+      for (const date of dueDates(r, '2026-11-28')) expect(ids.has(recurringExpenseId(r.id, date))).toBe(true);
+    }
+    // The payment made on 2 November counts as November's, on its real date.
+    const rent = recurring[0]!;
+    expect(expenses.find((e) => e.id === recurringExpenseId(rent.id, '2026-11-01'))).toMatchObject({ date: '2026-11-02', amount: 95000 });
+    // October had no payment: kept as a deleted placeholder, not counted.
+    expect(expenses.find((e) => e.id === recurringExpenseId(rent.id, '2026-10-01'))?.deletedAt).not.toBeNull();
+    expect(report.series[0]).toMatchObject({ name: 'Bills > Rent', payments: 3, missedMonths: ['2026-10-01'] });
+    expect(report.ledgers.find((l) => l.ledger === 'Everyday')).toEqual({ ledger: 'Everyday', expenses: 7, total: 963 + 275000 + 5400 });
+  });
+
+  it('ends a bill series that stopped before last month', async () => {
+    const stopped = SAMPLE.filter((r) => r.booking === 'b-rent').map((r) => ({ ...r, at: r.at.replace('2026-11-02T09', '2026-09-02T09').replace('-08-', '-07-') }));
+    const { backup } = await convertBudget(sampleExport(stopped.slice(0, 2)), now);
+    expect(backup.tables.recurring[0]).toMatchObject({ startDate: '2026-07-01', endDate: '2026-09-01' });
+  });
+
+  it('gives the same IDs every time, so re-running changes nothing', async () => {
+    const first = await convertBudget(sampleExport(SAMPLE), now);
+    const second = await convertBudget(sampleExport(SAMPLE), new Date('2026-11-29T10:00:00Z'));
+    const ids = (c: typeof first) => c.backup.tables.expenses.map((e) => e.id).sort();
+    expect(ids(second)).toEqual(ids(first));
+    expect(second.backup.tables.recurring.map((r) => r.id)).toEqual(first.backup.tables.recurring.map((r) => r.id));
+  });
+
+  it('reports what it cannot map instead of guessing', async () => {
+    const { report } = await convertBudget(
+      sampleExport([{ id: 'x1', ledger: 'Everyday', category: 'Pets', sub: 'Food', at: '2026-10-01T10:00:00.000Z', amount: 5 }]),
+      now,
+    );
+    expect(report.problems).toEqual(['No mapping for Everyday > Pets > Food.']);
+  });
+
+  it('refuses a file that is not a Budget export', async () => {
+    const sheets = readXlsx(makeXlsx({ _Manifest: [['key', 'value'], ['format_id', 'something-else']] }));
+    await expect(convertBudget(sheets, now)).rejects.toThrow(/portable .xlsx export/);
+  });
+});
+
+describe('helpers', () => {
+  it('reads dates in the export time zone', () => {
+    expect(dateIn('2026-09-30T23:00:00.000Z', 'Europe/London')).toBe('2026-10-01'); // summer time
+    expect(dateIn('2026-12-31T23:30:00.000Z', 'Europe/London')).toBe('2026-12-31'); // winter time
+  });
+
+  it('rounds float pounds to pence', () => {
+    expect(toPence(9.629999999999999)).toBe(963);
+    expect(toPence(1553.39)).toBe(155339);
+  });
+
+  it('maps with trimmed names and wildcards', () => {
+    expect(mapCategory('Shopping ', 'Sports', 'Equipment ')).toEqual({ ledger: 'Shopping', category: 'Fitness', subcategory: 'Equipment' });
+    expect(mapCategory('Travel', 'Food & Drink', 'Anything')).toEqual({ ledger: 'Travel', category: 'Food and drink', subcategory: null });
+    expect(mapCategory('Everyday', 'Groceries', null)).toEqual({ ledger: 'Everyday', category: 'Groceries', subcategory: null });
+    expect(mapCategory('Everyday', 'Unknown', null)).toBeUndefined();
+  });
+});

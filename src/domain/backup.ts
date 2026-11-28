@@ -5,6 +5,9 @@ import type { Recurring } from './recurring.ts';
 /** Marks a JSON file as a Tally backup. */
 export const BACKUP_FORMAT = 'tally-backup';
 
+/** The database schema version this app saves; must match the newest version in `data/db.ts`. */
+export const CURRENT_SCHEMA_VERSION = 4;
+
 /** Every saved table, in the order they're restored (parents before the rows that point at them). */
 export const BACKUP_TABLES = [
   'categories',

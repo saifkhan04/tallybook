@@ -1,7 +1,7 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { summariseBackup } from '../domain/backup.ts';
+import { CURRENT_SCHEMA_VERSION, summariseBackup } from '../domain/backup.ts';
 import { createBackup, readBackup, restoreBackup } from './backup.ts';
 import { TallyDatabase } from './db.ts';
 import { addExpense } from './expenses.ts';
@@ -45,6 +45,10 @@ async function addSampleData(db: TallyDatabase) {
 const sortById = <T extends { id: string }>(rows: T[]) => [...rows].sort((a, b) => a.id.localeCompare(b.id));
 
 describe('backup and restore', () => {
+  it('saves with the schema version the database is on', () => {
+    expect(source.verno).toBe(CURRENT_SCHEMA_VERSION);
+  });
+
   it('restores every row, deleted ones included, through a JSON file', async () => {
     const { gone } = await addSampleData(source);
     const backup = await createBackup(source, now);
