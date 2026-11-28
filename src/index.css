@@ -33,7 +33,7 @@ body {
 }
 
 /*
- * iOS standalone layout rule (learned from the demo): the web view only fills
+ * iOS standalone layout rule (learned from an early UI preview): the web view only fills
  * the full screen, including under the status bar and home indicator, while the
  * DOCUMENT itself is scrollable. Never lock html/body with overflow:hidden.
  * Keep the root slightly taller than the viewport so even short screens scroll.

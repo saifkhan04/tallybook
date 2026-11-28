@@ -75,7 +75,7 @@ Plain `http` is enough to check the look and layout. Offline mode and the instal
 
 ### iOS PWA layout rule
 
-Learned the hard way in the `demo/` preview: when installed to the Home Screen, iOS only lets the page fill the whole screen (under the status bar and home indicator) while the **document itself is scrollable**.
+Learned the hard way with an early UI preview: when installed to the Home Screen, iOS only lets the page fill the whole screen (under the status bar and home indicator) while the **document itself is scrollable**.
 
 - Do **not** set `overflow: hidden` on `html` or `body`, and do not use a fixed full-screen scroll container. Doing so left a permanent black strip at the bottom.
 - Keep the root element slightly taller than the viewport (`min-height: calc(100lvh + 2px)`, already in `src/index.css`) so short screens stay scrollable.
@@ -86,7 +86,6 @@ Learned the hard way in the `demo/` preview: when installed to the Home Screen, 
 
 ```
 .
-├── demo/          Throwaway UI preview (plain HTML), kept as a design reference
 ├── public/        Static assets and PWA icons
 ├── src/           App source
 ├── index.html     Entry HTML with the iOS standalone meta tags
