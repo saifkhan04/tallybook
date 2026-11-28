@@ -49,7 +49,7 @@ Libraries are added in the pull request that first needs them, never ahead of ti
 
 ## Layers
 
-The code in `src/` is split into five layers. Dependencies only point one way, and each folder's `README.md` lists what it may import. A lint rule will enforce this.
+The code in `src/` is split into five layers. Dependencies only point one way, and each folder's `README.md` lists what it may import. `npm run lint` enforces this with [`scripts/check-layers.ts`](../scripts/check-layers.ts), which also stops features importing each other and keeps `domain` free of packages.
 
 ```mermaid
 flowchart LR

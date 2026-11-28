@@ -51,7 +51,8 @@ VS Code users will be offered the recommended extensions (oxlint and Vitest) whe
 | `npm run build` | Type-check and build the production bundle into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run typecheck` | Type-check only |
-| `npm run lint` | Run oxlint |
+| `npm run lint` | Run oxlint and the layer import check |
+| `npm run lint:layers` | Run only the layer import check |
 | `npm test` | Run the tests once |
 | `npm run test:watch` | Run the tests on every change |
 
@@ -76,8 +77,10 @@ When installed to the Home Screen, iOS only lets the page fill the whole screen 
 
 ```
 .
+├── .github/       GitHub Actions workflow that runs the checks on every PR
 ├── docs/          Architecture and design decisions
 ├── public/        Static assets and PWA icons
+├── scripts/       Repo tooling, such as the layer import check
 ├── src/
 │   ├── app/       App shell: root component, routing, providers, tab bar
 │   ├── features/  One folder per feature (screens, components, hooks)
