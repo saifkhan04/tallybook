@@ -55,6 +55,7 @@ VS Code users will be offered the recommended extensions (oxlint and Vitest) whe
 | `npm run lint:layers` | Run only the layer import check |
 | `npm test` | Run the tests once |
 | `npm run test:watch` | Run the tests on every change |
+| `npm run budget-to-tally -- [export.xlsx] [backup.json]` | One-off: turn the Budget app's `.xlsx` export into a Tally backup file to restore on the phone (defaults: `~/Desktop/Budget.xlsx` in, `~/Desktop/tally-backup-from-budget.json` out; the output must be outside the repo) |
 
 ## Testing on a phone
 
@@ -80,7 +81,7 @@ When installed to the Home Screen, iOS only lets the page fill the whole screen 
 ├── .github/       GitHub Actions workflow that runs the checks on every PR
 ├── docs/          Architecture and design decisions
 ├── public/        Static assets and PWA icons
-├── scripts/       Repo tooling, such as the layer import check
+├── scripts/       Repo tooling: the layer import check and the Budget import script
 ├── src/
 │   ├── app/       App shell: root component, routing, providers, tab bar
 │   ├── features/  One folder per feature (screens, components, hooks)
