@@ -1,14 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
+import { BackupScreen } from '../features/backup/BackupScreen.tsx';
 import { HomeScreen } from '../features/home/HomeScreen.tsx';
 import { LEDGER_SWITCHER_TITLE_ID, LedgerSwitcher } from '../features/ledgers/LedgerSwitcher.tsx';
 import { QUICK_ADD_TITLE_ID, QuickAddSheet } from '../features/quick-add/QuickAddSheet.tsx';
+import { SettingsScreen } from '../features/settings/SettingsScreen.tsx';
 import { getDatabase, requestPersistentStorage } from '../data/db.ts';
 import { listLedgers } from '../data/ledgers.ts';
 import { catchUpRecurring } from '../data/recurring.ts';
 import { seedIfEmpty } from '../data/seed.ts';
-import { AddButton } from '../ui/AddButton.tsx';
 import { Sheet } from '../ui/Sheet.tsx';
+import { navigate, useRoute } from './router.ts';
+import { TabBar } from './TabBar.tsx';
 import { useLedgerParam } from './useLedgerParam.ts';
 import { useSystemTheme } from './theme.ts';
 import { useToday } from './useToday.ts';
@@ -16,6 +19,7 @@ import { useToday } from './useToday.ts';
 export default function App() {
   const db = getDatabase();
   const today = useToday();
+  const route = useRoute();
   const [ready, setReady] = useState(false);
   const [adding, setAdding] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -46,8 +50,17 @@ export default function App() {
 
   return (
     <>
-      <HomeScreen ledgerId={ledgerId} today={today} onSwitchLedger={() => setSwitching(true)} />
-      <AddButton onClick={() => setAdding(true)} />
+      {route === '/' && <HomeScreen ledgerId={ledgerId} today={today} onSwitchLedger={() => setSwitching(true)} />}
+      {route === '/settings' && <SettingsScreen today={today} onOpenBackup={() => navigate('/settings/backup')} />}
+      {route === '/settings/backup' && (
+        <BackupScreen
+          today={today}
+          onBack={() => navigate('/settings')}
+          // Start again from the restored data: reload on home, which also runs the recurring catch-up.
+          onRestored={() => window.location.replace('/')}
+        />
+      )}
+      <TabBar route={route} onAdd={() => setAdding(true)} />
       <Sheet open={adding} onClose={() => setAdding(false)} labelledBy={QUICK_ADD_TITLE_ID}>
         <QuickAddSheet ledgerId={ledgerId} today={today} onClose={() => setAdding(false)} />
       </Sheet>

@@ -1,14 +1,10 @@
-.position {
-  position: fixed;
-  left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 16px);
-  transform: translateX(-50%);
+.wrap {
   border-radius: 20px;
 }
 
 .add {
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   border: 0;
   border-radius: 20px;
   background: var(--accent);

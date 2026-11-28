@@ -1,0 +1,101 @@
+.screen {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 112px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.groupTitle {
+  margin: 4px 16px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.group {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  padding: 0 16px;
+}
+
+.rowWrap {
+  display: block;
+}
+
+.row {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: opacity 120ms ease;
+}
+
+.row:active,
+.row[data-pressed] {
+  opacity: 0.55;
+}
+
+.rowIcon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 9px;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.backupIcon {
+  background: #0369a1;
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rowName {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.rowDetail {
+  font-size: 0.8125rem;
+  color: var(--text-2);
+}
+
+.chevron {
+  flex: none;
+  display: flex;
+  color: var(--text-2);
+}
+
+.footer {
+  margin: 16px 16px 0;
+  font-size: 0.75rem;
+  color: var(--text-2);
+  text-align: center;
+}

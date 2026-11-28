@@ -1,0 +1,151 @@
+import { isIsoDate } from './dates.ts';
+import type { Category, Expense, Ledger, LedgerCategory, Subcategory } from './model.ts';
+import type { Recurring } from './recurring.ts';
+
+/** Marks a JSON file as a Tally backup. */
+export const BACKUP_FORMAT = 'tally-backup';
+
+/** Every saved table, in the order they're restored (parents before the rows that point at them). */
+export const BACKUP_TABLES = [
+  'categories',
+  'subcategories',
+  'ledgers',
+  'ledgerCategories',
+  'recurring',
+  'expenses',
+] as const;
+export type BackupTable = (typeof BACKUP_TABLES)[number];
+
+export interface BackupRows {
+  categories: Category[];
+  subcategories: Subcategory[];
+  ledgers: Ledger[];
+  ledgerCategories: LedgerCategory[];
+  recurring: Recurring[];
+  expenses: Expense[];
+}
+
+/**
+ * A full copy of the database as one JSON file. It holds every row, including
+ * deleted ones, so deletions survive a restore (a deleted recurring payment
+ * stays deleted instead of being added again).
+ */
+export interface Backup {
+  format: typeof BACKUP_FORMAT;
+  /** The database schema version the rows were saved with. */
+  schemaVersion: number;
+  /** When the backup was made (ISO instant, UTC). */
+  createdAt: string;
+  tables: BackupRows;
+}
+
+export type BackupProblem = 'not-json' | 'not-a-backup' | 'newer-version' | 'older-version' | 'damaged';
+
+export type ParsedBackup = { ok: true; backup: Backup } | { ok: false; problem: BackupProblem };
+
+/** What a backup holds, for the restore confirmation. */
+export interface BackupSummary {
+  createdAt: string;
+  ledgers: number;
+  expenses: number;
+  recurring: number;
+}
+
+/** The oldest schema version a backup can be restored from. Older ones need an upgrade step added here. */
+export const OLDEST_RESTORABLE_VERSION = 4;
+
+type Row = Record<string, unknown>;
+const isObject = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isString = (value: unknown) => typeof value === 'string';
+const isNullableString = (value: unknown) => value === null || typeof value === 'string';
+const isWholeNumber = (value: unknown) => Number.isSafeInteger(value);
+
+/** The fields every row needs, so a damaged file is caught before anything is replaced. */
+function rowIsValid(table: BackupTable, row: Row): boolean {
+  if (!isString(row['id']) || !isString(row['updatedAt']) || !isNullableString(row['deletedAt'])) return false;
+  switch (table) {
+    case 'categories':
+      return isString(row['name']) && isWholeNumber(row['sortOrder']);
+    case 'subcategories':
+      return isString(row['categoryId']) && isString(row['name']);
+    case 'ledgers':
+      return isString(row['name']) && (row['period'] === 'month' || row['period'] === 'year');
+    case 'ledgerCategories':
+      return isString(row['ledgerId']) && isString(row['categoryId']);
+    case 'recurring':
+      return (
+        isString(row['ledgerCategoryId']) &&
+        isWholeNumber(row['amount']) &&
+        isString(row['startDate']) &&
+        isIsoDate(row['startDate'] as string)
+      );
+    case 'expenses':
+      return (
+        isString(row['ledgerCategoryId']) &&
+        isWholeNumber(row['amount']) &&
+        isString(row['date']) &&
+        isIsoDate(row['date'] as string)
+      );
+  }
+}
+
+/**
+ * Reads a backup file's text and checks it can be restored into a database at
+ * `currentVersion`. Nothing is changed if this fails.
+ */
+export function parseBackup(text: string, currentVersion: number): ParsedBackup {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, problem: 'not-json' };
+  }
+  if (!isObject(data) || data['format'] !== BACKUP_FORMAT) return { ok: false, problem: 'not-a-backup' };
+
+  const version = data['schemaVersion'];
+  if (!isWholeNumber(version)) return { ok: false, problem: 'damaged' };
+  if ((version as number) > currentVersion) return { ok: false, problem: 'newer-version' };
+  if ((version as number) < OLDEST_RESTORABLE_VERSION) return { ok: false, problem: 'older-version' };
+
+  const tables = data['tables'];
+  if (!isString(data['createdAt']) || !isObject(tables)) return { ok: false, problem: 'damaged' };
+  for (const table of BACKUP_TABLES) {
+    const rows = tables[table];
+    if (!Array.isArray(rows) || !rows.every((row) => isObject(row) && rowIsValid(table, row))) {
+      return { ok: false, problem: 'damaged' };
+    }
+  }
+  return { ok: true, backup: data as unknown as Backup };
+}
+
+const live = (row: { deletedAt: string | null }) => row.deletedAt === null;
+
+export function summariseBackup(backup: Backup): BackupSummary {
+  const { tables } = backup;
+  return {
+    createdAt: backup.createdAt,
+    ledgers: tables.ledgers.filter(live).length,
+    expenses: tables.expenses.filter(live).length,
+    recurring: tables.recurring.filter(live).length,
+  };
+}
+
+/** "tally-backup-2026-11-28.json". */
+export function backupFileName(date: string): string {
+  return `tally-backup-${date}.json`;
+}
+
+/** A sentence explaining why a file can't be restored. */
+export function describeBackupProblem(problem: BackupProblem): string {
+  switch (problem) {
+    case 'not-json':
+    case 'not-a-backup':
+      return "This file isn't a Tally backup.";
+    case 'newer-version':
+      return 'This backup was made by a newer version of Tally. Update the app, then try again.';
+    case 'older-version':
+      return 'This backup is from an early test version of Tally and can’t be restored.';
+    case 'damaged':
+      return 'This backup is damaged or incomplete, so nothing was changed.';
+  }
+}

@@ -4,12 +4,19 @@ import { Icon } from './Icon.tsx';
 
 export interface AddButtonProps {
   onClick: () => void;
+  /** Places the button, for example in the middle of the tab bar. */
+  wrapClassName?: string | undefined;
 }
 
-/** The + button fixed at the bottom of the screen. */
-export function AddButton({ onClick }: AddButtonProps) {
+/** The + button that opens quick add. */
+export function AddButton({ onClick, wrapClassName }: AddButtonProps) {
   return (
-    <HapticButton wrapClassName={styles.position} className={styles.add} aria-label="Add expense" onClick={onClick}>
+    <HapticButton
+      wrapClassName={`${styles.wrap} ${wrapClassName ?? ''}`}
+      className={styles.add}
+      aria-label="Add expense"
+      onClick={onClick}
+    >
       <Icon name="plus" size={26} strokeWidth={2.5} />
     </HapticButton>
   );

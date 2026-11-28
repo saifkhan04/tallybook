@@ -28,6 +28,10 @@
   --on-hero: #ffffff;
   --on-hero-2: #e0defc;
   --on-ink: #ffffff;
+  --danger: #dc2626;
+  --on-danger: #ffffff;
+  --danger-soft: #fee2e2;
+  --danger-text: #b91c1c;
 
   --cat-indigo-ink: #4f46e5;
   --cat-indigo-tint: #eeedfe;
@@ -78,6 +82,8 @@
   --on-ink: #16161d;
   --accent-soft: rgba(129, 140, 248, 0.16);
   --accent-soft-text: #c7d2fe;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --danger-text: #fca5a5;
 
   --cat-indigo-ink: #818cf8;
   --cat-indigo-tint: rgba(129, 140, 248, 0.22);

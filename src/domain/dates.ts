@@ -70,3 +70,13 @@ export function formatDay(date: IsoDate, today: IsoDate): string {
   if (date === addDays(today, -1)) return 'Yesterday';
   return dayName.format(asUtc(date)).replace(',', '');
 }
+
+const clockTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+/** "today at 09:12", "yesterday at 18:40" or "Thu 26 November at 09:12", in the phone's time zone. */
+export function describeLastBackup(instant: string, today: IsoDate): string {
+  const when = new Date(instant);
+  const day = formatDay(toIsoDate(when), today);
+  const dayText = day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day;
+  return `${dayText} at ${clockTime.format(when)}`;
+}

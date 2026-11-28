@@ -43,7 +43,7 @@ These are the words used in code, the database and the UI.
 | Hosting | **Cloudflare Pages** | Free static hosting over HTTPS, with a preview link for every pull request. |
 | Routing | **React Router** (declarative mode) | Four tabs plus detail screens. Back-swipe and links work as on any website. |
 | Styling | Plain CSS with custom properties, and CSS Modules per component | No extra library. Design tokens (colours, spacing, type) live in one file, and light and dark themes swap the token values. |
-| Spreadsheet import | **SheetJS**, loaded only on the import screen | Reads Budget's `.xlsx` export. It is loaded on demand so it doesn't slow down app start. |
+| Budget import | A Node script in `scripts/`, using **fflate** to unzip the `.xlsx` | The import runs once, so it stays out of the app. The script turns Budget's export into a Tally backup file, which the app restores. |
 | Tests | Vitest, Testing Library, `fake-indexeddb` | Already set up for unit and component tests. `fake-indexeddb` lets data tests run without a browser. |
 
 Libraries are added in the pull request that first needs them, never ahead of time.
@@ -64,13 +64,13 @@ flowchart LR
 
 | Layer | Holds | Must not |
 |---|---|---|
-| `domain` | Types, money and date helpers, budget maths, recurring schedules, validation, import mapping rules | Use React, the browser, the network or the database |
-| `data` | The Dexie database and its migrations, repositories, the sync engine, the Supabase client, backup and CSV export, the `.xlsx` reader | Contain React components |
+| `domain` | Types, money and date helpers, budget maths, recurring schedules, validation, the backup format | Use React, the browser, the network or the database |
+| `data` | The Dexie database and its migrations, repositories, the sync engine, the Supabase client, backup and restore, CSV export | Contain React components |
 | `ui` | Design tokens, themes and shared components: buttons, sheets, tiles, chips, the amount keypad, charts | Read or write data, or hold feature logic |
 | `features` | One folder per feature with its screens, components and hooks | Import from another feature |
 | `app` | The root component, routes, the tab bar, providers and start-up work (database open, recurring catch-up, sync) | Hold business rules |
 
-Planned feature folders: `home`, `quick-add`, `category-detail`, `history`, `reports`, `budgets`, `ledgers`, `categories`, `recurring`, `settings`, `backup`, `import`, `onboarding`.
+Planned feature folders: `home`, `quick-add`, `category-detail`, `history`, `reports`, `budgets`, `ledgers`, `categories`, `recurring`, `settings`, `backup`.
 
 Quick add is opened from several screens. The `app` layer owns the sheet's open state and renders it, so features don't import each other.
 
@@ -87,7 +87,7 @@ Ledger          id, name, icon, period ('month' | 'year'), currency ('GBP'),
 LedgerCategory  id, ledgerId, categoryId, sortOrder
 Budget          id, ledgerCategoryId, startsFrom ('2026-12' or '2026'), amount
 Expense         id, ledgerCategoryId, subcategoryId?, amount, date, note?,
-                recurringId?, source?
+                recurringId?
 Recurring       id, ledgerCategoryId, subcategoryId?, amount, note?,
                 kind ('bill' | 'subscription'), every ('month' | 'year'),
                 startDate, endDate?, paused
@@ -96,7 +96,7 @@ Recurring       id, ledgerCategoryId, subcategoryId?, amount, note?,
 - **Expenses point at a ledger category**, not at a ledger and a category separately. That is what keeps "Food" in Travel apart from "Food" in Everyday, and it makes moving a category a single update.
 - **Totals are calculated, not stored.** Spent, left, per-day and report figures are worked out from expenses by `domain` functions. A year is about a thousand expenses, so this is fast, and stored totals can never drift out of date.
 - **Templates are code, not data.** They live in `domain` and are copied into real ledgers when used.
-- **`source`** records where an imported row came from (for example `{ app: 'budget', id: '...' }`), so importing the same file twice doesn't create duplicates.
+- **Imported rows have stable IDs.** The Budget import script makes each row's ID a UUID v5 of Budget's own ID, so importing the same export twice creates no duplicates and no `source` field is needed.
 
 ## Money
 
@@ -149,15 +149,15 @@ Phase 1 syncs one person's data across their own devices.
 
 ## Import, backup and export
 
-- **Import from Budget.** The user picks Budget's `.xlsx` export. It is parsed on the device, mapped to Tally's categories and ledgers by rules in `domain` (with tests using made-up sample rows), shown as a summary (how many expenses and recurring payments, per ledger) and saved only once confirmed. The importer handles the export's known quirks: dates from the UTC column, amounts from the number column rounded to pence, trimmed names and normalised colours.
-- **Backup and restore.** A backup is one JSON file with a `format` and `schemaVersion` field and every row. Restoring checks the version, upgrades old backups, and replaces the local data after confirmation.
+- **Backup and restore** (Settings > Backup and restore). A backup is one JSON file: `format` (`tally-backup`), `schemaVersion`, `createdAt` and every row of every table, deleted rows included so deletions survive a restore. Back up now hands the file to the iPhone share sheet (Save to Files, AirDrop), or downloads it where sharing files isn't available, such as the plain-HTTP dev server. Restoring checks the format, the version and every row before anything changes, shows what the backup holds, and after confirmation replaces all local data in one transaction. A backup from a newer schema is refused; one from an older schema is upgraded first (no older backups exist yet, so the oldest restorable version is 4).
+- **Import from Budget** is a one-off Node script, `scripts/`, run on a computer. It reads Budget's `.xlsx` export, maps it to Tally's ledgers and categories (with tests using made-up sample rows) and writes a Tally backup file, which is then restored on the phone. It handles the export's quirks: dates from the UTC column, amounts from the number column rounded to pence, trimmed names, and columns read by cell reference because empty cells are left out.
 - **Export.** Expenses export as CSV (date, ledger, category, subcategory, amount, note), which any spreadsheet or other app can read.
-- **The file never leaves the phone.** Import, backup and export all run on the device.
+- **Files stay with their owner.** Backup, restore and export run on the device; the Budget import runs on the owner's own computer. Nothing is uploaded.
 
 ## Screens and state
 
-- **Routes:** `/` (Home), `/history`, `/reports`, `/settings` and detail routes such as `/category/:id` and `/settings/recurring`. Sheets (quick add, ledger switcher, set budget) open over the current screen and close with a swipe or Cancel.
-- **No global state library.** Saved data comes from live queries. Screen state (the selected month, form fields) is React state in the component that owns it. The current ledger is a URL parameter, so it survives a reload and works with back.
+- **Routes:** `/` (Home), `/history`, `/reports`, `/settings` and detail routes such as `/category/:id`, `/settings/recurring` and `/settings/backup`. A small router in `app` reads the URL path; the tab bar shows only the screens that are built. Sheets (quick add, ledger switcher, set budget) open over the current screen and close with a swipe or Cancel.
+- **No global state library.** Saved data comes from live queries. Screen state (the selected month, form fields) is React state in the component that owns it. The current ledger is a URL parameter (`?ledger=`), so it survives a reload.
 
 ## Look and layout
 
@@ -170,7 +170,7 @@ Phase 1 syncs one person's data across their own devices.
 
 | Layer | What is tested | How |
 |---|---|---|
-| `domain` | Every rule: money parsing, budget in force for a period, spent and left, per-day figures, recurring due dates, import mapping | Plain unit tests. This is where most tests live. |
+| `domain` | Every rule: money parsing, budget in force for a period, spent and left, per-day figures, recurring due dates, backup checks | Plain unit tests. This is where most tests live. |
 | `data` | Repositories, schema upgrades, the recurring catch-up, sync merge and conflict rules, backup round trips | Vitest with `fake-indexeddb` and a stubbed Supabase client |
 | `features`, `ui` | Key interactions only, such as Save staying disabled until an amount and category are chosen | Testing Library |
 | Whole app | Layout, install, offline use and sync between two devices | By hand on an iPhone installed to the Home Screen, for every UI change |
