@@ -33,6 +33,8 @@ interface QuickAddState {
   open: boolean;
   editing: { expense: Expense; ledgerId: Id } | null;
   editingRecurring: { recurring: Recurring; nextDate: IsoDate; ledgerId: Id } | null;
+  /** Opened from Recurring payments: only bills and subscriptions, always repeating. */
+  recurringOnly: boolean;
   key: number;
 }
 
@@ -54,7 +56,13 @@ export default function App() {
   // Reports' ledger and year, kept the same way.
   const [reports, setReports] = useState<{ homeLedgerId: Id; choice: ReportsChoice } | null>(null);
   const [ready, setReady] = useState(false);
-  const [quickAdd, setQuickAdd] = useState<QuickAddState>({ open: false, editing: null, editingRecurring: null, key: 0 });
+  const [quickAdd, setQuickAdd] = useState<QuickAddState>({
+    open: false,
+    editing: null,
+    editingRecurring: null,
+    recurringOnly: false,
+    key: 0,
+  });
   // The recurring payment whose details sheet is open (kept while it slides away).
   const [recurringSheet, setRecurringSheet] = useState<{ open: boolean; id: Id | null }>({ open: false, id: null });
   const [switching, setSwitching] = useState(false);
@@ -64,7 +72,8 @@ export default function App() {
   const openQuickAdd = (
     editing: QuickAddState['editing'],
     editingRecurring: QuickAddState['editingRecurring'] = null,
-  ) => setQuickAdd((current) => ({ open: true, editing, editingRecurring, key: current.key + 1 }));
+    recurringOnly = false,
+  ) => setQuickAdd((current) => ({ open: true, editing, editingRecurring, recurringOnly, key: current.key + 1 }));
   const closeQuickAdd = () => setQuickAdd((current) => ({ ...current, open: false }));
 
   const onAdded = (saved: SavedEntry) =>
@@ -170,7 +179,7 @@ export default function App() {
         <RecurringScreen
           today={today}
           onBack={() => navigate(paths.settings)}
-          onAdd={() => openQuickAdd(null)}
+          onAdd={() => openQuickAdd(null, null, true)}
           onOpen={(id) => setRecurringSheet({ open: true, id })}
         />
       )}
@@ -205,6 +214,7 @@ export default function App() {
           onDeleted={onDeleted}
           {...(quickAdd.editing ? { editing: quickAdd.editing.expense } : {})}
           {...(quickAdd.editingRecurring ? { editingRecurring: quickAdd.editingRecurring } : {})}
+          recurringOnly={quickAdd.recurringOnly}
         />
       </Sheet>
       <Sheet

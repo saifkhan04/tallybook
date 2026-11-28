@@ -661,3 +661,28 @@ it('switches Appearance and exports every expense as CSV from Settings', async (
   ]);
   click.mockRestore();
 });
+
+it('adds a recurring payment from Recurring payments, offering only bills and subscriptions', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Recurring payments/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add recurring payment' }));
+
+  const sheet = within(await screen.findByRole('dialog', { name: 'Add payment' }));
+  const grid = within(await sheet.findByRole('group', { name: 'Category' }));
+  await waitFor(() => expect(grid.getAllByRole('button')).toHaveLength(2));
+  expect(grid.getByRole('button', { name: /Bills/ })).toBeTruthy();
+  expect(grid.getByRole('button', { name: /Subscriptions/ })).toBeTruthy();
+
+  // A bill repeats without turning on Repeat.
+  for (const key of ['4', '0']) fireEvent.click(sheet.getByRole('button', { name: key }));
+  fireEvent.click(grid.getByRole('button', { name: /Bills/ }));
+  expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: /^Add £40\.00 every month/ }));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await db.recurring.count()).toBe(1);
+});

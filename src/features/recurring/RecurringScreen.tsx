@@ -14,7 +14,7 @@ import styles from './RecurringScreen.module.css';
 export interface RecurringScreenProps {
   today: IsoDate;
   onBack: () => void;
-  /** Opens quick add, where Repeat makes a bill or subscription recurring. */
+  /** Opens quick add for a new recurring payment: bill and subscription categories only, always repeating. */
   onAdd: () => void;
   onOpen: (id: Id) => void;
 }
@@ -96,7 +96,7 @@ export function RecurringScreen({ today, onBack, onAdd, onOpen }: RecurringScree
 
       {views.length === 0 ? (
         <p className={styles.empty}>
-          No recurring payments yet. Tap + to add a bill or subscription, then turn on Repeat.
+          No recurring payments yet. Tap + to add a bill or subscription.
         </p>
       ) : (
         <>

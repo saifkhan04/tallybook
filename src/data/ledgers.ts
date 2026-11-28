@@ -20,6 +20,20 @@ export async function listLedgers(db: TallyDatabase): Promise<Ledger[]> {
   return ledgers.filter((l) => live(l) && !l.archived);
 }
 
+/** The ledgers with at least one bill or subscription category, where a recurring payment can go. */
+export async function listLedgersWithRepeating(db: TallyDatabase): Promise<Ledger[]> {
+  const [ledgers, ledgerCategories, categories] = await Promise.all([
+    listLedgers(db),
+    db.ledgerCategories.toArray(),
+    db.categories.toArray(),
+  ]);
+  const repeating = new Set(categories.filter((c) => live(c) && !c.archived && c.recurring !== null).map((c) => c.id));
+  const withRepeating = new Set(
+    ledgerCategories.filter((lc) => live(lc) && repeating.has(lc.categoryId)).map((lc) => lc.ledgerId),
+  );
+  return ledgers.filter((l) => withRepeating.has(l.id));
+}
+
 /** A ledger with its categories and their subcategories, or undefined if it doesn't exist. */
 export async function getLedgerView(db: TallyDatabase, ledgerId: Id): Promise<LedgerView | undefined> {
   const ledger = await db.ledgers.get(ledgerId);

@@ -149,11 +149,12 @@
   transition: background-color 160ms ease;
 }
 
+/* The chosen theme is filled in the accent colour, so it stands out in light and dark. */
 .segmentOn {
-  background: var(--segment-on);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 700;
-  box-shadow: 0 1px 3px rgba(22, 22, 29, 0.12);
+  box-shadow: 0 1px 3px rgba(22, 22, 29, 0.18);
 }
 
 .hint {
