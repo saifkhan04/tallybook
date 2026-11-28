@@ -1,6 +1,8 @@
 import { Dexie, type EntityTable } from 'dexie';
-import type { Category, Expense, Ledger, LedgerCategory, Subcategory } from '../domain/model.ts';
+import type { Category, Expense, Id, Ledger, LedgerCategory, Subcategory } from '../domain/model.ts';
 import type { Recurring } from '../domain/recurring.ts';
+import { LEDGER_TEMPLATES } from '../domain/templates.ts';
+import { addMissingStarterLedgers } from './starter.ts';
 
 /** The local database. Each version below is a schema; never edit a shipped one, add a new version. */
 export class TallyDatabase extends Dexie {
@@ -34,6 +36,25 @@ export class TallyDatabase extends Dexie {
           category.recurring = category.name === 'Subscriptions' ? 'subscription' : category.name === 'Bills' ? 'bill' : null;
         }),
     );
+    // v4: ledgers gain a colour, and devices that only had Everyday get Life,
+    // Shopping and Travel from their templates. Existing rows are kept.
+    this.version(4).upgrade(async (tx) => {
+      const ledgers = tx.table<Ledger, Id>('ledgers');
+      await ledgers.toCollection().modify((ledger) => {
+        const template = LEDGER_TEMPLATES.find((t) => t.name === ledger.name);
+        ledger.colour = template?.colour ?? 'indigo';
+        if (template && ledger.name === 'Everyday') ledger.icon = template.icon;
+      });
+      await addMissingStarterLedgers(
+        {
+          categories: tx.table<Category, Id>('categories'),
+          subcategories: tx.table<Subcategory, Id>('subcategories'),
+          ledgers,
+          ledgerCategories: tx.table<LedgerCategory, Id>('ledgerCategories'),
+        },
+        new Date(),
+      );
+    });
   }
 }
 

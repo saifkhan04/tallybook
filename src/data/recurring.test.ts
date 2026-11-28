@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { recurringExpenseId, type NewRecurring } from '../domain/recurring.ts';
+import { STARTER_CATEGORIES } from '../domain/templates.ts';
 import { TallyDatabase } from './db.ts';
 import { listMonthExpenses } from './expenses.ts';
 import { newId } from './ids.ts';
@@ -165,7 +166,9 @@ describe('schema upgrades', () => {
     const upgraded = new TallyDatabase(name);
     expect(await upgraded.expenses.get('e1')).toMatchObject({ id: 'e1', date: '2026-11-01' });
     expect(await upgraded.recurring.count()).toBe(0);
-    const rules = Object.fromEntries((await upgraded.categories.toArray()).map((c) => [c.name, c.recurring]));
+    const rules = Object.fromEntries(
+      (await upgraded.categories.bulkGet(['c1', 'c2', 'c3'])).map((c) => [c!.name, c!.recurring]),
+    );
     expect(rules).toEqual({ Bills: 'bill', Subscriptions: 'subscription', Dining: null });
     await upgraded.delete();
   });
@@ -189,8 +192,63 @@ describe('schema upgrades', () => {
     v2.close();
 
     const upgraded = new TallyDatabase(name);
-    const rules = Object.fromEntries((await upgraded.categories.toArray()).map((c) => [c.name, c.recurring]));
+    const rules = Object.fromEntries(
+      (await upgraded.categories.bulkGet(['c1', 'c2', 'c3'])).map((c) => [c!.name, c!.recurring]),
+    );
     expect(rules).toEqual({ Bills: 'bill', Subscriptions: 'subscription', Groceries: null });
+    await upgraded.delete();
+  });
+
+  it('adds Life, Shopping and Travel to a database at version 3 that only has Everyday', async () => {
+    const name = `test-${newId()}`;
+    const v3 = new Dexie(name);
+    v3.version(3).stores({
+      categories: 'id, sortOrder, updatedAt',
+      subcategories: 'id, categoryId, updatedAt',
+      ledgers: 'id, sortOrder, updatedAt',
+      ledgerCategories: 'id, ledgerId, categoryId, updatedAt',
+      expenses: 'id, date, ledgerCategoryId, [ledgerCategoryId+date], recurringId, updatedAt',
+      recurring: 'id, ledgerCategoryId, updatedAt',
+    });
+    const sync = { ownerId: null, updatedAt: now.toISOString(), deletedAt: null };
+    // What version 3 saved: the whole starter list and an Everyday ledger without a colour.
+    await v3.table('categories').bulkAdd(
+      STARTER_CATEGORIES.map((c, index) => ({
+        id: `c${index}`,
+        name: c.name,
+        icon: c.icon,
+        colour: c.colour,
+        sortOrder: index,
+        archived: false,
+        recurring: c.recurring ?? null,
+        ...sync,
+      })),
+    );
+    await v3.table('ledgers').add({
+      id: 'everyday',
+      name: 'Everyday',
+      icon: 'home',
+      period: 'month',
+      currency: 'GBP',
+      sortOrder: 0,
+      archived: false,
+      ...sync,
+    });
+    await v3.table('ledgerCategories').add({ id: 'lc0', ledgerId: 'everyday', categoryId: 'c0', sortOrder: 0, ...sync });
+    await v3
+      .table('expenses')
+      .add({ id: 'e1', ledgerCategoryId: 'lc0', subcategoryId: null, amount: 100, date: '2026-11-01', note: null, recurringId: null, ...sync });
+    v3.close();
+
+    const upgraded = new TallyDatabase(name);
+    const ledgers = await listLedgers(upgraded);
+    expect(ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
+    expect(ledgers[0]).toMatchObject({ id: 'everyday', colour: 'indigo', icon: 'wallet' });
+    expect(await upgraded.categories.count()).toBe(STARTER_CATEGORIES.length);
+    expect(await upgraded.expenses.get('e1')).toMatchObject({ ledgerCategoryId: 'lc0', amount: 100 });
+    const life = await getLedgerView(upgraded, ledgers[1]!.id);
+    const subscriptionsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Subscriptions');
+    expect(life!.categories.find((c) => c.category.name === 'Subscriptions')!.category.id).toBe(`c${subscriptionsId}`);
     await upgraded.delete();
   });
 });

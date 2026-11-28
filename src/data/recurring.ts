@@ -10,7 +10,7 @@ import {
 } from '../domain/recurring.ts';
 import type { TallyDatabase } from './db.ts';
 import { newId } from './ids.ts';
-import { syncFields } from './seed.ts';
+import { syncFields } from './rows.ts';
 
 export class InvalidRecurringError extends Error {
   readonly problems: RecurringProblem[];

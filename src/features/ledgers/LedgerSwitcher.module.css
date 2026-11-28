@@ -1,0 +1,120 @@
+.switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+.header {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.close {
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.closeCircle {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.close:active .closeCircle,
+.close[data-pressed] .closeCircle {
+  opacity: 0.6;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.rowWrap {
+  display: block;
+}
+
+.row {
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 14px;
+  transition: background-color 120ms ease;
+}
+
+.row:active,
+.row[data-pressed] {
+  background: var(--control);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.period {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.spent {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.check {
+  width: 24px;
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  color: transparent;
+}
+
+.checkOn {
+  color: var(--link);
+}

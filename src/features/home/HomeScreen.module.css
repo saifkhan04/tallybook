@@ -19,6 +19,45 @@
   letter-spacing: -0.02em;
 }
 
+.switchWrap {
+  justify-self: start;
+  border-radius: 12px;
+}
+
+/* The ledger name is the button that opens the ledger switcher. */
+.switch {
+  min-height: 44px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 120ms ease;
+}
+
+.switch:active,
+.switch[data-pressed] {
+  background: var(--control);
+}
+
+.switchIcon {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .month {
   margin: 0;
   font-size: 0.9375rem;
