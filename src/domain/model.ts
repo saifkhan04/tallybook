@@ -64,6 +64,7 @@ export interface Ledger extends SyncFields {
   id: Id;
   name: string;
   icon: string;
+  colour: CategoryColour;
   period: Period;
   currency: 'GBP';
   sortOrder: number;

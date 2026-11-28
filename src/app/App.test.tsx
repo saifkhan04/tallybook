@@ -145,3 +145,33 @@ it('lets a bill be one-off or repeating, and offers no Repeat for other categori
   fireEvent.click(repeat);
   expect(save.textContent).toBe('Add £9.00');
 });
+
+it('switches ledger from the home title and adds to that ledger by default', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Everyday' }));
+  const switcher = within(await screen.findByRole('dialog', { name: 'Ledgers' }));
+  expect((await switcher.findByRole('button', { name: /^Everyday/ })).getAttribute('aria-current')).toBe('true');
+  fireEvent.click(await switcher.findByRole('button', { name: /^Life/ }));
+
+  expect(await screen.findByRole('heading', { name: 'Life', level: 1 })).toBeTruthy();
+  const year = new Date().getFullYear();
+  expect(screen.getByText(`Spent in ${year}`)).toBeTruthy();
+  expect(screen.getByText('No expenses yet this year')).toBeTruthy();
+  expect(new URLSearchParams(window.location.search).get('ledger')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
+  const ledger = (await sheet.findByLabelText('Ledger')) as HTMLSelectElement;
+  expect(ledger.selectedOptions[0]!.textContent).toBe('Life');
+
+  // An annual plan in Life repeats yearly unless changed.
+  fireEvent.click(await sheet.findByRole('button', { name: /Subscriptions/ }));
+  expect(sheet.getByRole('button', { name: 'Yearly' }).getAttribute('aria-pressed')).toBe('true');
+
+  // Switching ledger in quick add starts the category choice again.
+  const everydayOption = [...ledger.options].find((o) => o.textContent === 'Everyday')!;
+  fireEvent.change(ledger, { target: { value: everydayOption.value } });
+  expect(await sheet.findByRole('button', { name: /Food on the go/ })).toBeTruthy();
+  expect(sheet.queryByRole('button', { name: /Gifts/ })).toBeNull();
+});

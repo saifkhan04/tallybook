@@ -1,51 +1,76 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDatabase } from '../../data/db.ts';
-import { listMonthExpenses } from '../../data/expenses.ts';
+import { listExpensesBetween } from '../../data/expenses.ts';
 import { getLedgerView, type LedgerCategoryView } from '../../data/ledgers.ts';
 import { listRecurring } from '../../data/recurring.ts';
-import { formatDay, formatMonth, monthOf, type IsoDate } from '../../domain/dates.ts';
+import { formatDay, type IsoDate } from '../../domain/dates.ts';
 import { groupByDay } from '../../domain/expense.ts';
 import type { Expense, Id } from '../../domain/model.ts';
 import { formatPence, sumPence } from '../../domain/money.ts';
+import { periodContaining } from '../../domain/period.ts';
 import type { Recurring } from '../../domain/recurring.ts';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
+import { HapticButton } from '../../ui/HapticButton.tsx';
+import { Icon } from '../../ui/Icon.tsx';
 import styles from './HomeScreen.module.css';
 
 export interface HomeScreenProps {
   ledgerId: Id;
   today: IsoDate;
+  /** Opens the ledger switcher. */
+  onSwitchLedger: () => void;
 }
 
-/** This month in one ledger: the total spent and every expense, by day. */
-export function HomeScreen({ ledgerId, today }: HomeScreenProps) {
+/**
+ * One ledger's current period (this month for Everyday, this year for the
+ * yearly ledgers): the total spent and every expense, by day.
+ */
+export function HomeScreen({ ledgerId, today, onSwitchLedger }: HomeScreenProps) {
   const db = getDatabase();
-  const month = monthOf(today);
   const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
-  const expenses = useLiveQuery(() => listMonthExpenses(db, ledgerId, month), [db, ledgerId, month]);
+  const period = view ? periodContaining(view.ledger.period, today) : undefined;
+  const expenses = useLiveQuery(
+    () => (period ? listExpensesBetween(db, ledgerId, period.first, period.last) : undefined),
+    [db, ledgerId, period?.first, period?.last],
+  );
   const recurring = useLiveQuery(() => listRecurring(db), [db]);
   const recurringById = new Map(recurring?.map((r) => [r.id, r]));
 
   const byLedgerCategory = new Map(view?.categories.map((c) => [c.ledgerCategory.id, c]));
-  const monthName = formatMonth(month).split(' ')[0];
+  // "Spent in November" for a month, "Spent in 2026" for a year.
+  const spentIn = period ? period.label.split(' ')[0] : '';
   const total = sumPence((expenses ?? []).map((e) => e.amount));
   const count = expenses?.length ?? 0;
 
   return (
     <main className={styles.home}>
       <header className={styles.header}>
-        <h1 className={styles.title}>{view?.ledger.name ?? 'Tally'}</h1>
-        <p className={styles.month}>{formatMonth(month)}</p>
+        <h1 className={styles.title}>
+          <HapticButton
+            wrapClassName={styles.switchWrap}
+            className={styles.switch}
+            aria-haspopup="dialog"
+            aria-description="Change ledger"
+            onClick={onSwitchLedger}
+          >
+            {view?.ledger.name ?? 'Tally'}
+            <span className={styles.switchIcon}>
+              <Icon name="chevron-down" size={16} strokeWidth={2.5} />
+            </span>
+          </HapticButton>
+        </h1>
+        <p className={styles.month}>{period?.label}</p>
       </header>
 
-      <section className={styles.hero} aria-label="This month">
-        <p className={styles.heroLabel}>Spent in {monthName}</p>
+      <section className={styles.hero} aria-label={period?.relative === 'this year' ? 'This year' : 'This month'}>
+        <p className={styles.heroLabel}>Spent in {spentIn}</p>
         <p className={styles.heroAmount}>{formatPence(total)}</p>
         <p className={styles.heroNote}>{count === 1 ? '1 expense' : `${count} expenses`}</p>
       </section>
 
       {expenses && expenses.length === 0 && (
         <section className={styles.empty}>
-          <p className={styles.emptyTitle}>No expenses yet this month</p>
+          <p className={styles.emptyTitle}>No expenses yet {period?.relative}</p>
           <p className={styles.emptyHint}>Tap + to add your first one.</p>
         </section>
       )}

@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { addExpense } from '../../data/expenses.ts';
-import { getLedgerView } from '../../data/ledgers.ts';
+import { getLedgerView, listLedgers } from '../../data/ledgers.ts';
 import { addRecurring } from '../../data/recurring.ts';
 import { formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
@@ -40,8 +40,10 @@ const TYPED_KEYS = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.
  * The quick add sheet: amount, category, optional subcategory, date, note, and
  * Repeat, which turns the expense into a monthly or yearly recurring payment.
  */
-export function QuickAddSheet({ ledgerId, today, onClose }: QuickAddSheetProps) {
+export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose }: QuickAddSheetProps) {
   const db = getDatabase();
+  const [ledgerId, setLedgerId] = useState<Id>(initialLedgerId);
+  const ledgers = useLiveQuery(() => listLedgers(db), [db]);
   const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
 
   const [amountText, setAmountText] = useState('');
@@ -50,7 +52,9 @@ export function QuickAddSheet({ ledgerId, today, onClose }: QuickAddSheetProps) 
   const [date, setDate] = useState<IsoDate>(today);
   const [note, setNote] = useState('');
   const [repeatChosen, setRepeatChosen] = useState(false);
-  const [every, setEvery] = useState<RecurringEvery>('month');
+  // Repeats yearly by default in a yearly ledger (an annual subscription in Life), monthly otherwise.
+  const [everyChosen, setEvery] = useState<RecurringEvery | null>(null);
+  const every: RecurringEvery = everyChosen ?? (view?.ledger.period === 'year' ? 'year' : 'month');
   const [endDate, setEndDate] = useState<IsoDate | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +80,17 @@ export function QuickAddSheet({ ledgerId, today, onClose }: QuickAddSheetProps) 
       setSubcategoryId(null);
       setRepeatChosen(false);
     }
+  };
+
+  // Each ledger has its own categories, so switching ledger starts the choice again.
+  const chooseLedger = (id: Id) => {
+    if (id === ledgerId) return;
+    setLedgerId(id);
+    setLedgerCategoryId(null);
+    setSubcategoryId(null);
+    setRepeatChosen(false);
+    setEvery(null);
+    setPicking(true);
   };
 
   const press = (key: KeypadKey) => setAmountText((text) => pressKey(text, key));
@@ -118,7 +133,26 @@ export function QuickAddSheet({ ledgerId, today, onClose }: QuickAddSheetProps) 
         <h1 id={QUICK_ADD_TITLE_ID} className={styles.title}>
           Add expense
         </h1>
-        {view && <span className={styles.ledger}>{view.ledger.name}</span>}
+        {view && (
+          <label className={styles.ledger}>
+            <span className={styles.ledgerPill} aria-hidden="true">
+              {view.ledger.name}
+              <Icon name="chevron-down" size={14} strokeWidth={2.5} />
+            </span>
+            <select
+              aria-label="Ledger"
+              className={styles.ledgerSelect}
+              value={ledgerId}
+              onChange={(event) => chooseLedger(event.target.value)}
+            >
+              {ledgers?.map((ledger) => (
+                <option key={ledger.id} value={ledger.id}>
+                  {ledger.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </header>
 
       <p className={styles.amount} aria-live="polite" aria-label={`Amount: ${displayTypedAmount(amountText)}`}>

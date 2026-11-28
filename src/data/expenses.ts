@@ -1,9 +1,11 @@
-import { monthRange, type IsoMonth } from '../domain/dates.ts';
+import { monthRange, type IsoDate, type IsoMonth } from '../domain/dates.ts';
 import { validateExpense, type ExpenseProblem, type NewExpense } from '../domain/expense.ts';
-import type { Expense, Id } from '../domain/model.ts';
+import type { Expense, Id, Ledger } from '../domain/model.ts';
+import { sumPence, type Pence } from '../domain/money.ts';
+import { periodContaining } from '../domain/period.ts';
 import type { TallyDatabase } from './db.ts';
 import { newId } from './ids.ts';
-import { syncFields } from './seed.ts';
+import { syncFields } from './rows.ts';
 
 export class InvalidExpenseError extends Error {
   readonly problems: ExpenseProblem[];
@@ -33,13 +35,35 @@ export async function addExpense(db: TallyDatabase, input: NewExpense, now: Date
 }
 
 /** A ledger's expenses in one month, newest first, leaving out deleted ones. */
-export async function listMonthExpenses(db: TallyDatabase, ledgerId: Id, month: IsoMonth): Promise<Expense[]> {
+export function listMonthExpenses(db: TallyDatabase, ledgerId: Id, month: IsoMonth): Promise<Expense[]> {
+  const { first, last } = monthRange(month);
+  return listExpensesBetween(db, ledgerId, first, last);
+}
+
+/** A ledger's expenses from `first` to `last` (both included), newest first, leaving out deleted ones. */
+export async function listExpensesBetween(
+  db: TallyDatabase,
+  ledgerId: Id,
+  first: IsoDate,
+  last: IsoDate,
+): Promise<Expense[]> {
   const ledgerCategoryIds = new Set(
     (await db.ledgerCategories.where('ledgerId').equals(ledgerId).toArray()).map((lc) => lc.id),
   );
-  const { first, last } = monthRange(month);
   const expenses = await db.expenses.where('date').between(first, last, true, true).toArray();
   return expenses
     .filter((e) => e.deletedAt === null && ledgerCategoryIds.has(e.ledgerCategoryId))
     .sort((a, b) => (a.date === b.date ? b.updatedAt.localeCompare(a.updatedAt) : b.date.localeCompare(a.date)));
+}
+
+/** How much each ledger has spent in its current month or year, keyed by ledger ID. */
+export async function spentThisPeriod(db: TallyDatabase, ledgers: Ledger[], today: IsoDate): Promise<Map<Id, Pence>> {
+  const totals = await Promise.all(
+    ledgers.map(async (ledger) => {
+      const { first, last } = periodContaining(ledger.period, today);
+      const expenses = await listExpensesBetween(db, ledger.id, first, last);
+      return [ledger.id, sumPence(expenses.map((e) => e.amount))] as const;
+    }),
+  );
+  return new Map(totals);
 }

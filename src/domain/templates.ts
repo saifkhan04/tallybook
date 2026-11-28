@@ -15,6 +15,7 @@ export interface LedgerTemplate {
   key: string;
   name: string;
   icon: string;
+  colour: CategoryColour;
   period: Period;
   /** Category names from {@link STARTER_CATEGORIES}, in display order. */
   categories: readonly string[];
@@ -120,21 +121,24 @@ export const LEDGER_TEMPLATES: readonly LedgerTemplate[] = [
   {
     key: 'everyday',
     name: 'Everyday',
-    icon: 'home',
+    icon: 'wallet',
+    colour: 'indigo',
     period: 'month',
     categories: ['Bills', 'Subscriptions', 'Dining', 'Food on the go', 'Groceries', 'Transport', 'Entertainment'],
   },
   {
     key: 'life',
     name: 'Life',
-    icon: 'sparkles',
+    icon: 'heart',
+    colour: 'violet',
     period: 'year',
     categories: ['Gifts', 'Self care', 'Charity', 'Subscriptions'],
   },
   {
     key: 'shopping',
     name: 'Shopping',
-    icon: 'shopping-bag',
+    icon: 'bag',
+    colour: 'amber',
     period: 'year',
     categories: ['Clothes', 'Electronics', 'Tech accessories', 'Home', 'Fitness'],
   },
@@ -142,6 +146,7 @@ export const LEDGER_TEMPLATES: readonly LedgerTemplate[] = [
     key: 'travel',
     name: 'Travel',
     icon: 'plane',
+    colour: 'sky',
     period: 'year',
     categories: [
       'Flights',

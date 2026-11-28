@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TallyDatabase } from './db.ts';
-import { addExpense, InvalidExpenseError, listMonthExpenses } from './expenses.ts';
+import { addExpense, InvalidExpenseError, listMonthExpenses, spentThisPeriod } from './expenses.ts';
 import { newId } from './ids.ts';
 import { getLedgerView, listLedgers } from './ledgers.ts';
 import { seedIfEmpty } from './seed.ts';
@@ -63,8 +63,41 @@ describe('seedIfEmpty', () => {
 
   it('does nothing the second time', async () => {
     await seedIfEmpty(db, now);
-    expect(await db.ledgers.count()).toBe(1);
+    expect(await db.ledgers.count()).toBe(4);
     expect(await db.categories.count()).toBe(20);
+  });
+
+  it('creates Everyday, Life, Shopping and Travel with their templates', async () => {
+    const ledgers = await listLedgers(db);
+    expect(ledgers.map((l) => [l.name, l.period, l.colour])).toEqual([
+      ['Everyday', 'month', 'indigo'],
+      ['Life', 'year', 'violet'],
+      ['Shopping', 'year', 'amber'],
+      ['Travel', 'year', 'sky'],
+    ]);
+    const names = async (index: number) =>
+      (await getLedgerView(db, ledgers[index]!.id))!.categories.map((c) => c.category.name);
+    expect(await names(1)).toEqual(['Gifts', 'Self care', 'Charity', 'Subscriptions']);
+    expect(await names(2)).toEqual(['Clothes', 'Electronics', 'Tech accessories', 'Home', 'Fitness']);
+    expect(await names(3)).toEqual([
+      'Flights',
+      'Accommodation',
+      'Visa and documents',
+      'Transport',
+      'Food and drink',
+      'Entertainment',
+      'Shopping',
+    ]);
+  });
+
+  it('shares one category between ledgers but places it separately in each', async () => {
+    const [everydayLedger, life] = await listLedgers(db);
+    const subscriptions = async (ledgerId: string) =>
+      (await getLedgerView(db, ledgerId))!.categories.find((c) => c.category.name === 'Subscriptions')!;
+    const inEveryday = await subscriptions(everydayLedger!.id);
+    const inLife = await subscriptions(life!.id);
+    expect(inLife.category.id).toBe(inEveryday.category.id);
+    expect(inLife.ledgerCategory.id).not.toBe(inEveryday.ledgerCategory.id);
   });
 });
 
@@ -126,6 +159,25 @@ describe('expenses', () => {
         now,
       ),
     ).rejects.toThrow('Subcategory is not in this category');
+  });
+});
+
+describe('spentThisPeriod', () => {
+  it('adds up this month for a monthly ledger and this year for a yearly one', async () => {
+    const ledgers = await listLedgers(db);
+    const [everydayLedger, life] = ledgers;
+    const first = async (ledgerId: string) => (await getLedgerView(db, ledgerId))!.categories[0]!.ledgerCategory.id;
+    const add = async (ledgerId: string, amount: number, date: string) =>
+      addExpense(db, { ledgerCategoryId: await first(ledgerId), subcategoryId: null, amount, date, note: null }, now);
+    await add(everydayLedger!.id, 1000, '2026-11-02');
+    await add(everydayLedger!.id, 500, '2026-10-30');
+    await add(life!.id, 2500, '2026-02-14');
+    await add(life!.id, 4000, '2025-12-20');
+
+    const spent = await spentThisPeriod(db, ledgers, '2026-11-28');
+    expect(spent.get(everydayLedger!.id)).toBe(1000);
+    expect(spent.get(life!.id)).toBe(2500);
+    expect(spent.get(ledgers[3]!.id)).toBe(0);
   });
 });
 

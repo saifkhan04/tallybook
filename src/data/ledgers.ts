@@ -1,7 +1,6 @@
 import type { Category, Id, Ledger, LedgerCategory, Subcategory } from '../domain/model.ts';
 import type { TallyDatabase } from './db.ts';
-
-const live = <T extends { deletedAt: string | null }>(row: T) => row.deletedAt === null;
+import { live } from './rows.ts';
 
 /** A category as it appears in one ledger, with its subcategories. */
 export interface LedgerCategoryView {
