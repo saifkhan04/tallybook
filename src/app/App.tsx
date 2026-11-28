@@ -114,8 +114,6 @@ export default function App() {
           today={today}
           onSwitchLedger={() => setSwitching(true)}
           onSetBudget={() => setBudgeting(true)}
-          onEditExpense={(expense, expenseLedgerId) => openQuickAdd({ expense, ledgerId: expenseLedgerId })}
-          onDeleteExpense={deleteWithUndo}
           picked={homePeriod}
           onPick={setHomePeriod}
           onOpenCategory={(ledgerCategoryId, period) => navigate(paths.category(ledgerCategoryId, period))}

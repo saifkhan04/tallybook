@@ -14,7 +14,7 @@ afterEach(async () => {
   await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
 });
 
-it('adds an expense with quick add and shows it on home', async () => {
+it('adds an expense with quick add, counts it on home and lists it in History', async () => {
   render(<App />);
 
   expect(await screen.findByRole('heading', { name: 'Everyday', level: 1 })).toBeTruthy();
@@ -41,10 +41,13 @@ it('adds an expense with quick add and shows it on home', async () => {
     fireEvent.click(save);
   });
 
+  expect(await screen.findByText('1 expense')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // Home shows totals and tiles; the expense itself is listed in History.
+  expect(screen.queryByText('Sandwich and coffee')).toBeNull();
+  fireEvent.click(tabs().getByRole('button', { name: 'History' }));
   expect(await screen.findByText('Sandwich and coffee')).toBeTruthy();
   expect(screen.getByText('Food on the go · Quick bites')).toBeTruthy();
-  expect(screen.getByText('1 expense')).toBeTruthy();
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
 it('closes quick add on Cancel without saving', async () => {
@@ -116,6 +119,8 @@ it('always repeats a subscription, with no Repeat button, and adds its first pay
     fireEvent.click(save);
   });
 
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(tabs().getByRole('button', { name: 'History' }));
   expect(await screen.findByText('Subscriptions · Repeats monthly')).toBeTruthy();
   const db = getDatabase();
   const [recurring] = await db.recurring.toArray();
@@ -305,14 +310,14 @@ it('shows category tiles and goes back to earlier months', async () => {
 
   const monthName = lastMonth.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
   expect(await screen.findByText(monthName)).toBeTruthy();
-  expect(screen.getByText('Dinner out')).toBeTruthy();
+  expect(within(screen.getByRole('list', { name: 'Categories' })).getByRole('button', { name: /Dining.*£25\.00/ })).toBeTruthy();
   expect(screen.getByText(`Spent in ${monthName.split(' ')[0]}`)).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
   expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
 });
 
-it('edits an expense from its row, then deletes it with Undo', async () => {
+it('edits an expense from its row in History, then deletes it with Undo', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
   let sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
@@ -322,6 +327,7 @@ it('edits an expense from its row, then deletes it with Undo', async () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Add £12.00' }));
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(tabs().getByRole('button', { name: 'History' }));
 
   // Tap the row to edit: everything comes back filled in.
   fireEvent.click(await screen.findByRole('button', { name: /^Dining.*£12\.00$/ }));
@@ -347,7 +353,7 @@ it('edits an expense from its row, then deletes it with Undo', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const toast = await screen.findByRole('status');
   expect(toast.textContent).toContain('£15.00 expense deleted');
-  expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
+  expect(await screen.findByText(/^No expenses in .* with these filters\.$/)).toBeTruthy();
   await act(async () => {
     fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
   });
