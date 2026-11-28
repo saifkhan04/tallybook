@@ -34,6 +34,35 @@ export async function addExpense(db: TallyDatabase, input: NewExpense, now: Date
   });
 }
 
+/**
+ * Changes an expense: amount, category, subcategory, date and note. It keeps
+ * its ID and, for a payment added by a recurring payment, that link, so the
+ * recurring payment itself is unchanged. Returns the saved expense.
+ */
+export async function updateExpense(db: TallyDatabase, id: Id, input: NewExpense, now: Date): Promise<Expense> {
+  const problems = validateExpense(input);
+  if (problems.length > 0) throw new InvalidExpenseError(problems);
+
+  return db.transaction('rw', [db.expenses, db.ledgerCategories, db.subcategories], async () => {
+    const existing = await db.expenses.get(id);
+    if (!existing || existing.deletedAt !== null) throw new Error('This expense no longer exists');
+    const ledgerCategory = await db.ledgerCategories.get(input.ledgerCategoryId);
+    if (!ledgerCategory || ledgerCategory.deletedAt !== null) throw new InvalidExpenseError(['category-missing']);
+    if (input.subcategoryId !== null) {
+      const sub = await db.subcategories.get(input.subcategoryId);
+      if (!sub || sub.categoryId !== ledgerCategory.categoryId) throw new Error('Subcategory is not in this category');
+    }
+    const expense: Expense = { ...existing, ...input, updatedAt: now.toISOString() };
+    await db.expenses.put(expense);
+    return expense;
+  });
+}
+
+/** Brings back a deleted expense, for Undo. */
+export async function restoreExpense(db: TallyDatabase, id: Id, now: Date): Promise<void> {
+  await db.expenses.update(id, { deletedAt: null, updatedAt: now.toISOString() });
+}
+
 /** A ledger's expenses in one month, newest first, leaving out deleted ones. */
 export function listMonthExpenses(db: TallyDatabase, ledgerId: Id, month: IsoMonth): Promise<Expense[]> {
   const { first, last } = monthRange(month);

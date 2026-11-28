@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDay, formatMonth, isIsoDate, monthRange, toIsoDate } from './dates.ts';
 import { cleanNote, groupByDay, validateExpense, type NewExpense } from './expense.ts';
-import { displayTypedAmount, formatPence, parseAmount, pressKey, sumPence, type KeypadKey } from './money.ts';
+import {
+  displayTypedAmount,
+  formatPence,
+  parseAmount,
+  pressKey,
+  sumPence,
+  typedFromPence,
+  type KeypadKey,
+} from './money.ts';
 import { LEDGER_TEMPLATES, STARTER_CATEGORIES } from './templates.ts';
 
 describe('money', () => {
@@ -142,5 +150,15 @@ describe('templates', () => {
 
   it('keeps every ledger to seven categories or fewer', () => {
     for (const ledger of LEDGER_TEMPLATES) expect(ledger.categories.length).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('typedFromPence', () => {
+  it('turns pence back into keypad text', () => {
+    expect(typedFromPence(1250)).toBe('12.50');
+    expect(typedFromPence(1200)).toBe('12');
+    expect(typedFromPence(1205)).toBe('12.05');
+    expect(typedFromPence(99)).toBe('0.99');
+    for (const p of [1, 10, 1250, 99_999_999]) expect(parseAmount(typedFromPence(p))).toBe(p);
   });
 });

@@ -8,8 +8,9 @@ import { QUICK_ADD_TITLE_ID, QuickAddSheet, type SavedEntry } from '../features/
 import { SettingsScreen } from '../features/settings/SettingsScreen.tsx';
 import { getDatabase, requestPersistentStorage } from '../data/db.ts';
 import { listLedgers } from '../data/ledgers.ts';
-import { deleteExpense } from '../data/expenses.ts';
+import { deleteExpense, restoreExpense } from '../data/expenses.ts';
 import { catchUpRecurring, deleteRecurring } from '../data/recurring.ts';
+import type { Expense, Id } from '../domain/model.ts';
 import { formatPence } from '../domain/money.ts';
 import { seedIfEmpty } from '../data/seed.ts';
 import { Sheet } from '../ui/Sheet.tsx';
@@ -20,16 +21,46 @@ import { useLedgerParam } from './useLedgerParam.ts';
 import { useSystemTheme } from './theme.ts';
 import { useToday } from './useToday.ts';
 
+/** The quick add sheet: adding, or editing an expense in a ledger. A new `key` for each opening starts it fresh. */
+interface QuickAddState {
+  open: boolean;
+  editing: { expense: Expense; ledgerId: Id } | null;
+  key: number;
+}
+
+/** The message above the tab bar after adding or deleting, with Undo. */
+interface UndoMessage {
+  id: string;
+  message: string;
+  undo: () => Promise<void>;
+}
+
 export default function App() {
   const db = getDatabase();
   const today = useToday();
   const route = useRoute();
   const [ready, setReady] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [quickAdd, setQuickAdd] = useState<QuickAddState>({ open: false, editing: null, key: 0 });
   const [switching, setSwitching] = useState(false);
   const [budgeting, setBudgeting] = useState(false);
-  const [lastSaved, setLastSaved] = useState<SavedEntry | null>(null);
-  const hideToast = useCallback(() => setLastSaved(null), []);
+  const [undoMessage, setUndoMessage] = useState<UndoMessage | null>(null);
+  const hideToast = useCallback(() => setUndoMessage(null), []);
+  const openQuickAdd = (editing: QuickAddState['editing']) =>
+    setQuickAdd((current) => ({ open: true, editing, key: current.key + 1 }));
+  const closeQuickAdd = () => setQuickAdd((current) => ({ ...current, open: false }));
+
+  const onAdded = (saved: SavedEntry) =>
+    setUndoMessage({
+      id: `added/${saved.id}`,
+      message: `${formatPence(saved.amount)} added to ${saved.categoryName}`,
+      undo: () => (saved.kind === 'expense' ? deleteExpense : deleteRecurring)(db, saved.id, new Date()),
+    });
+  const onDeleted = (expense: Expense) =>
+    setUndoMessage({
+      id: `deleted/${expense.id}/${Date.now()}`,
+      message: `${formatPence(expense.amount)} expense deleted`,
+      undo: () => restoreExpense(db, expense.id, new Date()),
+    });
   const ledgers = useLiveQuery(() => (ready ? listLedgers(db) : undefined), [db, ready]);
   const [chosenLedgerId, setChosenLedgerId] = useLedgerParam();
   // The ledger in the URL if it still exists, otherwise the first one (Everyday).
@@ -63,6 +94,12 @@ export default function App() {
           today={today}
           onSwitchLedger={() => setSwitching(true)}
           onSetBudget={() => setBudgeting(true)}
+          onEditExpense={(expense, expenseLedgerId) => openQuickAdd({ expense, ledgerId: expenseLedgerId })}
+          onDeleteExpense={(expense) => {
+            deleteExpense(db, expense.id, new Date())
+              .then(() => onDeleted(expense))
+              .catch((error: unknown) => console.error('Could not delete', error));
+          }}
         />
       )}
       {route === '/settings' && <SettingsScreen today={today} onOpenBackup={() => navigate('/settings/backup')} />}
@@ -74,22 +111,29 @@ export default function App() {
           onRestored={() => window.location.replace('/')}
         />
       )}
-      {lastSaved && (
+      {undoMessage && (
         <Toast
-          key={lastSaved.id}
-          message={`${formatPence(lastSaved.amount)} added to ${lastSaved.categoryName}`}
+          key={undoMessage.id}
+          message={undoMessage.message}
           actionLabel="Undo"
           onAction={() => {
-            const undo = lastSaved.kind === 'expense' ? deleteExpense : deleteRecurring;
-            undo(db, lastSaved.id, new Date()).catch((error: unknown) => console.error('Could not undo', error));
-            setLastSaved(null);
+            undoMessage.undo().catch((error: unknown) => console.error('Could not undo', error));
+            setUndoMessage(null);
           }}
           onDone={hideToast}
         />
       )}
-      <TabBar route={route} onAdd={() => setAdding(true)} />
-      <Sheet open={adding} onClose={() => setAdding(false)} labelledBy={QUICK_ADD_TITLE_ID}>
-        <QuickAddSheet ledgerId={ledgerId} today={today} onClose={() => setAdding(false)} onSaved={setLastSaved} />
+      <TabBar route={route} onAdd={() => openQuickAdd(null)} />
+      <Sheet open={quickAdd.open} onClose={closeQuickAdd} labelledBy={QUICK_ADD_TITLE_ID}>
+        <QuickAddSheet
+          key={quickAdd.key}
+          ledgerId={quickAdd.editing?.ledgerId ?? ledgerId}
+          today={today}
+          onClose={closeQuickAdd}
+          onSaved={onAdded}
+          onDeleted={onDeleted}
+          {...(quickAdd.editing ? { editing: quickAdd.editing.expense } : {})}
+        />
       </Sheet>
       <Sheet open={budgeting} onClose={() => setBudgeting(false)} labelledBy={BUDGET_SHEET_TITLE_ID}>
         <BudgetSheet ledgerId={ledgerId} today={today} onClose={() => setBudgeting(false)} />

@@ -61,3 +61,10 @@ export function sumPence(amounts: Iterable<Pence>): Pence {
   for (const amount of amounts) total += amount;
   return total;
 }
+
+/** Pence as text the keypad can keep editing: 1250 → "12.50", 1200 → "12", 1205 → "12.05". */
+export function typedFromPence(amount: Pence): string {
+  const whole = Math.floor(amount / 100);
+  const pence = amount % 100;
+  return pence === 0 ? String(whole) : `${whole}.${String(pence).padStart(2, '0')}`;
+}

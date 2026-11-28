@@ -1,0 +1,119 @@
+.swipe {
+  position: relative;
+  overflow: hidden;
+}
+
+/*
+ * The row narrows from the right as the buttons come in, so its icon and name
+ * stay where they are. Vertical drags stay with the browser for scrolling.
+ */
+.row {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--card);
+  touch-action: pan-y;
+  transition: width 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.dragging,
+.dragging * {
+  transition: none !important;
+}
+
+/* The space the row uncovers. The buttons sit inside it with gaps all round. */
+.actions {
+  --reveal: 0;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 8px 6px 6px;
+  box-sizing: border-box;
+  display: flex;
+  gap: 6px;
+  transition: width 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.action {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  overflow: hidden;
+  /* Small and faint at first, full size once the row is open. */
+  opacity: var(--reveal);
+  transform: scale(calc(0.6 + 0.4 * var(--reveal)));
+  transition:
+    flex-grow 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    margin 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 200ms ease-out,
+    transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.action:active {
+  filter: brightness(0.9);
+}
+
+/* A focus ring only for keyboard use, never left over from a tap. */
+.action:focus {
+  outline: none;
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.danger {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.accent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Icon over the word, centred, appearing once the button is half revealed. */
+.content {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 32px);
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: calc((var(--reveal) - 0.5) * 2);
+  transition:
+    left 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 200ms ease-out;
+}
+
+/* When the outer button (Delete) runs, it takes the whole space as the row
+ * slides away, and the others shrink out of the way. */
+.full .inner {
+  flex-grow: 0;
+  margin-right: -6px;
+  opacity: 0;
+}
+
+.full .outer .content {
+  left: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .actions,
+  .action,
+  .content {
+    transition: none;
+  }
+}

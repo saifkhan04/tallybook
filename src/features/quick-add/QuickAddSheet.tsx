@@ -1,13 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
-import { addExpense } from '../../data/expenses.ts';
+import { addExpense, deleteExpense, updateExpense } from '../../data/expenses.ts';
 import { getLedgerView, listLedgers } from '../../data/ledgers.ts';
 import { addRecurring } from '../../data/recurring.ts';
 import { formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
-import type { Id } from '../../domain/model.ts';
-import { displayTypedAmount, formatPence, parseAmount, pressKey, type KeypadKey, type Pence } from '../../domain/money.ts';
+import type { Expense, Id } from '../../domain/model.ts';
+import {
+  displayTypedAmount,
+  formatPence,
+  parseAmount,
+  pressKey,
+  typedFromPence,
+  type KeypadKey,
+  type Pence,
+} from '../../domain/money.ts';
 import { describeSchedule, repeatRule, type RecurringEvery } from '../../domain/recurring.ts';
 import { AutoHeight } from '../../ui/AutoHeight.tsx';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
@@ -32,8 +40,12 @@ export interface QuickAddSheetProps {
   ledgerId: Id;
   today: IsoDate;
   onClose: () => void;
-  /** Called after a save, before the sheet closes. */
+  /** Called after adding, before the sheet closes. */
   onSaved?: (saved: SavedEntry) => void;
+  /** An expense to edit instead of adding a new one; `ledgerId` is its ledger. */
+  editing?: Expense;
+  /** Called after the expense being edited is deleted, before the sheet closes. */
+  onDeleted?: (expense: Expense) => void;
 }
 
 const EVERY_OPTIONS: readonly { value: RecurringEvery; label: string }[] = [
@@ -49,18 +61,26 @@ const TYPED_KEYS = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.
 /**
  * The quick add sheet: amount, category, optional subcategory, date, note, and
  * Repeat, which turns the expense into a monthly or yearly recurring payment.
+ * Given an expense in `editing`, the same sheet edits or deletes it instead.
  */
-export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose, onSaved }: QuickAddSheetProps) {
+export function QuickAddSheet({
+  ledgerId: initialLedgerId,
+  today,
+  onClose,
+  onSaved,
+  editing,
+  onDeleted,
+}: QuickAddSheetProps) {
   const db = getDatabase();
   const [ledgerId, setLedgerId] = useState<Id>(initialLedgerId);
   const ledgers = useLiveQuery(() => listLedgers(db), [db]);
   const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
 
-  const [amountText, setAmountText] = useState('');
-  const [ledgerCategoryId, setLedgerCategoryId] = useState<Id | null>(null);
-  const [subcategoryId, setSubcategoryId] = useState<Id | null>(null);
-  const [date, setDate] = useState<IsoDate>(today);
-  const [note, setNote] = useState('');
+  const [amountText, setAmountText] = useState(editing ? typedFromPence(editing.amount) : '');
+  const [ledgerCategoryId, setLedgerCategoryId] = useState<Id | null>(editing?.ledgerCategoryId ?? null);
+  const [subcategoryId, setSubcategoryId] = useState<Id | null>(editing?.subcategoryId ?? null);
+  const [date, setDate] = useState<IsoDate>(editing?.date ?? today);
+  const [note, setNote] = useState(editing?.note ?? '');
   const [repeatChosen, setRepeatChosen] = useState(false);
   // Repeats yearly by default in a yearly ledger (an annual subscription in Life), monthly otherwise.
   const [everyChosen, setEvery] = useState<RecurringEvery | null>(null);
@@ -71,15 +91,16 @@ export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose, onSav
 
   const amount = parseAmount(amountText) ?? 0;
   const selected = view?.categories.find((c) => c.ledgerCategory.id === ledgerCategoryId);
-  // Subscriptions always repeat, bills repeat if chosen, other categories never do.
-  const rule = selected ? repeatRule(selected.category) : 'never';
+  // Subscriptions always repeat, bills repeat if chosen, other categories never
+  // do. Editing changes one expense, so there's no Repeat.
+  const rule = selected && !editing ? repeatRule(selected.category) : 'never';
   const repeating = rule === 'always' || (rule === 'optional' && repeatChosen);
   const endsBeforeStart = repeating && endDate !== null && endDate < date;
   const canSave = amount > 0 && selected !== undefined && !saving && !endsBeforeStart;
 
   // The category grid swaps to the chosen category's subcategories in the same
   // space, like picking a category and then a subcategory. "Back" shows the grid.
-  const [picking, setPicking] = useState(true);
+  const [picking, setPicking] = useState(!editing);
   const hasSubcategories = selected !== undefined && selected.subcategories.length > 0;
   const showGrid = picking || !hasSubcategories;
 
@@ -123,7 +144,9 @@ export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose, onSav
     try {
       const base = { ledgerCategoryId: selected.ledgerCategory.id, subcategoryId, amount, note: cleanNote(note) };
       const categoryName = selected.category.name;
-      if (repeating) {
+      if (editing) {
+        await updateExpense(db, editing.id, { ...base, date }, new Date());
+      } else if (repeating) {
         const saved = await addRecurring(db, { ...base, every, startDate: date, endDate }, today, new Date());
         onSaved?.({ kind: 'recurring', id: saved.id, amount, categoryName });
       } else {
@@ -137,6 +160,20 @@ export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose, onSav
     }
   };
 
+  const remove = async () => {
+    if (!editing || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await deleteExpense(db, editing.id, new Date());
+      onDeleted?.(editing);
+      onClose();
+    } catch {
+      setError("Couldn't delete. Please try again.");
+      setSaving(false);
+    }
+  };
+
   return (
     <div className={styles.quickAdd}>
       <header className={styles.header} {...{ [SHEET_GRAB_ATTRIBUTE]: '' }}>
@@ -144,7 +181,7 @@ export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose, onSav
           Cancel
         </button>
         <h1 id={QUICK_ADD_TITLE_ID} className={styles.title}>
-          Add expense
+          {editing ? 'Edit expense' : 'Add expense'}
         </h1>
         {view && (
           <label className={styles.ledger}>
@@ -172,6 +209,12 @@ export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose, onSav
         <span className={amountText === '' ? styles.amountEmpty : undefined}>{displayTypedAmount(amountText)}</span>
         <span className={styles.caret} aria-hidden="true" />
       </p>
+      {editing?.recurringId && (
+        <p className={styles.editNote}>
+          <Icon name="repeat" size={14} />
+          Changes this payment only
+        </p>
+      )}
 
       <AutoHeight>
         {showGrid ? (
@@ -319,15 +362,29 @@ export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose, onSav
           </p>
         )}
 
-        <HapticButton
-          wrapClassName={styles.saveWrap}
-          className={styles.save}
-          disabled={!canSave}
-          onClick={() => void save()}
-        >
-          {amount > 0 ? `Add ${formatPence(amount)}` : 'Add'}
-          {repeating && amount > 0 && ` ${describeSchedule(every, date)}`}
-        </HapticButton>
+        <div className={styles.actions}>
+          {editing && (
+            <HapticButton
+              wrapClassName={styles.deleteWrap}
+              className={styles.delete}
+              aria-label="Delete expense"
+              disabled={saving}
+              onClick={() => void remove()}
+            >
+              <Icon name="trash" size={22} />
+            </HapticButton>
+          )}
+          <HapticButton
+            wrapClassName={styles.saveWrap}
+            className={styles.save}
+            disabled={!canSave}
+            onClick={() => void save()}
+          >
+            {editing ? 'Save' : 'Add'}
+            {amount > 0 && ` ${formatPence(amount)}`}
+            {repeating && amount > 0 && ` ${describeSchedule(every, date)}`}
+          </HapticButton>
+        </div>
       </div>
     </div>
   );
