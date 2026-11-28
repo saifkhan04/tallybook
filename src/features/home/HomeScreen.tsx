@@ -35,13 +35,15 @@ export interface HomeScreenProps {
   onSwitchLedger: () => void;
   /** Opens the Set budget sheet for this ledger. */
   onSetBudget: () => void;
+  /** Opens an expense for editing; `ledgerId` is the ledger it's in. */
+  onEditExpense: (expense: Expense, ledgerId: Id) => void;
 }
 
 /**
  * One ledger's current period (this month for Everyday, this year for the
  * yearly ledgers): what's left of the budget, and every expense, by day.
  */
-export function HomeScreen({ ledgerId, today, onSwitchLedger, onSetBudget }: HomeScreenProps) {
+export function HomeScreen({ ledgerId, today, onSwitchLedger, onSetBudget, onEditExpense }: HomeScreenProps) {
   const db = getDatabase();
   // The month (or year) picked with the arrows, for the ledger it was picked
   // on; switching ledger goes back to the current one.
@@ -200,6 +202,7 @@ export function HomeScreen({ ledgerId, today, onSwitchLedger, onSetBudget }: Hom
                 expense={expense}
                 category={byLedgerCategory.get(expense.ledgerCategoryId)}
                 recurring={expense.recurringId === null ? undefined : recurringById.get(expense.recurringId)}
+                onOpen={() => onEditExpense(expense, shownLedgerId)}
               />
             ))}
           </ul>
@@ -213,9 +216,10 @@ interface ExpenseRowProps {
   expense: Expense;
   category: LedgerCategoryView | undefined;
   recurring: Recurring | undefined;
+  onOpen: () => void;
 }
 
-function ExpenseRow({ expense, category, recurring }: ExpenseRowProps) {
+function ExpenseRow({ expense, category, recurring, onOpen }: ExpenseRowProps) {
   const sub = category?.subcategories.find((s) => s.id === expense.subcategoryId);
   const categoryName = category?.category.name ?? 'Unknown category';
   const title = expense.note ?? sub?.name ?? categoryName;
@@ -226,17 +230,19 @@ function ExpenseRow({ expense, category, recurring }: ExpenseRowProps) {
   const detail = details.join(' · ');
 
   return (
-    <li className={styles.row}>
-      <CategoryIcon
-        icon={category?.category.icon ?? 'circle'}
-        colour={category?.category.colour ?? 'slate'}
-        repeats={expense.recurringId !== null}
-      />
-      <div className={styles.rowText}>
-        <p className={styles.rowTitle}>{title}</p>
-        {detail && <p className={styles.rowDetail}>{detail}</p>}
-      </div>
-      <span className={styles.rowAmount}>{formatPence(expense.amount)}</span>
+    <li>
+      <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpen}>
+        <CategoryIcon
+          icon={category?.category.icon ?? 'circle'}
+          colour={category?.category.colour ?? 'slate'}
+          repeats={expense.recurringId !== null}
+        />
+        <span className={styles.rowText}>
+          <span className={styles.rowTitle}>{title}</span>
+          {detail && <span className={styles.rowDetail}>{detail}</span>}
+        </span>
+        <span className={styles.rowAmount}>{formatPence(expense.amount)}</span>
+      </HapticButton>
     </li>
   );
 }

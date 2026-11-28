@@ -28,8 +28,50 @@
   min-height: 168px;
 }
 
-.bottom > .saveWrap {
+/* Save, with Delete beside it when editing. */
+.actions {
   flex-shrink: 0;
+  display: flex;
+  gap: 10px;
+}
+
+.actions > .saveWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.deleteWrap {
+  flex: none;
+  border-radius: 16px;
+}
+
+.delete {
+  width: 54px;
+  height: 54px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 140ms ease-out;
+}
+
+.delete:not(:disabled):active,
+.delete[data-pressed] {
+  transform: scale(0.94);
+  transition-duration: 40ms;
+}
+
+.editNote {
+  margin: -6px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--text-2);
 }
 
 .header {

@@ -188,26 +188,59 @@
 .list {
   list-style: none;
   margin: 0;
-  padding: 4px 16px;
+  padding: 0 16px;
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-card);
 }
 
+.list > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.rowWrap {
+  display: block;
+  margin: 0 -16px;
+}
+
+/* Each row opens the expense for editing; it greys while pressed, like an iOS list. */
 .row {
+  width: 100%;
+  padding: 13px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 0;
+  transition: background-color 120ms ease;
 }
 
-.row + .row {
-  border-top: 1px solid var(--rule);
+.row:active,
+.row[data-pressed] {
+  background: var(--control);
+  transition-duration: 0ms;
+}
+
+.list > li:first-child .row {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.list > li:last-child .row {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.list > li:only-child .row {
+  border-radius: var(--radius-card);
 }
 
 .rowText {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .rowTitle {

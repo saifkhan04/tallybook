@@ -311,3 +311,45 @@ it('shows category tiles and goes back to earlier months', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
   expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
 });
+
+it('edits an expense from its row, then deletes it with Undo', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+  let sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
+  for (const key of ['1', '2']) fireEvent.click(sheet.getByRole('button', { name: key }));
+  fireEvent.click(await sheet.findByRole('button', { name: /Dining/ }));
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: 'Add £12.00' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  // Tap the row to edit: everything comes back filled in.
+  fireEvent.click(await screen.findByRole('button', { name: /^Dining.*£12\.00$/ }));
+  sheet = within(await screen.findByRole('dialog', { name: 'Edit expense' }));
+  expect(sheet.getByLabelText('Amount: £12')).toBeTruthy();
+  expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
+  fireEvent.click(sheet.getByRole('button', { name: 'Delete' }));
+  fireEvent.click(sheet.getByRole('button', { name: '5' }));
+  fireEvent.click(await sheet.findByRole('button', { name: 'Restaurants' }));
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: 'Save £15.00' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const [saved] = await getDatabase().expenses.toArray();
+  expect(saved).toMatchObject({ amount: 1500, deletedAt: null });
+
+  // Delete it, then bring it back.
+  fireEvent.click(await screen.findByRole('button', { name: /^Restaurants.*£15\.00$/ }));
+  sheet = within(await screen.findByRole('dialog', { name: 'Edit expense' }));
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: 'Delete expense' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const toast = await screen.findByRole('status');
+  expect(toast.textContent).toContain('£15.00 expense deleted');
+  expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
+  });
+  expect(await screen.findByRole('button', { name: /^Restaurants.*£15\.00$/ })).toBeTruthy();
+});

@@ -2,7 +2,15 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TallyDatabase } from './db.ts';
-import { addExpense, InvalidExpenseError, listMonthExpenses, spentThisPeriod } from './expenses.ts';
+import {
+  addExpense,
+  deleteExpense,
+  InvalidExpenseError,
+  listMonthExpenses,
+  restoreExpense,
+  spentThisPeriod,
+  updateExpense,
+} from './expenses.ts';
 import { newId } from './ids.ts';
 import { getLedgerView, listLedgers } from './ledgers.ts';
 import { seedIfEmpty } from './seed.ts';
@@ -159,6 +167,55 @@ describe('expenses', () => {
         now,
       ),
     ).rejects.toThrow('Subcategory is not in this category');
+  });
+});
+
+describe('editing expenses', () => {
+  it('changes an expense and keeps its ID', async () => {
+    const view = await everyday();
+    const dining = view.categories.find((c) => c.category.name === 'Dining')!;
+    const groceries = view.categories.find((c) => c.category.name === 'Groceries')!;
+    const saved = await addExpense(
+      db,
+      { ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: null, amount: 1250, date: '2026-11-20', note: null },
+      now,
+    );
+    const later = new Date('2026-11-28T10:00:00Z');
+    const changed = await updateExpense(
+      db,
+      saved.id,
+      {
+        ledgerCategoryId: groceries.ledgerCategory.id,
+        subcategoryId: groceries.subcategories[0]!.id,
+        amount: 1300,
+        date: '2026-11-21',
+        note: 'Market',
+      },
+      later,
+    );
+    expect(changed).toMatchObject({ id: saved.id, amount: 1300, date: '2026-11-21', note: 'Market', recurringId: null });
+    expect(changed.updatedAt).toBe(later.toISOString());
+    expect(await db.expenses.count()).toBe(1);
+  });
+
+  it('refuses invalid changes and deleted expenses', async () => {
+    const view = await everyday();
+    const lc = view.categories[0]!.ledgerCategory.id;
+    const base = { ledgerCategoryId: lc, subcategoryId: null, note: null, date: '2026-11-20' };
+    const saved = await addExpense(db, { ...base, amount: 500 }, now);
+    await expect(updateExpense(db, saved.id, { ...base, amount: 0 }, now)).rejects.toBeInstanceOf(InvalidExpenseError);
+    await deleteExpense(db, saved.id, now);
+    await expect(updateExpense(db, saved.id, { ...base, amount: 600 }, now)).rejects.toThrow(/no longer exists/);
+  });
+
+  it('deletes and restores an expense', async () => {
+    const view = await everyday();
+    const lc = view.categories[0]!.ledgerCategory.id;
+    const saved = await addExpense(db, { ledgerCategoryId: lc, subcategoryId: null, amount: 500, date: '2026-11-20', note: null }, now);
+    await deleteExpense(db, saved.id, now);
+    expect(await listMonthExpenses(db, view.ledger.id, '2026-11')).toEqual([]);
+    await restoreExpense(db, saved.id, now);
+    expect((await listMonthExpenses(db, view.ledger.id, '2026-11')).map((e) => e.id)).toEqual([saved.id]);
   });
 });
 
