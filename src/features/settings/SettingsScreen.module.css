@@ -54,6 +54,14 @@
   opacity: 0.55;
 }
 
+.row:disabled {
+  opacity: 1;
+}
+
+.rowWrap + .rowWrap {
+  border-top: 1px solid var(--rule);
+}
+
 .rowIcon {
   width: 32px;
   height: 32px;
@@ -67,6 +75,10 @@
 
 .backupIcon {
   background: #0369a1;
+}
+
+.exportIcon {
+  background: #15803d;
 }
 
 .recurringIcon {
@@ -102,4 +114,50 @@
   font-size: 0.75rem;
   color: var(--text-2);
   text-align: center;
+}
+
+.appearance {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.segmented {
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--control);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.segment {
+  width: 100%;
+  min-height: 40px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 160ms ease;
+}
+
+.segmentOn {
+  background: var(--segment-on);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(22, 22, 29, 0.12);
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-2);
 }

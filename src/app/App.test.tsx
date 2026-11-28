@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createBackup } from '../data/backup.ts';
 import { getDatabase } from '../data/db.ts';
 import App from './App.tsx';
@@ -604,4 +604,60 @@ it('lists a category\'s latest 5 expenses and opens the rest in Transactions', a
   expect(await screen.findByText('6 expenses · £21.00')).toBeTruthy();
   expect(screen.getByText('Meal 1')).toBeTruthy();
   expect((screen.getByLabelText('Category') as HTMLSelectElement).value).toBe(dining.categoryId);
+});
+
+it('switches Appearance and exports every expense as CSV from Settings', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  const [everyday] = await db.ledgers.orderBy('sortOrder').toArray();
+  const lcs = await db.ledgerCategories.where('ledgerId').equals(everyday!.id).toArray();
+  const dining = lcs.find((lc) => lc.sortOrder === 2)!;
+  const now = new Date().toISOString();
+  await act(async () => {
+    await db.expenses.add({
+      id: 'x1',
+      ledgerCategoryId: dining.id,
+      subcategoryId: null,
+      amount: 1250,
+      date: '2026-03-14',
+      note: 'Pizza, with friends',
+      recurringId: null,
+      ownerId: null,
+      updatedAt: now,
+      deletedAt: null,
+    });
+  });
+
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  expect(await screen.findByText('1 expense, March 2026')).toBeTruthy();
+
+  // Appearance applies at once and is remembered on this device; System forgets the choice.
+  const appearance = within(screen.getByRole('group', { name: 'Appearance' }));
+  expect(appearance.getByRole('button', { name: 'System' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(appearance.getByRole('button', { name: 'Dark' }));
+  expect(document.documentElement.dataset['theme']).toBe('dark');
+  expect(localStorage.getItem('tally.theme')).toBe('dark');
+  expect(appearance.getByRole('button', { name: 'Dark' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(appearance.getByRole('button', { name: 'System' }));
+  expect(localStorage.getItem('tally.theme')).toBeNull();
+
+  // Export: without a share sheet (plain HTTP), the file downloads.
+  const files: Blob[] = [];
+  const createObjectURL = vi.fn((file: Blob) => {
+    files.push(file);
+    return 'blob:tally-test';
+  });
+  Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  fireEvent.click(screen.getByRole('button', { name: /Export \(CSV\)/ }));
+  await waitFor(() => expect(files).toHaveLength(1));
+  const file = files[0] as File;
+  expect(file.name).toMatch(/^tally-expenses-\d{4}-\d{2}-\d{2}\.csv$/);
+  expect((await file.text()).replace(/^\uFEFF/, '').split('\r\n')).toEqual([
+    'Date,Ledger,Category,Subcategory,Amount,Note,Repeats',
+    '2026-03-14,Everyday,Dining,,12.50,"Pizza, with friends",',
+    '',
+  ]);
+  click.mockRestore();
 });
