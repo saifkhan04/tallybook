@@ -1,0 +1,187 @@
+# Architecture
+
+How Tally is built, and the rules that keep it maintainable as it grows. Read this before adding a feature. Changing a decision here needs a pull request that updates this file first.
+
+## Goals
+
+1. **Fast and offline.** Every screen reads from the phone's own database, so the app opens instantly and works with no signal. The network is only used for sync.
+2. **Never lose data.** Local storage is marked persistent, sync keeps a copy in the cloud, and a full backup can be exported at any time.
+3. **Simple to change.** Business rules live in plain TypeScript with tests, away from React and the database, so screens can be redesigned without touching the rules.
+4. **Ready for later phases.** Phase 1 is one person on their own devices. The data model already has an owner on every row, so accounts (phase 2) and shared ledgers (phase 3) add rules rather than a rewrite.
+
+## Product model
+
+These are the words used in code, the database and the UI.
+
+| Term | Meaning |
+|---|---|
+| **Category** | An entry in the shared category list, such as Dining or Transport, with a name, icon and colour. |
+| **Subcategory** | An optional finer split inside a category, such as Dining > Cafés. Budgets are never set per subcategory. |
+| **Ledger** | A budget built from categories, such as Everyday, Life, Shopping or Travel. Its **period** is `month` or `year`. |
+| **Ledger category** | A category placed in a ledger. The same category in two ledgers is two separate ledger categories, and their totals never combine. |
+| **Template** | A ready-made ledger (name, period, categories) used to create a new ledger, which can then be changed. |
+| **Budget** | The amount for one ledger category in one period, saved with the period it starts from. A ledger's budget is the sum of its categories' budgets. |
+| **Expense** | An amount spent on a date, in a ledger category, with an optional subcategory and note. There is no income and no balance. |
+| **Recurring payment** | A rule that adds the same expense every month or every year, with a type of **Bill** or **Subscription**. |
+
+### Rules
+
+- **Periods are calendar periods.** Months start on the 1st and years on 1 January. Nothing carries over from one period to the next.
+- **Budgets never rewrite history.** Each budget row has a `startsFrom` period. A period is judged against the latest budget that started on or before it. Changing a budget applies from this period or the next one, never earlier.
+- **Moving a category to another ledger** asks whether past expenses move too. If they do, those expenses are re-pointed to the new ledger. If not, only expenses from now on go there.
+- **Recurring payments are added at the start of their day.** A monthly payment due on the 29th, 30th or 31st falls on the last day of shorter months.
+
+## Tech stack
+
+| Concern | Choice | Why |
+|---|---|---|
+| App | React 19, TypeScript, Vite | Already set up. Widely used, with fast builds and good tooling. |
+| Install and offline | Progressive web app via `vite-plugin-pwa` | Installs from Safari to the Home Screen, with no App Store. The service worker caches the app for offline use. |
+| Local database | IndexedDB through **Dexie** | Dexie adds versioned schema upgrades, indexes and live queries that update the screen when data changes. |
+| Cloud and sign-in | **Supabase** (Postgres, Auth, row-level security) | Free tier, a real SQL database, and per-row access rules that already fit phases 2 and 3. |
+| Hosting | **Cloudflare Pages** | Free static hosting over HTTPS, with a preview link for every pull request. |
+| Routing | **React Router** (declarative mode) | Four tabs plus detail screens. Back-swipe and links work as on any website. |
+| Styling | Plain CSS with custom properties, and CSS Modules per component | No extra library. Design tokens (colours, spacing, type) live in one file, and light and dark themes swap the token values. |
+| Spreadsheet import | **SheetJS**, loaded only on the import screen | Reads Budget's `.xlsx` export. It is loaded on demand so it doesn't slow down app start. |
+| Tests | Vitest, Testing Library, `fake-indexeddb` | Already set up for unit and component tests. `fake-indexeddb` lets data tests run without a browser. |
+
+Libraries are added in the pull request that first needs them, never ahead of time.
+
+## Layers
+
+The code in `src/` is split into five layers. Dependencies only point one way, and each folder's `README.md` lists what it may import. A lint rule will enforce this.
+
+```mermaid
+flowchart LR
+  app --> features
+  features --> data
+  data --> domain
+  app --> ui
+  features --> ui
+  ui -. types only .-> domain
+```
+
+| Layer | Holds | Must not |
+|---|---|---|
+| `domain` | Types, money and date helpers, budget maths, recurring schedules, validation, import mapping rules | Use React, the browser, the network or the database |
+| `data` | The Dexie database and its migrations, repositories, the sync engine, the Supabase client, backup and CSV export, the `.xlsx` reader | Contain React components |
+| `ui` | Design tokens, themes and shared components: buttons, sheets, tiles, chips, the amount keypad, charts | Read or write data, or hold feature logic |
+| `features` | One folder per feature with its screens, components and hooks | Import from another feature |
+| `app` | The root component, routes, the tab bar, providers and start-up work (database open, recurring catch-up, sync) | Hold business rules |
+
+Planned feature folders: `home`, `quick-add`, `category-detail`, `history`, `reports`, `budgets`, `ledgers`, `categories`, `recurring`, `settings`, `backup`, `import`, `onboarding`.
+
+Quick add is opened from several screens. The `app` layer owns the sheet's open state and renders it, so features don't import each other.
+
+## Data model
+
+All amounts are whole pence. All rows have the sync fields listed under [Sync](#sync).
+
+```
+Category        id, name, icon, colour, sortOrder, archived
+Subcategory     id, categoryId, name, sortOrder, archived
+Ledger          id, name, icon, period ('month' | 'year'), currency ('GBP'),
+                sortOrder, archived
+LedgerCategory  id, ledgerId, categoryId, sortOrder
+Budget          id, ledgerCategoryId, startsFrom ('2026-12' or '2026'), amount
+Expense         id, ledgerCategoryId, subcategoryId?, amount, date, note?,
+                recurringId?, source?
+Recurring       id, ledgerCategoryId, subcategoryId?, amount, note?,
+                kind ('bill' | 'subscription'), every ('month' | 'year'),
+                startDate, endDate?, paused
+```
+
+- **Expenses point at a ledger category**, not at a ledger and a category separately. That is what keeps "Food" in Travel apart from "Food" in Everyday, and it makes moving a category a single update.
+- **Totals are calculated, not stored.** Spent, left, per-day and report figures are worked out from expenses by `domain` functions. A year is about a thousand expenses, so this is fast, and stored totals can never drift out of date.
+- **Templates are code, not data.** They live in `domain` and are copied into real ledgers when used.
+- **`source`** records where an imported row came from (for example `{ app: 'budget', id: '...' }`), so importing the same file twice doesn't create duplicates.
+
+## Money
+
+- **Stored as integers in pence** (`£12.50` is `1250`). Floats are never used for money, so sums are exact.
+- **Typed input is parsed as a string** (`"12.5"` → `1250`) without passing through a float.
+- **Formatted with `Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' })`** in one shared helper.
+- **One currency (GBP) in phase 1.** Each ledger stores its currency, so another currency can be added later without changing every expense.
+
+## Dates
+
+- **Expense dates are calendar dates** stored as `'YYYY-MM-DD'` strings, with no time and no time zone. A coffee on 3 March stays on 3 March wherever the phone is.
+- **Periods are strings too:** `'YYYY-MM'` for months and `'YYYY'` for years. Plain strings sort and compare correctly.
+- **"Today"** is read from the phone's local clock once, in `app`, and passed into `domain` functions. That keeps domain code pure and lets tests pick any date.
+- **Sync timestamps** (`updatedAt`, `deletedAt`) are full UTC instants, because they order changes rather than describe spending.
+
+## IDs
+
+- **Every row gets a random UUID on the device that creates it** (`crypto.randomUUID()`), so rows can be created offline and never clash when synced.
+- **Recurring expenses get a predictable ID** made from the recurring payment's ID and the date (a UUID v5). If two devices both add the 1 December rent while offline, they create the same row, and sync merges them into one instead of charging rent twice.
+
+## Local storage
+
+- **The local database is the source of truth for the screen.** Screens subscribe to Dexie live queries through repository hooks, and update by themselves when data changes from a save, an import or a sync.
+- **Writes go through repositories** in `data`, which validate with `domain`, set the sync fields and save in one transaction.
+- **Persistent storage is requested** with `navigator.storage.persist()` at start-up, so the browser doesn't clear the database when space runs low.
+- **Schema changes are numbered Dexie versions** with an upgrade function each. Upgrades are tested against a database created by the previous version.
+- **Small per-device settings** (theme, last ledger opened) live in `localStorage`. They don't sync.
+
+## Recurring payments
+
+On start-up and whenever the app comes back to the foreground, a catch-up step:
+
+1. Works out, in `domain`, every due date from the last one added up to today for each active recurring payment.
+2. Creates any missing expenses with their predictable IDs.
+
+Because of the predictable IDs, the catch-up can run any number of times, on any device, without adding duplicates. Pausing or ending a payment stops future dates and leaves past expenses alone. Editing one changes future expenses only.
+
+## Sync
+
+Phase 1 syncs one person's data across their own devices.
+
+- **Every row has** `ownerId`, `updatedAt` (set by the device), `deletedAt` (set instead of deleting, so deletions sync too) and `serverUpdatedAt` (set by the database).
+- **Push.** Rows changed since the last sync are sent to Supabase in batches (upsert).
+- **Pull.** Rows with `serverUpdatedAt` later than the last pull are fetched and saved locally.
+- **Conflicts: the latest edit wins, per row.** When both sides changed the same row, the one with the later `updatedAt` is kept. For one person on a few devices this is simple and almost never loses anything that matters.
+- **When it runs:** after sign-in, on start-up, when the app returns to the foreground, a few seconds after a change, and from a "Sync now" button. Without a connection, changes wait and go out later.
+- **Access rules.** Row-level security in Postgres allows each user to read and write only rows where `ownerId` is their own user ID. Phase 3 adds ledger members and widens the rules for shared ledgers.
+- **Postgres schema changes** live as numbered SQL files in `supabase/migrations` and are applied with the Supabase CLI.
+- **Deleted rows** are cleaned up locally once they have synced. The server keeps them for 90 days so a device that was offline for a while still learns about them.
+
+## Import, backup and export
+
+- **Import from Budget.** The user picks Budget's `.xlsx` export. It is parsed on the device, mapped to Tally's categories and ledgers by rules in `domain` (with tests using made-up sample rows), shown as a summary (how many expenses and recurring payments, per ledger) and saved only once confirmed. The importer handles the export's known quirks: dates from the UTC column, amounts from the number column rounded to pence, trimmed names and normalised colours.
+- **Backup and restore.** A backup is one JSON file with a `format` and `schemaVersion` field and every row. Restoring checks the version, upgrades old backups, and replaces the local data after confirmation.
+- **Export.** Expenses export as CSV (date, ledger, category, subcategory, amount, note), which any spreadsheet or other app can read.
+- **The file never leaves the phone.** Import, backup and export all run on the device.
+
+## Screens and state
+
+- **Routes:** `/` (Home), `/history`, `/reports`, `/settings` and detail routes such as `/category/:id` and `/settings/recurring`. Sheets (quick add, ledger switcher, set budget) open over the current screen and close with a swipe or Cancel.
+- **No global state library.** Saved data comes from live queries. Screen state (the selected month, form fields) is React state in the component that owns it. The current ledger is a URL parameter, so it survives a reload and works with back.
+
+## Look and layout
+
+- **Design tokens** (colours, radii, spacing, type) are CSS custom properties in `ui`. Light and dark themes are two sets of values for the same tokens, chosen by a `data-theme` attribute on `<html>`.
+- **No flash of the wrong theme.** A tiny inline script in `index.html` reads the saved Appearance setting (System, Light or Dark) and sets `data-theme` before the page first draws.
+- **iOS layout rule.** The document must stay scrollable; see the [iOS PWA layout rule](../README.md#ios-pwa-layout-rule). Only the tab bar and the + button use `position: fixed`, with safe-area padding.
+- **Accessibility.** Text sizes are in `rem` so they scale with the reader's text-size setting. Touch targets are at least 44 points. Over budget is shown with words and an icon, never by colour alone. Contrast meets WCAG AA in both themes.
+
+## Testing
+
+| Layer | What is tested | How |
+|---|---|---|
+| `domain` | Every rule: money parsing, budget in force for a period, spent and left, per-day figures, recurring due dates, import mapping | Plain unit tests. This is where most tests live. |
+| `data` | Repositories, schema upgrades, the recurring catch-up, sync merge and conflict rules, backup round trips | Vitest with `fake-indexeddb` and a stubbed Supabase client |
+| `features`, `ui` | Key interactions only, such as Save staying disabled until an amount and category are chosen | Testing Library |
+| Whole app | Layout, install, offline use and sync between two devices | By hand on an iPhone installed to the Home Screen, for every UI change |
+
+Tests and fixtures only use made-up data.
+
+## Security and privacy
+
+- **No secrets in the app.** The Supabase URL and public (anon) key are safe to ship because row-level security protects the data. The service-role key is never used in the app or committed.
+- **Configuration** comes from `VITE_*` environment variables, with placeholder values in `.env.example`.
+- **No analytics or tracking.** The app talks only to Supabase.
+
+## Phases 2 and 3
+
+- **Phase 2, other people.** Open sign-up. Nothing changes in the data model, because every row already has an owner.
+- **Phase 3, shared ledgers.** A `LedgerMember` table (ledger, user, role) and wider row-level security rules let invited people read and write a shared ledger's rows. Categories used by a shared ledger become visible to its members. "Latest edit wins" is reviewed then, because more than one person may edit the same expense.
