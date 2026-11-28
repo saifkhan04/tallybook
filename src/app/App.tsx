@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BackupScreen } from '../features/backup/BackupScreen.tsx';
 import { BUDGET_SHEET_TITLE_ID, BudgetSheet } from '../features/budgets/BudgetSheet.tsx';
 import { CategoryDetailScreen } from '../features/category-detail/CategoryDetailScreen.tsx';
+import { TransactionsScreen, type TransactionsChoice } from '../features/transactions/TransactionsScreen.tsx';
 import { HomeScreen, type PickedPeriod } from '../features/home/HomeScreen.tsx';
 import { LEDGER_SWITCHER_TITLE_ID, LedgerSwitcher } from '../features/ledgers/LedgerSwitcher.tsx';
 import { QUICK_ADD_TITLE_ID, QuickAddSheet, type SavedEntry } from '../features/quick-add/QuickAddSheet.tsx';
@@ -47,6 +48,8 @@ export default function App() {
   const screen = useScreen();
   // Home's chosen month lives here, so it's still there after visiting a category.
   const [homePeriod, setHomePeriod] = useState<PickedPeriod | null>(null);
+  // Transactions' filters, for the home ledger they started from; a different home ledger starts afresh.
+  const [transactions, setTransactions] = useState<{ homeLedgerId: Id; choice: TransactionsChoice } | null>(null);
   const [ready, setReady] = useState(false);
   const [quickAdd, setQuickAdd] = useState<QuickAddState>({ open: false, editing: null, editingRecurring: null, key: 0 });
   // The recurring payment whose details sheet is open (kept while it slides away).
@@ -111,11 +114,19 @@ export default function App() {
           today={today}
           onSwitchLedger={() => setSwitching(true)}
           onSetBudget={() => setBudgeting(true)}
-          onEditExpense={(expense, expenseLedgerId) => openQuickAdd({ expense, ledgerId: expenseLedgerId })}
-          onDeleteExpense={deleteWithUndo}
           picked={homePeriod}
           onPick={setHomePeriod}
           onOpenCategory={(ledgerCategoryId, period) => navigate(paths.category(ledgerCategoryId, period))}
+        />
+      )}
+      {screen.name === 'transactions' && (
+        <TransactionsScreen
+          today={today}
+          homeLedgerId={ledgerId}
+          choice={transactions?.homeLedgerId === ledgerId ? transactions.choice : null}
+          onChoose={(choice) => setTransactions({ homeLedgerId: ledgerId, choice })}
+          onEditExpense={(expense, expenseLedgerId) => openQuickAdd({ expense, ledgerId: expenseLedgerId })}
+          onDeleteExpense={deleteWithUndo}
         />
       )}
       {screen.name === 'category' && (

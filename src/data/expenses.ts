@@ -140,3 +140,34 @@ export async function firstCategoryExpenseDate(db: TallyDatabase, ledgerCategory
     .first();
   return first?.date ?? null;
 }
+
+/** What Transactions shows: a date range, and optionally one ledger and one category (in any ledger it's in). */
+export interface TransactionsFilter {
+  first: IsoDate;
+  last: IsoDate;
+  ledgerId: Id | null;
+  categoryId: Id | null;
+}
+
+/** Expenses for Transactions, newest first, leaving out deleted ones. */
+export async function listTransactions(db: TallyDatabase, filter: TransactionsFilter): Promise<Expense[]> {
+  const ledgerCategories = (await db.ledgerCategories.toArray()).filter(
+    (lc) =>
+      (filter.ledgerId === null || lc.ledgerId === filter.ledgerId) &&
+      (filter.categoryId === null || lc.categoryId === filter.categoryId),
+  );
+  const allowed = new Set(ledgerCategories.map((lc) => lc.id));
+  const expenses = await db.expenses.where('date').between(filter.first, filter.last, true, true).toArray();
+  return expenses
+    .filter((e) => e.deletedAt === null && allowed.has(e.ledgerCategoryId))
+    .sort((a, b) => (a.date === b.date ? b.updatedAt.localeCompare(a.updatedAt) : b.date.localeCompare(a.date)));
+}
+
+/** The date of the earliest expense in any ledger, or null if there are none. */
+export async function firstExpenseDateAnywhere(db: TallyDatabase): Promise<IsoDate | null> {
+  const first = await db.expenses
+    .orderBy('date')
+    .filter((e) => e.deletedAt === null)
+    .first();
+  return first?.date ?? null;
+}

@@ -201,7 +201,11 @@ export function QuickAddSheet({
               aria-label="Ledger"
               className={styles.ledgerSelect}
               value={ledgerId}
-              onChange={(event) => chooseLedger(event.target.value)}
+              onChange={(event) => {
+                // Let go of focus once a ledger is chosen, so the pill doesn't stay highlighted.
+                event.target.blur();
+                chooseLedger(event.target.value);
+              }}
             >
               {ledgers?.map((ledger) => (
                 <option key={ledger.id} value={ledger.id}>

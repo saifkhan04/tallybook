@@ -14,7 +14,7 @@ afterEach(async () => {
   await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
 });
 
-it('adds an expense with quick add and shows it on home', async () => {
+it('adds an expense with quick add, counts it on home and lists it in Transactions', async () => {
   render(<App />);
 
   expect(await screen.findByRole('heading', { name: 'Everyday', level: 1 })).toBeTruthy();
@@ -41,10 +41,13 @@ it('adds an expense with quick add and shows it on home', async () => {
     fireEvent.click(save);
   });
 
+  expect(await screen.findByText('1 expense')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // Home shows totals and tiles; the expense itself is listed in Transactions.
+  expect(screen.queryByText('Sandwich and coffee')).toBeNull();
+  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
   expect(await screen.findByText('Sandwich and coffee')).toBeTruthy();
   expect(screen.getByText('Food on the go · Quick bites')).toBeTruthy();
-  expect(screen.getByText('1 expense')).toBeTruthy();
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
 it('closes quick add on Cancel without saving', async () => {
@@ -116,6 +119,8 @@ it('always repeats a subscription, with no Repeat button, and adds its first pay
     fireEvent.click(save);
   });
 
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
   expect(await screen.findByText('Subscriptions · Repeats monthly')).toBeTruthy();
   const db = getDatabase();
   const [recurring] = await db.recurring.toArray();
@@ -305,14 +310,14 @@ it('shows category tiles and goes back to earlier months', async () => {
 
   const monthName = lastMonth.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
   expect(await screen.findByText(monthName)).toBeTruthy();
-  expect(screen.getByText('Dinner out')).toBeTruthy();
+  expect(within(screen.getByRole('list', { name: 'Categories' })).getByRole('button', { name: /Dining.*£25\.00/ })).toBeTruthy();
   expect(screen.getByText(`Spent in ${monthName.split(' ')[0]}`)).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
   expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
 });
 
-it('edits an expense from its row, then deletes it with Undo', async () => {
+it('edits an expense from its row in Transactions, then deletes it with Undo', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
   let sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
@@ -322,6 +327,7 @@ it('edits an expense from its row, then deletes it with Undo', async () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Add £12.00' }));
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
 
   // Tap the row to edit: everything comes back filled in.
   fireEvent.click(await screen.findByRole('button', { name: /^Dining.*£12\.00$/ }));
@@ -347,7 +353,7 @@ it('edits an expense from its row, then deletes it with Undo', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const toast = await screen.findByRole('status');
   expect(toast.textContent).toContain('£15.00 expense deleted');
-  expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
+  expect(await screen.findByText(/^No expenses in .* with these filters\.$/)).toBeTruthy();
   await act(async () => {
     fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
   });
@@ -467,4 +473,51 @@ it('manages a recurring payment from Settings: pause, resume, edit and delete', 
     fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
   });
   expect(await screen.findByRole('button', { name: /Internet/ })).toBeTruthy();
+});
+
+it('shows Transactions for the home ledger, and filters by ledger and category', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  const ledgers = await db.ledgers.orderBy('sortOrder').toArray();
+  const lcs = await db.ledgerCategories.toArray();
+  const categories = await db.categories.toArray();
+  const lcOf = (ledgerName: string, categoryName: string) =>
+    lcs.find(
+      (lc) =>
+        lc.ledgerId === ledgers.find((l) => l.name === ledgerName)!.id &&
+        lc.categoryId === categories.find((c) => c.name === categoryName)!.id,
+    )!.id;
+  const today = new Date();
+  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const base = { subcategoryId: null, date, recurringId: null, ownerId: null, updatedAt: today.toISOString(), deletedAt: null };
+  await act(async () => {
+    await db.expenses.bulkAdd([
+      { ...base, id: 'h1', ledgerCategoryId: lcOf('Everyday', 'Transport'), amount: 300, note: 'Bus' },
+      { ...base, id: 'h2', ledgerCategoryId: lcOf('Travel', 'Transport'), amount: 4500, note: 'Train to Leeds' },
+      { ...base, id: 'h3', ledgerCategoryId: lcOf('Everyday', 'Dining'), amount: 2000, note: 'Dinner' },
+    ]);
+  });
+
+  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
+  expect(await screen.findByRole('heading', { name: 'Transactions', level: 1 })).toBeTruthy();
+  expect(tabs().getByRole('button', { name: 'Transactions' }).getAttribute('aria-current')).toBe('page');
+  expect(await screen.findByText('2 expenses · £23.00')).toBeTruthy();
+  expect(screen.queryByText('Train to Leeds')).toBeNull();
+
+  // All ledgers: the Travel expense joins, and rows say their ledger.
+  fireEvent.change(screen.getByLabelText('Ledger'), { target: { value: '' } });
+  expect(await screen.findByText('3 expenses · £68.00 · 2 ledgers')).toBeTruthy();
+  expect(screen.getByText('Transport · Travel')).toBeTruthy();
+
+  // Transport, in any ledger.
+  const transportId = categories.find((c) => c.name === 'Transport')!.id;
+  fireEvent.change(screen.getByLabelText('Category'), { target: { value: transportId } });
+  expect(await screen.findByText('2 expenses · £48.00 · 2 ledgers')).toBeTruthy();
+  expect(screen.queryByText('Dinner')).toBeNull();
+
+  // Leaving and coming back keeps the filters.
+  fireEvent.click(tabs().getByRole('button', { name: 'Home' }));
+  fireEvent.click(await within(await screen.findByRole('navigation', { name: 'Tabs' })).findByRole('button', { name: 'Transactions' }));
+  expect(await screen.findByText('2 expenses · £48.00 · 2 ledgers')).toBeTruthy();
 });

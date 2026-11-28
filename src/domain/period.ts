@@ -25,3 +25,43 @@ export function periodContaining(period: Period, date: IsoDate): PeriodRange {
 export function periodOfKey(period: Period, key: string): PeriodRange {
   return periodContaining(period, period === 'month' ? `${key}-01` : `${key}-01-01`);
 }
+
+/** A choice in Transactions' month-or-year menu. */
+export interface PeriodOption {
+  /** `YYYY-MM` for a month, `YYYY` for a whole year. */
+  key: string;
+  label: string;
+}
+
+const shortMonth = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * Every month from the first expense to today, newest first, then each whole
+ * year ("All of 2026"), newest first. With no expenses, just this month and year.
+ */
+export function periodOptions(firstDate: IsoDate | null, today: IsoDate): PeriodOption[] {
+  const start = monthOf(firstDate !== null && firstDate < today ? firstDate : today);
+  const end = monthOf(today);
+  const months: PeriodOption[] = [];
+  let [y, m] = end.split('-').map(Number) as [number, number];
+  for (;;) {
+    const key = `${y}-${String(m).padStart(2, '0')}`;
+    months.push({ key, label: shortMonth.format(new Date(Date.UTC(y, m - 1, 1))) });
+    if (key <= start) break;
+    m -= 1;
+    if (m === 0) {
+      m = 12;
+      y -= 1;
+    }
+  }
+  const years: PeriodOption[] = [];
+  for (let year = Number(end.slice(0, 4)); year >= Number(start.slice(0, 4)); year--) {
+    years.push({ key: String(year), label: `All of ${year}` });
+  }
+  return [...months, ...years];
+}
+
+/** The dates a Transactions period covers: a month (`YYYY-MM`) or a whole year (`YYYY`). */
+export function periodBounds(key: string): PeriodRange {
+  return periodOfKey(key.length === 4 ? 'year' : 'month', key);
+}

@@ -70,7 +70,7 @@ flowchart LR
 | `features` | One folder per feature with its screens, components and hooks | Import from another feature |
 | `app` | The root component, routes, the tab bar, providers and start-up work (database open, recurring catch-up, sync) | Hold business rules |
 
-Planned feature folders: `home`, `quick-add`, `category-detail`, `history`, `reports`, `budgets`, `ledgers`, `categories`, `recurring`, `settings`, `backup`.
+Planned feature folders: `home`, `quick-add`, `category-detail`, `transactions`, `reports`, `budgets`, `ledgers`, `categories`, `recurring`, `settings`, `backup`.
 
 Quick add is opened from several screens. The `app` layer owns the sheet's open state and renders it, so features don't import each other.
 
@@ -156,7 +156,7 @@ Phase 1 syncs one person's data across their own devices.
 
 ## Screens and state
 
-- **Routes:** `/` (Home), `/history`, `/reports`, `/settings` and detail routes such as `/category/:id`, `/settings/recurring` and `/settings/backup`. A small router in `app` reads the URL path; the tab bar shows only the screens that are built. Sheets (quick add, ledger switcher, set budget) open over the current screen and close with a swipe or Cancel.
+- **Routes:** `/` (Home), `/transactions`, `/reports`, `/settings` and detail routes such as `/category/:id`, `/settings/recurring` and `/settings/backup`. A small router in `app` reads the URL path; the tab bar shows only the screens that are built. Sheets (quick add, ledger switcher, set budget) open over the current screen and close with a swipe or Cancel.
 - **No global state library.** Saved data comes from live queries. Screen state (the selected month, form fields) is React state in the component that owns it. The current ledger is a URL parameter (`?ledger=`), so it survives a reload.
 
 ## Look and layout

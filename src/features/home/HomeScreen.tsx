@@ -5,7 +5,6 @@ import { getDatabase } from '../../data/db.ts';
 import { hideBudgetPrompt, isBudgetPromptHidden } from '../../data/deviceSettings.ts';
 import { firstExpenseDate, listExpensesBetween } from '../../data/expenses.ts';
 import { getLedgerView } from '../../data/ledgers.ts';
-import { listRecurring } from '../../data/recurring.ts';
 import {
   ledgerBudget,
   nextPeriodKey,
@@ -15,14 +14,12 @@ import {
   spentByCategory,
   type PeriodKey,
 } from '../../domain/budget.ts';
-import { formatDay, formatMonth, monthOf, type IsoDate } from '../../domain/dates.ts';
-import { describeExpense, groupByDay } from '../../domain/expense.ts';
-import type { Expense, Id } from '../../domain/model.ts';
+import { formatMonth, monthOf, type IsoDate } from '../../domain/dates.ts';
+import type { Id } from '../../domain/model.ts';
 import { formatPence, sumPence } from '../../domain/money.ts';
 import { periodOfKey } from '../../domain/period.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
-import { ExpenseList } from '../../ui/ExpenseList.tsx';
 import { BudgetCard, NoBudgetCard } from './BudgetCard.tsx';
 import { CategoryTiles } from './CategoryTiles.tsx';
 import styles from './HomeScreen.module.css';
@@ -34,10 +31,6 @@ export interface HomeScreenProps {
   onSwitchLedger: () => void;
   /** Opens the Set budget sheet for this ledger. */
   onSetBudget: () => void;
-  /** Opens an expense for editing; `ledgerId` is the ledger it's in. */
-  onEditExpense: (expense: Expense, ledgerId: Id) => void;
-  /** Deletes an expense (swiped away). */
-  onDeleteExpense: (expense: Expense) => void;
   /** The month (or year) picked with the arrows, and the ledger it was picked on; kept by the app so it survives leaving home. */
   picked: PickedPeriod | null;
   onPick: (picked: PickedPeriod) => void;
@@ -52,16 +45,14 @@ export interface PickedPeriod {
 }
 
 /**
- * One ledger's current period (this month for Everyday, this year for the
- * yearly ledgers): what's left of the budget, and every expense, by day.
+ * One ledger's month (or year, for a yearly ledger): what's left of the
+ * budget, and each category's spending. The full list of expenses is in Transactions.
  */
 export function HomeScreen({
   ledgerId,
   today,
   onSwitchLedger,
   onSetBudget,
-  onEditExpense,
-  onDeleteExpense,
   picked,
   onPick,
   onOpenCategory,
@@ -80,29 +71,26 @@ export function HomeScreen({
     const currentKey = periodKey(ledgerPeriod, today);
     const key = pickedKey ?? currentKey;
     const period = periodOfKey(ledgerPeriod, key);
-    const [expenses, budgets, recurring, firstDate] = await Promise.all([
+    const [expenses, budgets, firstDate] = await Promise.all([
       listExpensesBetween(db, ledgerId, period.first, period.last),
       listLedgerBudgets(db, ledgerId),
-      listRecurring(db),
       firstExpenseDate(db, ledgerId),
     ]);
     // The arrows go back as far as the first expense or budget.
     const starts = [currentKey, ...budgets.map((b) => b.startsFrom)];
     if (firstDate) starts.push(periodKey(ledgerPeriod, firstDate));
     const earliestKey = starts.reduce((min, k) => (k < min ? k : min));
-    return { ledgerId, key, currentKey, earliestKey, view, period, expenses, budgets, recurring };
+    return { ledgerId, key, currentKey, earliestKey, view, period, expenses, budgets };
   }, [db, ledgerId, today, pickedKey]);
 
   const [promptHidden, setPromptHidden] = useState(() => new Set<Id>());
   if (!data) return null;
 
-  const { view, period, expenses, budgets, recurring, key, currentKey, earliestKey } = data;
+  const { view, period, expenses, budgets, key, currentKey, earliestKey } = data;
   const shownLedgerId = data.ledgerId;
   const ledgerPeriod = view.ledger.period;
   const isCurrent = key === currentKey;
   const unit = ledgerPeriod === 'month' ? 'month' : 'year';
-  const recurringById = new Map(recurring.map((r) => [r.id, r]));
-  const byLedgerCategory = new Map(view.categories.map((c) => [c.ledgerCategory.id, c]));
 
   // "Spent in November" for a month, "Spent in 2026" for a year.
   const spentIn = period.label.split(' ')[0];
@@ -214,38 +202,6 @@ export function HomeScreen({
         </section>
       )}
 
-      <ExpenseList
-        sections={groupByDay(expenses).map((day) => ({
-          key: day.date,
-          title: formatDay(day.date, today),
-          total: formatPence(sumPence(day.items.map((e) => e.amount))),
-          rows: day.items.map((expense) => {
-            const category = byLedgerCategory.get(expense.ledgerCategoryId);
-            const recurringEvery =
-              expense.recurringId === null ? null : (recurringById.get(expense.recurringId)?.every ?? 'month');
-            return {
-              id: expense.id,
-              ...describeExpense(expense, {
-                category: category?.category.name ?? 'Unknown category',
-                subcategory: category?.subcategories.find((sub) => sub.id === expense.subcategoryId)?.name ?? null,
-                repeats: recurringEvery,
-              }),
-              amount: formatPence(expense.amount),
-              icon: category?.category.icon ?? 'circle',
-              colour: category?.category.colour ?? 'slate',
-              repeats: expense.recurringId !== null,
-            };
-          }),
-        }))}
-        onOpen={(id) => {
-          const expense = expenses.find((e) => e.id === id);
-          if (expense) onEditExpense(expense, shownLedgerId);
-        }}
-        onDelete={(id) => {
-          const expense = expenses.find((e) => e.id === id);
-          if (expense) onDeleteExpense(expense);
-        }}
-      />
     </main>
   );
 }

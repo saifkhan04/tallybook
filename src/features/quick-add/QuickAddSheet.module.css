@@ -133,6 +133,8 @@
   /* 16px stops iOS zooming in when the select takes focus. */
   font-size: 16px;
   cursor: pointer;
+  /* A menu shows a focus ring even after a tap; the pill is clearer without one. */
+  outline: none;
 }
 
 .amount {
