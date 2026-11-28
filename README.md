@@ -87,7 +87,8 @@ When installed to the Home Screen, iOS only lets the page fill the whole screen 
 │   └── index.css  Global styles
 ├── index.html     Entry HTML with the iOS standalone meta tags
 ├── vite.config.ts Vite, PWA manifest and Vitest config
-├── AGENTS.md      Contribution rules for people and AI agents
+├── CONTRIBUTING.md Workflow, commit, pull request and code rules
+├── AGENTS.md      Instructions for AI coding agents
 └── .nvmrc         Pinned Node version
 ```
 
@@ -95,4 +96,4 @@ Dependencies point one way: `app → features → data → domain`, with `ui` sh
 
 ## Contributing
 
-Branch naming, Conventional Commits, pull request and merge rules are in [`AGENTS.md`](AGENTS.md). Never commit `.env` files or service keys; share a `.env.example` with placeholder values instead.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, branch naming, Conventional Commits, pull request and code guidelines. AI coding agents also follow [AGENTS.md](AGENTS.md).
