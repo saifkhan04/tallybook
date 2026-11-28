@@ -9,6 +9,7 @@ import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
 import type { Id } from '../../domain/model.ts';
 import { displayTypedAmount, formatPence, parseAmount, pressKey, type KeypadKey } from '../../domain/money.ts';
 import { describeSchedule, repeatRule, type RecurringEvery } from '../../domain/recurring.ts';
+import { AutoHeight } from '../../ui/AutoHeight.tsx';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
@@ -125,7 +126,7 @@ export function QuickAddSheet({ ledgerId, today, onClose }: QuickAddSheetProps) 
         <span className={styles.caret} aria-hidden="true" />
       </p>
 
-      <div className={styles.picker}>
+      <AutoHeight>
         {showGrid ? (
           <div role="group" aria-label="Category" className={styles.grid} key="grid">
             {view?.categories.map(({ ledgerCategory, category }) => {
@@ -178,7 +179,7 @@ export function QuickAddSheet({ ledgerId, today, onClose }: QuickAddSheetProps) 
             </div>
           )
         )}
-      </div>
+      </AutoHeight>
 
       <div className={styles.row}>
         <label className={styles.dateButton}>

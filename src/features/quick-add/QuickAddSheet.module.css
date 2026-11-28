@@ -400,13 +400,9 @@
 }
 
 /*
- * The picker keeps one height: the category grid (two rows of tiles), or the
- * chosen category's subcategories in the same space. Nothing below it moves.
+ * The picker shows the category grid, or the chosen category's subcategories
+ * in the same place. AutoHeight animates between their heights.
  */
-.picker {
-  min-height: 168px;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
