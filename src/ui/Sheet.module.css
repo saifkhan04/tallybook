@@ -32,8 +32,9 @@
 }
 
 /*
- * Motion follows iOS sheets: a long, soft ease-out on the way up and a quicker
- * one on the way down (the same curve the Vaul drawer uses to match iOS).
+ * Motion follows iOS sheets: a long, soft ease-out on the way up (the curve the
+ * Vaul drawer uses to match iOS), and an equally long ease-in-out on the way
+ * down, so closing starts and stops gently instead of dropping away.
  */
 .sheet[open] {
   animation: slide-up 500ms cubic-bezier(0.32, 0.72, 0, 1);
@@ -45,11 +46,11 @@
 }
 
 .sheet.closing {
-  animation: slide-down 320ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  animation: slide-down 480ms cubic-bezier(0.45, 0, 0.2, 1) forwards;
 }
 
 .sheet.closing::backdrop {
-  animation: fade-out 320ms ease-out forwards;
+  animation: fade-out 480ms ease-in-out forwards;
 }
 
 .body {

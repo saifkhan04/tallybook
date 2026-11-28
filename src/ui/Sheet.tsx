@@ -10,7 +10,7 @@ export interface SheetProps {
 }
 
 /** How long the closing slide takes; matches `.closing` in Sheet.module.css. */
-const CLOSE_MS = 320;
+const CLOSE_MS = 480;
 /** Elements with this attribute (and the handle) can be dragged down to close the sheet. */
 export const SHEET_GRAB_ATTRIBUTE = 'data-sheet-grab';
 
