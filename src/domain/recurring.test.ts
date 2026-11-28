@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  describeDay,
   describeSchedule,
   dueDates,
+  nextDueDate,
   ordinal,
   recurringExpenseId,
+  recurringStatus,
+  recurringTotals,
   repeatRule,
   validateRecurring,
   type NewRecurring,
@@ -142,5 +146,45 @@ describe('wording', () => {
     expect(repeatRule({ recurring: 'subscription' })).toBe('always');
     expect(repeatRule({ recurring: 'bill' })).toBe('optional');
     expect(repeatRule({ recurring: null })).toBe('never');
+  });
+});
+
+describe('next payment and status', () => {
+  const monthly = { every: 'month' as const, startDate: '2026-01-01', endDate: null, paused: false };
+
+  it('finds the next payment after today', () => {
+    expect(nextDueDate(monthly, '2026-11-29')).toBe('2026-12-01');
+    expect(nextDueDate(monthly, '2026-12-01')).toBe('2027-01-01'); // today's is already added
+    expect(nextDueDate({ ...monthly, every: 'year', startDate: '2026-03-14' }, '2026-11-29')).toBe('2027-03-14');
+    expect(nextDueDate({ ...monthly, startDate: '2027-02-10' }, '2026-11-29')).toBe('2027-02-10');
+  });
+
+  it('is ended when no payment is left, and paused when paused', () => {
+    expect(nextDueDate({ ...monthly, endDate: '2026-11-29' }, '2026-11-29')).toBeNull();
+    expect(recurringStatus({ ...monthly, endDate: '2026-11-29' }, '2026-11-29')).toBe('ended');
+    expect(recurringStatus({ ...monthly, paused: true }, '2026-11-29')).toBe('paused');
+    expect(recurringStatus(monthly, '2026-11-29')).toBe('active');
+  });
+
+  it('describes the day', () => {
+    expect(describeDay('month', '2026-01-01')).toBe('1st of the month');
+    expect(describeDay('month', '2026-01-22')).toBe('22nd of the month');
+    expect(describeDay('year', '2026-03-14')).toBe('every 14 March');
+  });
+
+  it('adds up what goes out each month and each year, active payments only', () => {
+    const base = { ...monthly, deletedAt: null };
+    const totals = recurringTotals(
+      [
+        { ...base, kind: 'bill', amount: 130000 },
+        { ...base, kind: 'subscription', amount: 2000 },
+        { ...base, kind: 'subscription', amount: 1499, paused: true },
+        { ...base, kind: 'bill', amount: 5000, endDate: '2026-10-01' },
+        { ...base, kind: 'bill', amount: 999, deletedAt: '2026-11-01T00:00:00Z' },
+        { ...base, kind: 'subscription', amount: 5999, every: 'year', startDate: '2026-03-14' },
+      ],
+      '2026-11-29',
+    );
+    expect(totals).toEqual({ monthly: { bills: 130000, subscriptions: 2000, total: 132000 }, yearly: 5999 });
   });
 });

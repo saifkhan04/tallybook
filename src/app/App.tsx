@@ -6,12 +6,16 @@ import { CategoryDetailScreen } from '../features/category-detail/CategoryDetail
 import { HomeScreen, type PickedPeriod } from '../features/home/HomeScreen.tsx';
 import { LEDGER_SWITCHER_TITLE_ID, LedgerSwitcher } from '../features/ledgers/LedgerSwitcher.tsx';
 import { QUICK_ADD_TITLE_ID, QuickAddSheet, type SavedEntry } from '../features/quick-add/QuickAddSheet.tsx';
+import { RECURRING_SHEET_TITLE_ID, RecurringSheet } from '../features/recurring/RecurringSheet.tsx';
+import { RecurringScreen } from '../features/recurring/RecurringScreen.tsx';
 import { SettingsScreen } from '../features/settings/SettingsScreen.tsx';
 import { getDatabase, requestPersistentStorage } from '../data/db.ts';
 import { listLedgers } from '../data/ledgers.ts';
 import { deleteExpense, restoreExpense } from '../data/expenses.ts';
-import { catchUpRecurring, deleteRecurring } from '../data/recurring.ts';
+import { catchUpRecurring, deleteRecurring, restoreRecurring, setRecurringEndDate } from '../data/recurring.ts';
+import type { IsoDate } from '../domain/dates.ts';
 import type { Expense, Id } from '../domain/model.ts';
+import type { Recurring } from '../domain/recurring.ts';
 import { formatPence } from '../domain/money.ts';
 import { seedIfEmpty } from '../data/seed.ts';
 import { Sheet } from '../ui/Sheet.tsx';
@@ -26,6 +30,7 @@ import { useToday } from './useToday.ts';
 interface QuickAddState {
   open: boolean;
   editing: { expense: Expense; ledgerId: Id } | null;
+  editingRecurring: { recurring: Recurring; nextDate: IsoDate; ledgerId: Id } | null;
   key: number;
 }
 
@@ -43,13 +48,17 @@ export default function App() {
   // Home's chosen month lives here, so it's still there after visiting a category.
   const [homePeriod, setHomePeriod] = useState<PickedPeriod | null>(null);
   const [ready, setReady] = useState(false);
-  const [quickAdd, setQuickAdd] = useState<QuickAddState>({ open: false, editing: null, key: 0 });
+  const [quickAdd, setQuickAdd] = useState<QuickAddState>({ open: false, editing: null, editingRecurring: null, key: 0 });
+  // The recurring payment whose details sheet is open (kept while it slides away).
+  const [recurringSheet, setRecurringSheet] = useState<{ open: boolean; id: Id | null }>({ open: false, id: null });
   const [switching, setSwitching] = useState(false);
   const [budgeting, setBudgeting] = useState(false);
   const [undoMessage, setUndoMessage] = useState<UndoMessage | null>(null);
   const hideToast = useCallback(() => setUndoMessage(null), []);
-  const openQuickAdd = (editing: QuickAddState['editing']) =>
-    setQuickAdd((current) => ({ open: true, editing, key: current.key + 1 }));
+  const openQuickAdd = (
+    editing: QuickAddState['editing'],
+    editingRecurring: QuickAddState['editingRecurring'] = null,
+  ) => setQuickAdd((current) => ({ open: true, editing, editingRecurring, key: current.key + 1 }));
   const closeQuickAdd = () => setQuickAdd((current) => ({ ...current, open: false }));
 
   const onAdded = (saved: SavedEntry) =>
@@ -120,7 +129,21 @@ export default function App() {
           onDeleteExpense={deleteWithUndo}
         />
       )}
-      {screen.name === 'settings' && <SettingsScreen today={today} onOpenBackup={() => navigate(paths.backup)} />}
+      {screen.name === 'settings' && (
+        <SettingsScreen
+          today={today}
+          onOpenBackup={() => navigate(paths.backup)}
+          onOpenRecurring={() => navigate(paths.recurring)}
+        />
+      )}
+      {screen.name === 'recurring' && (
+        <RecurringScreen
+          today={today}
+          onBack={() => navigate(paths.settings)}
+          onAdd={() => openQuickAdd(null)}
+          onOpen={(id) => setRecurringSheet({ open: true, id })}
+        />
+      )}
       {screen.name === 'backup' && (
         <BackupScreen
           today={today}
@@ -145,13 +168,45 @@ export default function App() {
       <Sheet open={quickAdd.open} onClose={closeQuickAdd} labelledBy={QUICK_ADD_TITLE_ID}>
         <QuickAddSheet
           key={quickAdd.key}
-          ledgerId={quickAdd.editing?.ledgerId ?? ledgerId}
+          ledgerId={quickAdd.editing?.ledgerId ?? quickAdd.editingRecurring?.ledgerId ?? ledgerId}
           today={today}
           onClose={closeQuickAdd}
           onSaved={onAdded}
           onDeleted={onDeleted}
           {...(quickAdd.editing ? { editing: quickAdd.editing.expense } : {})}
+          {...(quickAdd.editingRecurring ? { editingRecurring: quickAdd.editingRecurring } : {})}
         />
+      </Sheet>
+      <Sheet
+        open={recurringSheet.open}
+        onClose={() => setRecurringSheet((current) => ({ ...current, open: false }))}
+        labelledBy={RECURRING_SHEET_TITLE_ID}
+      >
+        {recurringSheet.id && (
+          <RecurringSheet
+            recurringId={recurringSheet.id}
+            today={today}
+            onClose={() => setRecurringSheet((current) => ({ ...current, open: false }))}
+            onEdit={(view, nextDate) => {
+              setRecurringSheet((current) => ({ ...current, open: false }));
+              openQuickAdd(null, { recurring: view.recurring, nextDate, ledgerId: view.ledger.id });
+            }}
+            onEnded={(view, previousEndDate) =>
+              setUndoMessage({
+                id: `ended/${view.recurring.id}/${Date.now()}`,
+                message: `${view.name} ended`,
+                undo: () => setRecurringEndDate(db, view.recurring.id, previousEndDate, new Date()),
+              })
+            }
+            onRemoved={(view) =>
+              setUndoMessage({
+                id: `removed/${view.recurring.id}/${Date.now()}`,
+                message: `${view.name} deleted`,
+                undo: () => restoreRecurring(db, view.recurring.id, new Date()),
+              })
+            }
+          />
+        )}
       </Sheet>
       <Sheet open={budgeting} onClose={() => setBudgeting(false)} labelledBy={BUDGET_SHEET_TITLE_ID}>
         <BudgetSheet ledgerId={ledgerId} today={today} onClose={() => setBudgeting(false)} />

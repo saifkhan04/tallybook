@@ -80,3 +80,12 @@ export function describeLastBackup(instant: string, today: IsoDate): string {
   const dayText = day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day;
   return `${dayText} at ${clockTime.format(when)}`;
 }
+
+const shortDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const shortDayYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** "1 Dec", or "14 Mar 2027" when it isn't in the same year as `today`. */
+export function formatShortDay(date: IsoDate, today: IsoDate): string {
+  const asDate = asUtc(date);
+  return date.slice(0, 4) === today.slice(0, 4) ? shortDay.format(asDate) : shortDayYear.format(asDate);
+}

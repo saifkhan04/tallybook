@@ -7,6 +7,7 @@ describe('screenFor', () => {
     expect(screenFor('/?ledger=abc')).toEqual({ name: 'home' });
     expect(screenFor('/settings')).toEqual({ name: 'settings' });
     expect(screenFor('/settings/backup')).toEqual({ name: 'backup' });
+    expect(screenFor('/settings/recurring')).toEqual({ name: 'recurring' });
     expect(screenFor('/somewhere-else')).toEqual({ name: 'home' });
   });
 

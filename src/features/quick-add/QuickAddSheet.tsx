@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { addExpense, deleteExpense, updateExpense } from '../../data/expenses.ts';
 import { getLedgerView, listLedgers } from '../../data/ledgers.ts';
-import { addRecurring } from '../../data/recurring.ts';
-import { formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
+import { addRecurring, updateRecurring } from '../../data/recurring.ts';
+import { addDays, formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
 import type { Expense, Id } from '../../domain/model.ts';
 import {
@@ -16,7 +16,7 @@ import {
   type KeypadKey,
   type Pence,
 } from '../../domain/money.ts';
-import { describeSchedule, repeatRule, type RecurringEvery } from '../../domain/recurring.ts';
+import { describeSchedule, repeatRule, type Recurring, type RecurringEvery } from '../../domain/recurring.ts';
 import { AutoHeight } from '../../ui/AutoHeight.tsx';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
@@ -46,6 +46,8 @@ export interface QuickAddSheetProps {
   editing?: Expense;
   /** Called after the expense being edited is deleted, before the sheet closes. */
   onDeleted?: (expense: Expense) => void;
+  /** A recurring payment to edit from its next payment (`nextDate`) onwards; `ledgerId` is its ledger. */
+  editingRecurring?: { recurring: Recurring; nextDate: IsoDate };
 }
 
 const EVERY_OPTIONS: readonly { value: RecurringEvery; label: string }[] = [
@@ -70,37 +72,41 @@ export function QuickAddSheet({
   onSaved,
   editing,
   onDeleted,
+  editingRecurring,
 }: QuickAddSheetProps) {
+  const rec = editingRecurring?.recurring;
   const db = getDatabase();
   const [ledgerId, setLedgerId] = useState<Id>(initialLedgerId);
   const ledgers = useLiveQuery(() => listLedgers(db), [db]);
   const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
 
-  const [amountText, setAmountText] = useState(editing ? typedFromPence(editing.amount) : '');
-  const [ledgerCategoryId, setLedgerCategoryId] = useState<Id | null>(editing?.ledgerCategoryId ?? null);
-  const [subcategoryId, setSubcategoryId] = useState<Id | null>(editing?.subcategoryId ?? null);
-  const [date, setDate] = useState<IsoDate>(editing?.date ?? today);
-  const [note, setNote] = useState(editing?.note ?? '');
+  const existing = editing ?? rec;
+  const [amountText, setAmountText] = useState(existing ? typedFromPence(existing.amount) : '');
+  const [ledgerCategoryId, setLedgerCategoryId] = useState<Id | null>(existing?.ledgerCategoryId ?? null);
+  const [subcategoryId, setSubcategoryId] = useState<Id | null>(existing?.subcategoryId ?? null);
+  const [date, setDate] = useState<IsoDate>(editing?.date ?? editingRecurring?.nextDate ?? today);
+  const [note, setNote] = useState(existing?.note ?? '');
   const [repeatChosen, setRepeatChosen] = useState(false);
   // Repeats yearly by default in a yearly ledger (an annual subscription in Life), monthly otherwise.
-  const [everyChosen, setEvery] = useState<RecurringEvery | null>(null);
+  const [everyChosen, setEvery] = useState<RecurringEvery | null>(rec?.every ?? null);
   const every: RecurringEvery = everyChosen ?? (view?.ledger.period === 'year' ? 'year' : 'month');
-  const [endDate, setEndDate] = useState<IsoDate | null>(null);
+  const [endDate, setEndDate] = useState<IsoDate | null>(rec?.endDate ?? null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const amount = parseAmount(amountText) ?? 0;
   const selected = view?.categories.find((c) => c.ledgerCategory.id === ledgerCategoryId);
   // Subscriptions always repeat, bills repeat if chosen, other categories never
-  // do. Editing changes one expense, so there's no Repeat.
-  const rule = selected && !editing ? repeatRule(selected.category) : 'never';
+  // do. Editing changes one expense, so there's no Repeat; editing a recurring
+  // payment always repeats.
+  const rule = rec ? 'always' : selected && !editing ? repeatRule(selected.category) : 'never';
   const repeating = rule === 'always' || (rule === 'optional' && repeatChosen);
   const endsBeforeStart = repeating && endDate !== null && endDate < date;
   const canSave = amount > 0 && selected !== undefined && !saving && !endsBeforeStart;
 
   // The category grid swaps to the chosen category's subcategories in the same
   // space, like picking a category and then a subcategory. "Back" shows the grid.
-  const [picking, setPicking] = useState(!editing);
+  const [picking, setPicking] = useState(!existing);
   const hasSubcategories = selected !== undefined && selected.subcategories.length > 0;
   const showGrid = picking || !hasSubcategories;
 
@@ -146,6 +152,8 @@ export function QuickAddSheet({
       const categoryName = selected.category.name;
       if (editing) {
         await updateExpense(db, editing.id, { ...base, date }, new Date());
+      } else if (rec) {
+        await updateRecurring(db, rec.id, { ...base, every, startDate: date, endDate }, today, new Date());
       } else if (repeating) {
         const saved = await addRecurring(db, { ...base, every, startDate: date, endDate }, today, new Date());
         onSaved?.({ kind: 'recurring', id: saved.id, amount, categoryName });
@@ -155,7 +163,7 @@ export function QuickAddSheet({
       }
       onClose();
     } catch {
-      setError("Couldn't save. Please try again.");
+      setError(rec && date <= today ? 'Choose a next payment after today.' : "Couldn't save. Please try again.");
       setSaving(false);
     }
   };
@@ -181,7 +189,7 @@ export function QuickAddSheet({
           Cancel
         </button>
         <h1 id={QUICK_ADD_TITLE_ID} className={styles.title}>
-          {editing ? 'Edit expense' : 'Add expense'}
+          {rec ? 'Edit payment' : editing ? 'Edit expense' : 'Add expense'}
         </h1>
         {view && (
           <label className={styles.ledger}>
@@ -209,6 +217,12 @@ export function QuickAddSheet({
         <span className={amountText === '' ? styles.amountEmpty : undefined}>{displayTypedAmount(amountText)}</span>
         <span className={styles.caret} aria-hidden="true" />
       </p>
+      {rec && (
+        <p className={styles.editNote}>
+          <Icon name="repeat" size={14} />
+          Changes start from the next payment
+        </p>
+      )}
       {editing?.recurringId && (
         <p className={styles.editNote}>
           <Icon name="repeat" size={14} />
@@ -219,7 +233,10 @@ export function QuickAddSheet({
       <AutoHeight>
         {showGrid ? (
           <div role="group" aria-label="Category" className={styles.grid} key="grid">
-            {view?.categories.map(({ ledgerCategory, category }) => {
+            {view?.categories
+              // A recurring payment can only be in a bill or subscription category.
+              .filter(({ category }) => !rec || category.recurring !== null)
+              .map(({ ledgerCategory, category }) => {
               const on = ledgerCategory.id === ledgerCategoryId;
               return (
                 <HapticButton
@@ -285,6 +302,8 @@ export function QuickAddSheet({
             className={styles.dateInput}
             value={date}
             required
+            // A recurring payment's next payment can't be in the past: past payments are already added.
+            {...(rec ? { min: addDays(today, 1) } : {})}
             onChange={(event) => {
               if (isIsoDate(event.target.value)) setDate(event.target.value);
             }}
@@ -380,7 +399,7 @@ export function QuickAddSheet({
             disabled={!canSave}
             onClick={() => void save()}
           >
-            {editing ? 'Save' : 'Add'}
+            {existing ? 'Save' : 'Add'}
             {amount > 0 && ` ${formatPence(amount)}`}
             {repeating && amount > 0 && ` ${describeSchedule(every, date)}`}
           </HapticButton>

@@ -1,4 +1,4 @@
-import { isIsoDate, type IsoDate } from './dates.ts';
+import { addDays, isIsoDate, type IsoDate } from './dates.ts';
 import { validateExpense, type ExpenseProblem } from './expense.ts';
 import type { Category, Id, RecurringKind, SyncFields } from './model.ts';
 import type { Pence } from './money.ts';
@@ -108,4 +108,52 @@ export function describeSchedule(every: RecurringEvery, startDate: IsoDate): str
   const [y, m, d] = startDate.split('-').map(Number) as [number, number, number];
   if (every === 'year') return `every year on ${dayMonth.format(new Date(Date.UTC(y, m - 1, d)))}`;
   return `every month on the ${ordinal(d)}`;
+}
+
+/**
+ * The first payment after `today` (today's has already been added), or null
+ * when there are none left because the payment has ended. A paused payment
+ * still has a next date; it just isn't added while paused.
+ */
+export function nextDueDate(recurring: Pick<Recurring, 'every' | 'startDate' | 'endDate'>, today: IsoDate): IsoDate | null {
+  // Every schedule has a payment within 400 days, unless it has ended.
+  return dueDates(recurring, addDays(today, 400)).find((date) => date > today) ?? null;
+}
+
+export type RecurringStatus = 'active' | 'paused' | 'ended';
+
+export function recurringStatus(recurring: Pick<Recurring, 'every' | 'startDate' | 'endDate' | 'paused'>, today: IsoDate): RecurringStatus {
+  if (nextDueDate(recurring, today) === null) return 'ended';
+  return recurring.paused ? 'paused' : 'active';
+}
+
+/** "1st of the month" or "every 14 March", for a list. */
+export function describeDay(every: RecurringEvery, startDate: IsoDate): string {
+  const [y, m, d] = startDate.split('-').map(Number) as [number, number, number];
+  if (every === 'year') return `every ${dayMonth.format(new Date(Date.UTC(y, m - 1, d)))}`;
+  return `${ordinal(d)} of the month`;
+}
+
+/** What active recurring payments cost: each month (bills and subscriptions) and each year. */
+export interface RecurringTotals {
+  monthly: { bills: Pence; subscriptions: Pence; total: Pence };
+  yearly: Pence;
+}
+
+export function recurringTotals(
+  recurring: readonly Pick<Recurring, 'every' | 'startDate' | 'endDate' | 'paused' | 'amount' | 'kind' | 'deletedAt'>[],
+  today: IsoDate,
+): RecurringTotals {
+  const totals: RecurringTotals = { monthly: { bills: 0, subscriptions: 0, total: 0 }, yearly: 0 };
+  for (const r of recurring) {
+    if (r.deletedAt !== null || recurringStatus(r, today) !== 'active') continue;
+    if (r.every === 'year') {
+      totals.yearly += r.amount;
+      continue;
+    }
+    if (r.kind === 'bill') totals.monthly.bills += r.amount;
+    else totals.monthly.subscriptions += r.amount;
+    totals.monthly.total += r.amount;
+  }
+  return totals;
 }
