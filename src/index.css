@@ -1,0 +1,62 @@
+:root {
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --text: #16181d;
+  --muted: #6b7078;
+  --accent: #0f9d78;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1013;
+    --surface: #171a1f;
+    --text: #eef0f3;
+    --muted: #8c929c;
+    --accent: #2dd4a3;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+/*
+ * iOS standalone layout rule (learned from the demo): the web view only fills
+ * the full screen, including under the status bar and home indicator, while the
+ * DOCUMENT itself is scrollable. Never lock html/body with overflow:hidden.
+ * Keep the root slightly taller than the viewport so even short screens scroll.
+ * Use position:fixed only for the tab bar and add button.
+ */
+#root {
+  min-height: calc(100vh + 2px);
+  min-height: calc(100lvh + 2px);
+}
+
+.shell {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 24px);
+}
+
+h1 {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+}
+
+p {
+  color: var(--muted);
+  margin: 0;
+}
