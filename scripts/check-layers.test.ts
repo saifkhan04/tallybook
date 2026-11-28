@@ -71,6 +71,11 @@ describe('checkFile', () => {
     expect(check('features/home/Home.tsx', "import { useState } from 'react';")).toEqual([]);
   });
 
+  it('lets tests use packages but still checks their layer imports', () => {
+    expect(check('domain/money.test.ts', "import { it } from 'vitest';")).toEqual([]);
+    expect(check('domain/money.test.ts', "import { db } from '../data/db.ts';")).toEqual(['../data/db.ts']);
+  });
+
   it('rejects imports from outside src and from the top of src', () => {
     expect(check('data/db.ts', "import pkg from '../../package.json';")).toEqual(['../../package.json']);
     expect(check('app/App.tsx', "import '../index.css';")).toEqual(['../index.css']);

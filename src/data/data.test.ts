@@ -1,0 +1,129 @@
+// @vitest-environment node
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { TallyDatabase } from './db.ts';
+import { addExpense, InvalidExpenseError, listMonthExpenses } from './expenses.ts';
+import { newId } from './ids.ts';
+import { getLedgerView, listLedgers } from './ledgers.ts';
+import { seedIfEmpty } from './seed.ts';
+
+const now = new Date('2026-11-28T09:30:00Z');
+let db: TallyDatabase;
+
+beforeEach(async () => {
+  db = new TallyDatabase(`test-${newId()}`);
+  await seedIfEmpty(db, now);
+});
+
+afterEach(async () => {
+  await db.delete();
+});
+
+async function everyday() {
+  const [ledger] = await listLedgers(db);
+  const view = await getLedgerView(db, ledger!.id);
+  return view!;
+}
+
+describe('seedIfEmpty', () => {
+  it('creates the Everyday ledger with its seven categories in order', async () => {
+    const view = await everyday();
+    expect(view.ledger).toMatchObject({ name: 'Everyday', period: 'month', currency: 'GBP' });
+    expect(view.categories.map((c) => c.category.name)).toEqual([
+      'Bills',
+      'Subscriptions',
+      'Dining',
+      'Food on the go',
+      'Groceries',
+      'Transport',
+      'Entertainment',
+    ]);
+    const onTheGo = view.categories.find((c) => c.category.name === 'Food on the go')!;
+    expect(onTheGo.subcategories.map((s) => s.name)).toEqual([
+      'Delivery',
+      'Takeaway',
+      'Meal deals',
+      'Quick bites',
+      'Coffee to go',
+    ]);
+  });
+
+  it('saves the whole starter category list with sync fields', async () => {
+    const categories = await db.categories.toArray();
+    expect(categories).toHaveLength(20);
+    expect(categories[0]).toMatchObject({ ownerId: null, deletedAt: null, updatedAt: now.toISOString() });
+  });
+
+  it('does nothing the second time', async () => {
+    await seedIfEmpty(db, now);
+    expect(await db.ledgers.count()).toBe(1);
+    expect(await db.categories.count()).toBe(20);
+  });
+});
+
+describe('expenses', () => {
+  it('saves an expense and lists it in its month', async () => {
+    const view = await everyday();
+    const onTheGo = view.categories.find((c) => c.category.name === 'Food on the go')!;
+    const quickBites = onTheGo.subcategories.find((s) => s.name === 'Quick bites')!;
+
+    const saved = await addExpense(
+      db,
+      {
+        ledgerCategoryId: onTheGo.ledgerCategory.id,
+        subcategoryId: quickBites.id,
+        amount: 645,
+        date: '2026-11-28',
+        note: 'Sandwich and coffee',
+      },
+      now,
+    );
+
+    expect(saved).toMatchObject({ amount: 645, recurringId: null, ownerId: null, deletedAt: null });
+    expect(await listMonthExpenses(db, view.ledger.id, '2026-11')).toEqual([saved]);
+    expect(await listMonthExpenses(db, view.ledger.id, '2026-12')).toEqual([]);
+  });
+
+  it('lists newest first and leaves out deleted expenses', async () => {
+    const view = await everyday();
+    const lc = view.categories[0]!.ledgerCategory.id;
+    const base = { ledgerCategoryId: lc, subcategoryId: null, note: null };
+    const older = await addExpense(db, { ...base, amount: 100, date: '2026-11-01' }, now);
+    const newer = await addExpense(db, { ...base, amount: 200, date: '2026-11-30' }, now);
+    const gone = await addExpense(db, { ...base, amount: 300, date: '2026-11-15' }, now);
+    await db.expenses.update(gone.id, { deletedAt: now.toISOString() });
+
+    const listed = await listMonthExpenses(db, view.ledger.id, '2026-11');
+    expect(listed.map((e) => e.id)).toEqual([newer.id, older.id]);
+  });
+
+  it('rejects invalid expenses', async () => {
+    const view = await everyday();
+    const lc = view.categories[0]!.ledgerCategory.id;
+    await expect(
+      addExpense(db, { ledgerCategoryId: lc, subcategoryId: null, amount: 0, date: '2026-11-28', note: null }, now),
+    ).rejects.toBeInstanceOf(InvalidExpenseError);
+    await expect(
+      addExpense(db, { ledgerCategoryId: 'nope', subcategoryId: null, amount: 100, date: '2026-11-28', note: null }, now),
+    ).rejects.toBeInstanceOf(InvalidExpenseError);
+  });
+
+  it('rejects a subcategory from another category', async () => {
+    const view = await everyday();
+    const bills = view.categories[0]!;
+    const otherSub = view.categories[3]!.subcategories[0]!;
+    await expect(
+      addExpense(
+        db,
+        { ledgerCategoryId: bills.ledgerCategory.id, subcategoryId: otherSub.id, amount: 100, date: '2026-11-28', note: null },
+        now,
+      ),
+    ).rejects.toThrow('Subcategory is not in this category');
+  });
+});
+
+describe('newId', () => {
+  it('makes v4 UUIDs', () => {
+    expect(newId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+});

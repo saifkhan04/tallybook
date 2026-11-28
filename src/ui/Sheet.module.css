@@ -1,0 +1,116 @@
+/*
+ * The dialog only moves; its inner .body scrolls when content doesn't fit.
+ * Keeping transform and scrolling on separate elements avoids a Safari bug
+ * where content inside a moving scroll area isn't drawn.
+ */
+.sheet {
+  position: fixed;
+  top: auto;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  max-width: 560px;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 28px 28px 0 0;
+  background: var(--sheet);
+  color: var(--text);
+  overflow: hidden;
+}
+
+/* The sheet is as tall as its content, up to just below the status bar. */
+.body {
+  max-height: calc(100vh - env(safe-area-inset-top) - 24px);
+}
+
+/* The sheet itself takes focus on open; only its controls show a focus ring. */
+.sheet:focus {
+  outline: none;
+}
+
+/*
+ * Motion follows iOS sheets: a long, soft ease-out on the way up (the curve the
+ * Vaul drawer uses to match iOS), and an equally long ease-in-out on the way
+ * down, so closing starts and stops gently instead of dropping away.
+ */
+.sheet[open] {
+  animation: slide-up 500ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sheet[open]::backdrop {
+  background: var(--scrim);
+  animation: fade-in 500ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sheet.closing {
+  animation: slide-down 480ms cubic-bezier(0.45, 0, 0.2, 1) forwards;
+}
+
+.sheet.closing::backdrop {
+  animation: fade-out 480ms ease-in-out forwards;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px calc(env(safe-area-inset-bottom) + 16px);
+}
+
+/* The handle is a tall, easy-to-grab strip with the small bar in its middle. */
+.handle {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 4px;
+  margin-bottom: -12px;
+}
+
+.handle span {
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--handle);
+}
+
+/* Grab areas take the whole touch so the page doesn't scroll instead. */
+.sheet [data-sheet-grab] {
+  touch-action: none;
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes slide-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open],
+  .sheet.closing,
+  .sheet[open]::backdrop,
+  .sheet.closing::backdrop {
+    animation: none;
+  }
+}

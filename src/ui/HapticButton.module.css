@@ -1,0 +1,29 @@
+.wrap {
+  position: relative;
+  display: grid;
+}
+
+/* Covers the button and takes the tap on iPhone. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * The native switch stays rendered (not display:none or clipped) so WebKit
+ * plays its haptic, but it's invisible and never under the finger, so taps
+ * and scrolling go through the label instead.
+ */
+.switch {
+  position: fixed;
+  top: 0;
+  left: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}

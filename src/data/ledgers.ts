@@ -1,0 +1,46 @@
+import type { Category, Id, Ledger, LedgerCategory, Subcategory } from '../domain/model.ts';
+import type { TallyDatabase } from './db.ts';
+
+const live = <T extends { deletedAt: string | null }>(row: T) => row.deletedAt === null;
+
+/** A category as it appears in one ledger, with its subcategories. */
+export interface LedgerCategoryView {
+  ledgerCategory: LedgerCategory;
+  category: Category;
+  subcategories: Subcategory[];
+}
+
+export interface LedgerView {
+  ledger: Ledger;
+  categories: LedgerCategoryView[];
+}
+
+/** All ledgers that aren't deleted or archived, in display order. */
+export async function listLedgers(db: TallyDatabase): Promise<Ledger[]> {
+  const ledgers = await db.ledgers.orderBy('sortOrder').toArray();
+  return ledgers.filter((l) => live(l) && !l.archived);
+}
+
+/** A ledger with its categories and their subcategories, or undefined if it doesn't exist. */
+export async function getLedgerView(db: TallyDatabase, ledgerId: Id): Promise<LedgerView | undefined> {
+  const ledger = await db.ledgers.get(ledgerId);
+  if (!ledger || !live(ledger)) return undefined;
+
+  const ledgerCategories = (await db.ledgerCategories.where('ledgerId').equals(ledgerId).toArray())
+    .filter(live)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  const categoryIds = ledgerCategories.map((lc) => lc.categoryId);
+  const categories = new Map((await db.categories.bulkGet(categoryIds)).flatMap((c) => (c ? [[c.id, c]] : [])));
+  const subcategories = (await db.subcategories.where('categoryId').anyOf(categoryIds).toArray())
+    .filter((s) => live(s) && !s.archived)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  return {
+    ledger,
+    categories: ledgerCategories.flatMap((ledgerCategory) => {
+      const category = categories.get(ledgerCategory.categoryId);
+      if (!category || !live(category) || category.archived) return [];
+      return [{ ledgerCategory, category, subcategories: subcategories.filter((s) => s.categoryId === category.id) }];
+    }),
+  };
+}
