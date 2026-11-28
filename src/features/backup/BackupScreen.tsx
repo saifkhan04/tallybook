@@ -20,13 +20,16 @@ const RESTORE_TITLE_ID = 'restore-title';
 
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString('en-GB')} ${count === 1 ? one : many}`;
 
+/** Sharing files needs HTTPS; on the plain-HTTP dev server the backup downloads instead. */
+const canShareFiles = () => typeof navigator.canShare === 'function';
+
 /**
  * Hands a file to the iPhone share sheet (Save to Files, AirDrop) when the
  * browser can share files, which needs HTTPS. Otherwise it downloads the file.
  * Returns false if the person closed the share sheet without saving.
  */
 async function saveFile(file: File): Promise<boolean> {
-  if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+  if (canShareFiles() && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
       return true;
@@ -127,6 +130,11 @@ export function BackupScreen({ today, onBack, onRestored }: BackupScreenProps) {
           <span className={styles.cardStatus}>
             {lastBackup ? `Last backup ${describeLastBackup(lastBackup, today)}` : 'No backup yet'}
           </span>
+          {!canShareFiles() && (
+            <span className={styles.cardHint}>
+              On this test server the file opens in a preview: tap More, then Save to Files.
+            </span>
+          )}
         </span>
       </HapticButton>
 

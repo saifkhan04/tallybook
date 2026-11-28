@@ -118,6 +118,16 @@
   font-weight: 600;
 }
 
+.cardHint {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--control);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
 /* The file picker is opened from the Restore card. */
 .fileInput {
   position: fixed;
