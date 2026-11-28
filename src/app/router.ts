@@ -5,6 +5,7 @@ export type Screen =
   | { name: 'home' }
   | { name: 'settings' }
   | { name: 'backup' }
+  | { name: 'recurring' }
   /** One category in a ledger, for a month (or year) given as a period key, or the current one. */
   | { name: 'category'; ledgerCategoryId: string; period: string | null };
 
@@ -13,6 +14,7 @@ export const paths = {
   home: '/',
   settings: '/settings',
   backup: '/settings/backup',
+  recurring: '/settings/recurring',
   category: (ledgerCategoryId: string, period: string) =>
     `/category/${encodeURIComponent(ledgerCategoryId)}?period=${encodeURIComponent(period)}`,
 };
@@ -35,6 +37,7 @@ export function screenFor(location: string): Screen {
   const url = new URL(location, 'http://tally.local');
   if (url.pathname === paths.settings) return { name: 'settings' };
   if (url.pathname === paths.backup) return { name: 'backup' };
+  if (url.pathname === paths.recurring) return { name: 'recurring' };
   const category = /^\/category\/([^/]+)$/.exec(url.pathname);
   if (category) {
     return {

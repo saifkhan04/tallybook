@@ -38,6 +38,9 @@ const PATHS: Record<string, string> = {
   download: 'M12 3v12 M7 10l5 5 5-5 M5 21h14',
   archive: 'M21 8v13H3V8 M1 3h22v5H1Z M10 12h4',
   alert: 'M12 8v4 M12 16h.01 M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z',
+  pause: 'M8 5v14 M16 5v14',
+  play: 'M7 4.5v15l12-7.5Z',
+  stop: 'M6 6h12v12H6Z',
   trash: 'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M10 11v6 M14 11v6',
   target: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
 };

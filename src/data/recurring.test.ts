@@ -8,7 +8,19 @@ import { TallyDatabase } from './db.ts';
 import { listMonthExpenses } from './expenses.ts';
 import { newId } from './ids.ts';
 import { getLedgerView, listLedgers } from './ledgers.ts';
-import { addRecurring, catchUpRecurring, deleteRecurring, InvalidRecurringError, listRecurring } from './recurring.ts';
+import {
+  addRecurring,
+  catchUpRecurring,
+  deleteRecurring,
+  InvalidRecurringError,
+  listRecurring,
+  pauseRecurring,
+  removeRecurring,
+  restoreRecurring,
+  resumeRecurring,
+  setRecurringEndDate,
+  updateRecurring,
+} from './recurring.ts';
 import { seedIfEmpty } from './seed.ts';
 
 const now = new Date('2026-11-28T09:30:00Z');
@@ -263,5 +275,63 @@ describe('schema upgrades', () => {
     const subscriptionsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Subscriptions');
     expect(life!.categories.find((c) => c.category.name === 'Subscriptions')!.category.id).toBe(`c${subscriptionsId}`);
     await upgraded.delete();
+  });
+});
+
+describe('managing recurring payments', () => {
+  it('pauses, then resumes without adding the payments skipped while paused', async () => {
+    const recurring = await addRecurring(db, await chatGptMonthly('2026-09-03'), '2026-09-10', now);
+    await pauseRecurring(db, recurring.id, now);
+    expect(await catchUpRecurring(db, '2026-11-29', now)).toBe(0);
+
+    await resumeRecurring(db, recurring.id, '2026-11-29', now);
+    expect(await catchUpRecurring(db, '2026-11-29', now)).toBe(0);
+    const live = (await db.expenses.toArray()).filter((e) => e.deletedAt === null).map((e) => e.date);
+    expect(live).toEqual(['2026-09-03']);
+    // The next one is added as normal.
+    expect(await catchUpRecurring(db, '2026-12-03', now)).toBe(1);
+  });
+
+  it('ends today, and undoes the end', async () => {
+    const recurring = await addRecurring(db, await chatGptMonthly('2026-11-03'), '2026-11-29', now);
+    await setRecurringEndDate(db, recurring.id, '2026-11-29', now);
+    expect(await catchUpRecurring(db, '2027-03-01', now)).toBe(0);
+    await setRecurringEndDate(db, recurring.id, null, now);
+    expect(await catchUpRecurring(db, '2027-01-03', now)).toBe(2);
+  });
+
+  it('removes a recurring payment but keeps what it paid', async () => {
+    const recurring = await addRecurring(db, await chatGptMonthly('2026-10-03'), '2026-11-29', now);
+    await removeRecurring(db, recurring.id, now);
+    expect(await listRecurring(db)).toEqual([]);
+    expect((await db.expenses.toArray()).filter((e) => e.deletedAt === null)).toHaveLength(2);
+    expect(await catchUpRecurring(db, '2027-03-01', now)).toBe(0);
+    await restoreRecurring(db, recurring.id, now);
+    expect(await listRecurring(db)).toHaveLength(1);
+  });
+
+  it('changes the amount from the next payment, keeping past payments', async () => {
+    const input = await chatGptMonthly('2026-10-03');
+    const recurring = await addRecurring(db, input, '2026-11-29', now);
+    const changed = await updateRecurring(db, recurring.id, { ...input, amount: 2500, startDate: '2026-12-03' }, '2026-11-29', now);
+    expect(changed.id).toBe(recurring.id);
+    expect((await db.expenses.toArray()).map((e) => e.amount)).toEqual([2000, 2000]);
+    await catchUpRecurring(db, '2026-12-03', now);
+    const december = await db.expenses.get(recurringExpenseId(recurring.id, '2026-12-03'));
+    expect(december?.amount).toBe(2500);
+  });
+
+  it('moves to a new schedule from a future date, closing the old one', async () => {
+    const input = await chatGptMonthly('2026-10-03');
+    const recurring = await addRecurring(db, input, '2026-11-29', now);
+    const moved = await updateRecurring(db, recurring.id, { ...input, startDate: '2026-12-15' }, '2026-11-29', now);
+    expect(moved.id).not.toBe(recurring.id);
+    expect((await listRecurring(db)).map((r) => r.id)).toEqual([moved.id]);
+    expect(await catchUpRecurring(db, '2026-12-14', now)).toBe(0);
+    expect(await catchUpRecurring(db, '2026-12-15', now)).toBe(1);
+    expect((await db.expenses.toArray()).filter((e) => e.deletedAt === null)).toHaveLength(3);
+    await expect(
+      updateRecurring(db, moved.id, { ...input, startDate: '2026-11-20' }, '2026-11-29', now),
+    ).rejects.toBeInstanceOf(InvalidRecurringError);
   });
 });

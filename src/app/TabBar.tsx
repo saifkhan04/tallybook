@@ -18,7 +18,7 @@ interface Tab {
 }
 
 const HOME: Tab = { label: 'Home', icon: 'home', path: paths.home, screens: ['home', 'category'] };
-const SETTINGS: Tab = { label: 'Settings', icon: 'settings', path: paths.settings, screens: ['settings', 'backup'] };
+const SETTINGS: Tab = { label: 'Settings', icon: 'settings', path: paths.settings, screens: ['settings', 'backup', 'recurring'] };
 
 /**
  * The tab bar fixed at the bottom, with the + button in the middle. History
