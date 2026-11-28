@@ -441,12 +441,29 @@
   max-width: 100%;
 }
 
+.subView {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: swap-in 180ms ease-out;
+}
+
+.label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.optional {
+  font-weight: 500;
+}
+
 .subcategories {
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
   gap: 8px;
-  animation: swap-in 180ms ease-out;
 }
 
 .backChip {
@@ -473,7 +490,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .grid,
-  .subcategories {
+  .subView {
     animation: none;
   }
 }

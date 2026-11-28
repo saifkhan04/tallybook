@@ -147,13 +147,16 @@ export function QuickAddSheet({ ledgerId, today, onClose }: QuickAddSheetProps) 
           </div>
         ) : (
           selected && (
-            <div
-              role="group"
-              aria-label="Subcategory (optional)"
-              className={styles.subcategories}
-              style={categoryStyle(selected.category.colour)}
-              key={selected.ledgerCategory.id}
-            >
+            <div className={styles.subView} key={selected.ledgerCategory.id}>
+              <p id="qa-subcategory" className={styles.label}>
+                Subcategory <span className={styles.optional}>(optional)</span>
+              </p>
+              <div
+                role="group"
+                aria-labelledby="qa-subcategory"
+                className={styles.subcategories}
+                style={categoryStyle(selected.category.colour)}
+              >
               <HapticButton
                 aria-label={`Change category (now ${selected.category.name})`}
                 className={styles.backChip}
@@ -176,6 +179,7 @@ export function QuickAddSheet({ ledgerId, today, onClose }: QuickAddSheetProps) 
                   </HapticButton>
                 );
               })}
+              </div>
             </div>
           )
         )}

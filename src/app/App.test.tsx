@@ -27,6 +27,7 @@ it('adds an expense with quick add and shows it on home', async () => {
   expect((save as HTMLButtonElement).disabled).toBe(true);
 
   fireEvent.click(await sheet.findByRole('button', { name: /Food on the go/ }));
+  expect(sheet.getByRole('group', { name: 'Subcategory (optional)' })).toBeTruthy();
   fireEvent.click(sheet.getByRole('button', { name: 'Quick bites' }));
   fireEvent.change(sheet.getByPlaceholderText('Note'), { target: { value: '  Sandwich and coffee ' } });
 
