@@ -576,3 +576,32 @@ it('shows Reports for the home ledger, all ledgers, a yearly ledger, and opens a
   fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Reports' }));
   expect(await screen.findByText(`Used of the ${year} budget`)).toBeTruthy();
 });
+
+it('lists a category\'s latest 5 expenses and opens the rest in Transactions', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  const [everyday] = await db.ledgers.orderBy('sortOrder').toArray();
+  const lcs = await db.ledgerCategories.where('ledgerId').equals(everyday!.id).toArray();
+  const dining = lcs.find((lc) => lc.sortOrder === 2)!;
+  const today = new Date();
+  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const base = { ledgerCategoryId: dining.id, subcategoryId: null, date, recurringId: null, ownerId: null, deletedAt: null };
+  await act(async () => {
+    await db.expenses.bulkAdd(
+      [1, 2, 3, 4, 5, 6].map((n) => ({ ...base, id: `d${n}`, amount: 100 * n, note: `Meal ${n}`, updatedAt: `2026-01-01T00:00:0${n}Z` })),
+    );
+  });
+
+  fireEvent.click(within(screen.getByRole('list', { name: 'Categories' })).getByRole('button', { name: /Dining/ }));
+  expect(await screen.findByRole('heading', { name: 'Latest expenses' })).toBeTruthy();
+  // Newest first: the first one added is the one left out.
+  expect(screen.getByText('Meal 6')).toBeTruthy();
+  expect(screen.queryByText('Meal 1')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: /See all 6 in Transactions/ }));
+  expect(await screen.findByRole('heading', { name: 'Transactions', level: 1 })).toBeTruthy();
+  expect(await screen.findByText('6 expenses · £21.00')).toBeTruthy();
+  expect(screen.getByText('Meal 1')).toBeTruthy();
+  expect((screen.getByLabelText('Category') as HTMLSelectElement).value).toBe(dining.categoryId);
+});

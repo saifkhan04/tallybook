@@ -37,7 +37,12 @@ export interface CategoryDetailScreenProps {
   onChangePeriod: (period: PeriodKey) => void;
   onEditExpense: (expense: Expense, ledgerId: Id) => void;
   onDeleteExpense: (expense: Expense) => void;
+  /** Opens Transactions filtered to this ledger, period and category. */
+  onSeeAll: (ledgerId: Id, period: PeriodKey, categoryId: Id) => void;
 }
+
+/** How many of the period's expenses the page lists; Transactions has the rest. */
+const LATEST_COUNT = 5;
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
 const YEAR_KEY = /^\d{4}$/;
@@ -56,6 +61,7 @@ export function CategoryDetailScreen({
   onChangePeriod,
   onEditExpense,
   onDeleteExpense,
+  onSeeAll,
 }: CategoryDetailScreenProps) {
   const db = getDatabase();
   // Everything comes from one query, so changing month swaps it all at once.
@@ -245,16 +251,17 @@ export function CategoryDetailScreen({
 
       <section className={styles.section} aria-labelledby="expenses">
         <h2 id="expenses" className={styles.sectionTitle}>
-          Expenses
+          {inPeriod.length > LATEST_COUNT ? 'Latest expenses' : 'Expenses'}
         </h2>
         {inPeriod.length === 0 ? (
           <p className={`${styles.card} ${styles.nothing}`}>No expenses in {range.label}.</p>
         ) : (
           <ExpenseList
-            sections={groupByDay(inPeriod).map((day) => ({
+            sections={groupByDay(inPeriod.slice(0, LATEST_COUNT)).map((day) => ({
               key: day.date,
               title: formatDay(day.date, today),
-              total: formatPence(sumPence(day.items.map((e) => e.amount))),
+              // The whole day's total, even when only some of its expenses are listed.
+              total: formatPence(sumPence(inPeriod.filter((e) => e.date === day.date).map((e) => e.amount))),
               rows: day.items.map((expense) => ({
                 id: expense.id,
                 ...describeExpense(expense, {
@@ -278,6 +285,16 @@ export function CategoryDetailScreen({
               if (expense) onDeleteExpense(expense);
             }}
           />
+        )}
+        {inPeriod.length > LATEST_COUNT && (
+          <HapticButton
+            wrapClassName={styles.seeAllWrap}
+            className={styles.seeAll}
+            onClick={() => onSeeAll(ledger.id, key, category.id)}
+          >
+            See all {inPeriod.length} in Transactions
+            <Icon name="chevron-right" size={18} strokeWidth={2.5} />
+          </HapticButton>
         )}
       </section>
     </main>

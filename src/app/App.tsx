@@ -153,6 +153,10 @@ export default function App() {
           }
           onEditExpense={(expense, expenseLedgerId) => openQuickAdd({ expense, ledgerId: expenseLedgerId })}
           onDeleteExpense={deleteWithUndo}
+          onSeeAll={(categoryLedgerId, period, categoryId) => {
+            setTransactions({ homeLedgerId: ledgerId, choice: { ledgerId: categoryLedgerId, period, categoryId } });
+            navigate(paths.transactions);
+          }}
         />
       )}
       {screen.name === 'settings' && (
