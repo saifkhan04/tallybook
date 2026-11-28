@@ -1,3 +1,4 @@
+import type { Budget } from './budget.ts';
 import { isIsoDate } from './dates.ts';
 import type { Category, Expense, Ledger, LedgerCategory, Subcategory } from './model.ts';
 import type { Recurring } from './recurring.ts';
@@ -6,7 +7,7 @@ import type { Recurring } from './recurring.ts';
 export const BACKUP_FORMAT = 'tally-backup';
 
 /** The database schema version this app saves; must match the newest version in `data/db.ts`. */
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 /** Every saved table, in the order they're restored (parents before the rows that point at them). */
 export const BACKUP_TABLES = [
@@ -14,6 +15,7 @@ export const BACKUP_TABLES = [
   'subcategories',
   'ledgers',
   'ledgerCategories',
+  'budgets',
   'recurring',
   'expenses',
 ] as const;
@@ -24,6 +26,7 @@ export interface BackupRows {
   subcategories: Subcategory[];
   ledgers: Ledger[];
   ledgerCategories: LedgerCategory[];
+  budgets: Budget[];
   recurring: Recurring[];
   expenses: Expense[];
 }
@@ -54,7 +57,7 @@ export interface BackupSummary {
   recurring: number;
 }
 
-/** The oldest schema version a backup can be restored from. Older ones need an upgrade step added here. */
+/** The oldest schema version a backup can be restored from. Older ones would need an upgrade step in {@link parseBackup}. */
 export const OLDEST_RESTORABLE_VERSION = 4;
 
 type Row = Record<string, unknown>;
@@ -75,6 +78,14 @@ function rowIsValid(table: BackupTable, row: Row): boolean {
       return isString(row['name']) && (row['period'] === 'month' || row['period'] === 'year');
     case 'ledgerCategories':
       return isString(row['ledgerId']) && isString(row['categoryId']);
+    case 'budgets':
+      return (
+        isString(row['ledgerCategoryId']) &&
+        isString(row['startsFrom']) &&
+        /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(row['startsFrom'] as string) &&
+        isWholeNumber(row['amount']) &&
+        (row['amount'] as number) >= 0
+      );
     case 'recurring':
       return (
         isString(row['ledgerCategoryId']) &&
@@ -112,13 +123,15 @@ export function parseBackup(text: string, currentVersion: number): ParsedBackup 
 
   const tables = data['tables'];
   if (!isString(data['createdAt']) || !isObject(tables)) return { ok: false, problem: 'damaged' };
+  // Upgrades: version 5 added budgets, which version 4 backups don't have.
+  if ((version as number) < 5 && tables['budgets'] === undefined) tables['budgets'] = [];
   for (const table of BACKUP_TABLES) {
     const rows = tables[table];
     if (!Array.isArray(rows) || !rows.every((row) => isObject(row) && rowIsValid(table, row))) {
       return { ok: false, problem: 'damaged' };
     }
   }
-  return { ok: true, backup: data as unknown as Backup };
+  return { ok: true, backup: { ...(data as unknown as Backup), schemaVersion: currentVersion } };
 }
 
 const live = (row: { deletedAt: string | null }) => row.deletedAt === null;

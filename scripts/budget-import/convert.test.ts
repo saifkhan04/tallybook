@@ -76,7 +76,7 @@ describe('convertBudget', () => {
       ['Life', 'Gifts', 'Other', '2026-10-11', 2500, null],
     ]);
     expect(report.skippedIncome).toBe(1);
-    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 4 });
+    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 5 });
     expect(tables.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
   });
 
@@ -113,6 +113,33 @@ describe('convertBudget', () => {
     const ids = (c: typeof first) => c.backup.tables.expenses.map((e) => e.id).sort();
     expect(ids(second)).toEqual(ids(first));
     expect(second.backup.tables.recurring.map((r) => r.id)).toEqual(first.backup.tables.recurring.map((r) => r.id));
+  });
+
+  it('adds starting budgets per category, from a month or a year', async () => {
+    const { backup, report } = await convertBudget(sampleExport(SAMPLE), now, [
+      { ledger: 'Everyday', category: 'Dining', startsFrom: '2026-01', amount: 30000 },
+      { ledger: 'Everyday', category: 'Bills', startsFrom: '2026-01', amount: 100000 },
+      { ledger: 'Everyday', category: 'Dining', startsFrom: '2026-08', amount: 25000 },
+      { ledger: 'Life', category: 'Gifts', startsFrom: '2026', amount: 120000 },
+    ]);
+    expect(report.problems).toEqual([]);
+    expect(backup.tables.budgets).toHaveLength(4);
+    expect(report.budgets).toEqual([
+      { ledger: 'Everyday', startsFrom: '2026-01', total: 130000 },
+      { ledger: 'Everyday', startsFrom: '2026-08', total: 25000 },
+      { ledger: 'Life', startsFrom: '2026', total: 120000 },
+    ]);
+  });
+
+  it('reports budgets for unknown categories or the wrong kind of period', async () => {
+    const { report } = await convertBudget(sampleExport([]), now, [
+      { ledger: 'Life', category: 'Dining', startsFrom: '2026', amount: 100 },
+      { ledger: 'Travel', category: 'Flights', startsFrom: '2026-01', amount: 100 },
+    ]);
+    expect(report.problems).toEqual([
+      'Budget for Life > Dining: no such category in that ledger.',
+      'Budget for Travel > Flights: "2026-01" isn\'t a year.',
+    ]);
   });
 
   it('reports what it cannot map instead of guessing', async () => {

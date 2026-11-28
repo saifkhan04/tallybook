@@ -12,6 +12,7 @@
   --card-border: transparent;
   --sheet: #ffffff;
   --control: #f4f3fa;
+  --segment-on: #ffffff;
   --chip: #ffffff;
   --border: #d6d5e2;
   --rule: #f0eff6;
@@ -71,6 +72,7 @@
   --card-border: rgba(165, 180, 252, 0.1);
   --sheet: #16143a;
   --control: #2a2655;
+  --segment-on: #46418a;
   --chip: #1d1a3d;
   --border: #3a3670;
   --rule: rgba(165, 180, 252, 0.1);

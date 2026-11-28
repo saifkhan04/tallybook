@@ -22,3 +22,22 @@ export function setLastBackupAt(instant: string): void {
     // Not saved; the Settings row just won't show the time.
   }
 }
+
+const budgetPromptKey = (ledgerId: string) => `tally.budgetPromptHidden.${ledgerId}`;
+
+/** Whether "No budget yet" was dismissed with Not now for a ledger on this device. */
+export function isBudgetPromptHidden(ledgerId: string): boolean {
+  try {
+    return window.localStorage.getItem(budgetPromptKey(ledgerId)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function hideBudgetPrompt(ledgerId: string): void {
+  try {
+    window.localStorage.setItem(budgetPromptKey(ledgerId), '1');
+  } catch {
+    // Not saved; the prompt shows again next time.
+  }
+}

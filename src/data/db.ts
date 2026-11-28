@@ -1,5 +1,6 @@
 import { Dexie, type EntityTable } from 'dexie';
 import type { Category, Expense, Id, Ledger, LedgerCategory, Subcategory } from '../domain/model.ts';
+import type { Budget } from '../domain/budget.ts';
 import type { Recurring } from '../domain/recurring.ts';
 import { LEDGER_TEMPLATES } from '../domain/templates.ts';
 import { addMissingStarterLedgers } from './starter.ts';
@@ -12,6 +13,7 @@ export class TallyDatabase extends Dexie {
   ledgerCategories!: EntityTable<LedgerCategory, 'id'>;
   expenses!: EntityTable<Expense, 'id'>;
   recurring!: EntityTable<Recurring, 'id'>;
+  budgets!: EntityTable<Budget, 'id'>;
 
   constructor(name = 'tally') {
     super(name);
@@ -54,6 +56,10 @@ export class TallyDatabase extends Dexie {
         },
         new Date(),
       );
+    });
+    // v5: budgets per ledger category, each from a month (or year) onwards.
+    this.version(5).stores({
+      budgets: 'id, ledgerCategoryId, updatedAt',
     });
   }
 }

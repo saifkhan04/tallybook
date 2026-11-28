@@ -55,7 +55,7 @@ VS Code users will be offered the recommended extensions (oxlint and Vitest) whe
 | `npm run lint:layers` | Run only the layer import check |
 | `npm test` | Run the tests once |
 | `npm run test:watch` | Run the tests on every change |
-| `npm run budget-to-tally -- [export.xlsx] [backup.json]` | One-off: turn the Budget app's `.xlsx` export into a Tally backup file to restore on the phone (defaults: `~/Desktop/Budget.xlsx` in, `~/Desktop/tally-backup-from-budget.json` out; the output must be outside the repo) |
+| `npm run budget-to-tally -- [export.xlsx] [backup.json] [budgets.md]` | One-off: turn the Budget app's `.xlsx` export into a Tally backup file to restore on the phone, with starting budgets from a Markdown file of tables (defaults: `~/Desktop/Budget.xlsx` in, `~/Desktop/tally-backup-from-budget.json` out, budgets from `notes/budgets.md` if it exists; the output must be outside the repo) |
 
 ## Testing on a phone
 

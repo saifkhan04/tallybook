@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { BackupScreen } from '../features/backup/BackupScreen.tsx';
+import { BUDGET_SHEET_TITLE_ID, BudgetSheet } from '../features/budgets/BudgetSheet.tsx';
 import { HomeScreen } from '../features/home/HomeScreen.tsx';
 import { LEDGER_SWITCHER_TITLE_ID, LedgerSwitcher } from '../features/ledgers/LedgerSwitcher.tsx';
 import { QUICK_ADD_TITLE_ID, QuickAddSheet } from '../features/quick-add/QuickAddSheet.tsx';
@@ -23,6 +24,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [adding, setAdding] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [budgeting, setBudgeting] = useState(false);
   const ledgers = useLiveQuery(() => (ready ? listLedgers(db) : undefined), [db, ready]);
   const [chosenLedgerId, setChosenLedgerId] = useLedgerParam();
   // The ledger in the URL if it still exists, otherwise the first one (Everyday).
@@ -50,7 +52,14 @@ export default function App() {
 
   return (
     <>
-      {route === '/' && <HomeScreen ledgerId={ledgerId} today={today} onSwitchLedger={() => setSwitching(true)} />}
+      {route === '/' && (
+        <HomeScreen
+          ledgerId={ledgerId}
+          today={today}
+          onSwitchLedger={() => setSwitching(true)}
+          onSetBudget={() => setBudgeting(true)}
+        />
+      )}
       {route === '/settings' && <SettingsScreen today={today} onOpenBackup={() => navigate('/settings/backup')} />}
       {route === '/settings/backup' && (
         <BackupScreen
@@ -63,6 +72,9 @@ export default function App() {
       <TabBar route={route} onAdd={() => setAdding(true)} />
       <Sheet open={adding} onClose={() => setAdding(false)} labelledBy={QUICK_ADD_TITLE_ID}>
         <QuickAddSheet ledgerId={ledgerId} today={today} onClose={() => setAdding(false)} />
+      </Sheet>
+      <Sheet open={budgeting} onClose={() => setBudgeting(false)} labelledBy={BUDGET_SHEET_TITLE_ID}>
+        <BudgetSheet ledgerId={ledgerId} today={today} onClose={() => setBudgeting(false)} />
       </Sheet>
       <Sheet open={switching} onClose={() => setSwitching(false)} labelledBy={LEDGER_SWITCHER_TITLE_ID}>
         <LedgerSwitcher

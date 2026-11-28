@@ -37,6 +37,8 @@ const PATHS: Record<string, string> = {
   upload: 'M12 15V3 M7 8l5-5 5 5 M5 21h14',
   download: 'M12 3v12 M7 10l5 5 5-5 M5 21h14',
   archive: 'M21 8v13H3V8 M1 3h22v5H1Z M10 12h4',
+  alert: 'M12 8v4 M12 16h.01 M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z',
+  target: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
 };
 
 export interface IconProps {

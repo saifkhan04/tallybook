@@ -1,10 +1,12 @@
 import { addMissingStarterLedgers } from '../../src/data/starter.ts';
 import { BACKUP_FORMAT, CURRENT_SCHEMA_VERSION, type Backup } from '../../src/domain/backup.ts';
+import type { Budget } from '../../src/domain/budget.ts';
 import { monthOf, type IsoDate } from '../../src/domain/dates.ts';
 import { cleanNote } from '../../src/domain/expense.ts';
 import type { Category, Expense, Id, Ledger, LedgerCategory, Subcategory } from '../../src/domain/model.ts';
 import { dueDates, recurringExpenseId, type Recurring, type RecurringEvery } from '../../src/domain/recurring.ts';
 import { uuidV5 } from '../../src/domain/uuid.ts';
+import type { BudgetInput } from './budgetsFile.ts';
 import { mapCategory, type Target, type TallyLedger } from './mapping.ts';
 import type { CellValue, SheetRow } from './xlsx.ts';
 
@@ -30,8 +32,16 @@ export interface SeriesReport {
   missedMonths: IsoDate[];
 }
 
+/** A ledger's budget total from one month or year. */
+export interface BudgetTotal {
+  ledger: string;
+  startsFrom: string;
+  total: number;
+}
+
 export interface ConversionReport {
   exportedAt: string;
+  budgets: BudgetTotal[];
   firstDate: IsoDate | null;
   lastDate: IsoDate | null;
   ledgers: LedgerTotal[];
@@ -86,7 +96,11 @@ interface Payment {
  * Tally backup: the four starter ledgers, every expense, and bills and
  * subscriptions as recurring payments. Income is skipped.
  */
-export async function convertBudget(sheets: Map<string, SheetRow[]>, now: Date): Promise<Conversion> {
+export async function convertBudget(
+  sheets: Map<string, SheetRow[]>,
+  now: Date,
+  budgetInputs: readonly BudgetInput[] = [],
+): Promise<Conversion> {
   const problems: string[] = [];
   const sheet = (name: string) => {
     const rows = sheets.get(name);
@@ -371,6 +385,37 @@ export async function convertBudget(sheets: Map<string, SheetRow[]>, now: Date):
     });
   }
 
+  // Starting budgets, given per category in each ledger.
+  const budgets: Budget[] = [];
+  const budgetTotals = new Map<string, BudgetTotal>();
+  for (const input of budgetInputs) {
+    const ledger = ledgerByName.get(input.ledger);
+    const category = categoryByName.get(input.category);
+    const ledgerCategory = tables.ledgerCategories.rows.find((lc) => lc.ledgerId === ledger?.id && lc.categoryId === category?.id);
+    if (!ledger || !ledgerCategory) {
+      problems.push(`Budget for ${input.ledger} > ${input.category}: no such category in that ledger.`);
+      continue;
+    }
+    const pattern = ledger.period === 'month' ? /^\d{4}-(0[1-9]|1[0-2])$/ : /^\d{4}$/;
+    if (!pattern.test(input.startsFrom)) {
+      problems.push(`Budget for ${input.ledger} > ${input.category}: "${input.startsFrom}" isn't a ${ledger.period}.`);
+      continue;
+    }
+    budgets.push({
+      id: importedId('budget', `${ledger.name}/${input.category}/${input.startsFrom}`),
+      ledgerCategoryId: ledgerCategory.id,
+      startsFrom: input.startsFrom,
+      amount: input.amount,
+      ...sync,
+    });
+    const key = `${ledger.name}/${input.startsFrom}`;
+    const total = budgetTotals.get(key) ?? { ledger: ledger.name, startsFrom: input.startsFrom, total: 0 };
+    total.total += input.amount;
+    budgetTotals.set(key, total);
+  }
+  const duplicateBudgets = budgets.length - new Set(budgets.map((b) => b.id)).size;
+  if (duplicateBudgets > 0) problems.push(`${duplicateBudgets} budgets are given twice.`);
+
   const live = expenses.filter((e) => e.deletedAt === null);
   const dates = live.map((e) => e.date).sort();
   const ledgerOf = new Map(tables.ledgerCategories.rows.map((lc) => [lc.id, lc.ledgerId]));
@@ -396,12 +441,14 @@ export async function convertBudget(sheets: Map<string, SheetRow[]>, now: Date):
         subcategories: tables.subcategories.rows,
         ledgers: tables.ledgers.rows,
         ledgerCategories: tables.ledgerCategories.rows,
+        budgets,
         recurring,
         expenses,
       },
     },
     report: {
       exportedAt,
+      budgets: [...budgetTotals.values()],
       firstDate: dates[0] ?? null,
       lastDate: dates.at(-1) ?? null,
       ledgers,

@@ -217,3 +217,31 @@ it('opens Backup and restore from the Settings tab and checks a file before rest
   fireEvent.click(tabs().getByRole('button', { name: 'Home' }));
   expect(await screen.findByRole('heading', { name: 'Everyday', level: 1 })).toBeTruthy();
 });
+
+it('sets a budget from home and shows what is left to spend', async () => {
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'No budget yet' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Set budget' }));
+
+  const sheet = within(await screen.findByRole('dialog', { name: 'Monthly budget' }));
+  const save = sheet.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+
+  const dining = sheet.getByLabelText('Dining budget') as HTMLInputElement;
+  fireEvent.focus(dining);
+  fireEvent.change(dining, { target: { value: '250' } });
+  fireEvent.blur(dining);
+  fireEvent.change(sheet.getByLabelText('Groceries budget slider'), { target: { value: '15000' } });
+  expect(sheet.getByText('£400.00')).toBeTruthy();
+  expect(dining.value).toBe('£250');
+  expect(save.disabled).toBe(false);
+
+  await act(async () => {
+    fireEvent.click(save);
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByText('Left to spend')).toBeTruthy();
+  expect(screen.getByText('£400.00')).toBeTruthy();
+  expect(screen.getByText('£0.00 spent of £400.00')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
+});

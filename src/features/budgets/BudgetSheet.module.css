@@ -1,0 +1,211 @@
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.header {
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.textButton {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.saveWrap {
+  justify-self: end;
+}
+
+.save {
+  font-weight: 800;
+}
+
+.save:disabled {
+  color: var(--text-2);
+  opacity: 0.6;
+}
+
+.card {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.totalLabel,
+.cardLabel {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.total {
+  margin: -8px 0 0;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.allocation {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.allocation > span {
+  flex-basis: 0;
+  height: 100%;
+  background: var(--ink);
+  transition: flex-grow 160ms ease-out;
+}
+
+.allocation > .allocationEmpty {
+  flex-grow: 1;
+  background: var(--control);
+}
+
+.segmented {
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--control);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.segment {
+  width: 100%;
+  min-height: 40px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 160ms ease;
+}
+
+.segmentOn {
+  background: var(--segment-on);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(22, 22, 29, 0.12);
+}
+
+.note,
+.footer {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.footer {
+  padding: 0 8px;
+  text-align: center;
+}
+
+.categories {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  gap: 0;
+  list-style: none;
+}
+
+.category {
+  padding: 10px 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.category + .category {
+  border-top: 1px solid var(--rule);
+}
+
+.categoryRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.categoryText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.categoryName {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.hint {
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+/* 16px or more stops iOS zooming in when the field takes focus. */
+.amount {
+  width: 104px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.amount:focus {
+  outline: 2px solid var(--link);
+  outline-offset: 0;
+}
+
+.slider {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.error {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}

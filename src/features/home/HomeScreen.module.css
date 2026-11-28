@@ -1,4 +1,12 @@
+/* Switching ledger fades the new one in, so the change of card colour isn't abrupt. */
+@keyframes ledger-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .home {
+  animation: ledger-in 220ms ease-out;
   max-width: 560px;
   margin: 0 auto;
   padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 112px);
@@ -169,4 +177,10 @@
   font-size: 0.9375rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home {
+    animation: none;
+  }
 }
