@@ -121,13 +121,16 @@
 }
 
 .categoryChip:active,
+.categoryChip[data-pressed],
 .subChip:active,
+.subChip[data-pressed],
 .dateButton:active {
   transform: scale(0.95);
   transition-duration: 40ms;
 }
 
-.save:not(:disabled):active {
+.save:not(:disabled):active,
+.save[data-pressed] {
   transform: scale(0.98);
   filter: brightness(0.92);
   transition-duration: 40ms;

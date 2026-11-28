@@ -25,7 +25,8 @@
 }
 
 /* Pressed keys shrink a little and darken, then spring back. */
-.key:active {
+.key:active,
+.key[data-pressed] {
   transform: scale(0.94);
   filter: brightness(0.9);
   transition-duration: 40ms;

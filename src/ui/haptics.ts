@@ -1,46 +1,26 @@
 /**
- * A light haptic tap, for presses that change something (a key, a chip, Save).
+ * Haptics on the web.
  *
- * - Android and other browsers with the Vibration API: a 10 ms vibration.
- * - iPhone: Safari has no vibration API, but since iOS 18 toggling a switch
- *   control plays the system tap haptic. This toggles a hidden one. It only
- *   works inside a tap handler, and does nothing on older iOS.
- * - Elsewhere: nothing.
+ * - Android and other browsers with the Vibration API: `vibrateTap()` gives a
+ *   short vibration.
+ * - iPhone: Safari has no vibration API. Since iOS 17.4 a native
+ *   `<input type="checkbox" switch>` plays the system tap haptic when toggled,
+ *   but from iOS 26.5 only a real finger tap counts; a script can't trigger it.
+ *   `HapticButton` handles that by laying an invisible label over the button
+ *   that toggles its own hidden switch, so the user's tap plays the haptic.
  */
-export function hapticTap(): void {
+
+/** True on iPhone and iPad (including iPads that report themselves as a Mac). */
+export const IS_IOS =
+  typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+/** A 10 ms vibration where the Vibration API exists (not iPhone). */
+export function vibrateTap(): void {
   try {
-    if (typeof navigator.vibrate === 'function' && !isIos()) {
-      navigator.vibrate(10);
-      return;
-    }
-    if (isIos()) toggleHiddenSwitch();
+    if (!IS_IOS && typeof navigator.vibrate === 'function') navigator.vibrate(10);
   } catch {
     // Haptics are a nicety; never let them break a tap.
   }
-}
-
-function isIos(): boolean {
-  return (
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  );
-}
-
-/**
- * Clicks the label of a hidden `<input type="checkbox" switch>` placed in
- * <head>. Being in <head> keeps it out of the page (and out of reach of a
- * modal dialog making the page inert), which is how the widely used
- * `ios-haptics` approach does it.
- */
-function toggleHiddenSwitch(): void {
-  const label = document.createElement('label');
-  label.setAttribute('aria-hidden', 'true');
-  label.style.display = 'none';
-  const input = document.createElement('input');
-  input.type = 'checkbox';
-  input.setAttribute('switch', '');
-  label.append(input);
-  document.head.append(label);
-  label.click();
-  label.remove();
 }

@@ -1,8 +1,12 @@
-.add {
+.position {
   position: fixed;
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + 16px);
   transform: translateX(-50%);
+  border-radius: 20px;
+}
+
+.add {
   width: 60px;
   height: 60px;
   border: 0;
@@ -17,7 +21,8 @@
   transition: transform 160ms ease-out;
 }
 
-.add:active {
-  transform: translateX(-50%) scale(0.92);
+.add:active,
+.add[data-pressed] {
+  transform: scale(0.92);
   transition-duration: 40ms;
 }

@@ -1,5 +1,5 @@
 import type { KeypadKey } from '../domain/money.ts';
-import { hapticTap } from './haptics.ts';
+import { HapticButton } from './HapticButton.tsx';
 import { Icon } from './Icon.tsx';
 import styles from './Keypad.module.css';
 
@@ -9,23 +9,19 @@ export interface KeypadProps {
   onPress: (key: KeypadKey) => void;
 }
 
-/** The on-screen number pad for typing amounts. */
+/** The on-screen number pad for typing amounts. Every key gives a light haptic tap. */
 export function Keypad({ onPress }: KeypadProps) {
   return (
     <div className={styles.keypad}>
       {KEYS.map((key) => (
-        <button
+        <HapticButton
           key={key}
-          type="button"
           className={styles.key}
           aria-label={key === 'delete' ? 'Delete' : key === '.' ? 'Decimal point' : key}
-          onClick={() => {
-            hapticTap();
-            onPress(key);
-          }}
+          onClick={() => onPress(key)}
         >
           {key === 'delete' ? <Icon name="delete" size={24} /> : key}
-        </button>
+        </HapticButton>
       ))}
     </div>
   );
