@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  defaultKind,
   describeSchedule,
   dueDates,
   ordinal,
+  kindForCategory,
   recurringExpenseId,
   validateRecurring,
   type NewRecurring,
@@ -134,13 +134,14 @@ describe('wording', () => {
   });
 
   it('describes schedules', () => {
-    expect(describeSchedule('month', '2026-11-28')).toBe('every month on the 28th');
-    expect(describeSchedule('month', '2026-11-30')).toBe('every month on the 30th (or the last day of shorter months)');
-    expect(describeSchedule('year', '2026-03-14')).toBe('every year on 14 March');
+    expect(describeSchedule('month', '2026-11-28')).toBe('monthly on the 28th');
+    expect(describeSchedule('month', '2026-11-30')).toBe('monthly on the 30th');
+    expect(describeSchedule('year', '2026-03-14')).toBe('yearly on 14 March');
   });
 
-  it('defaults the type from the category', () => {
-    expect(defaultKind('Subscriptions')).toBe('subscription');
-    expect(defaultKind('Bills')).toBe('bill');
+  it('takes the type from the category', () => {
+    expect(kindForCategory('Subscriptions')).toBe('subscription');
+    expect(kindForCategory('Bills')).toBe('bill');
+    expect(kindForCategory('Entertainment')).toBe('bill');
   });
 });

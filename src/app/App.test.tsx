@@ -98,18 +98,21 @@ it('makes a monthly subscription with Repeat and adds its first payment', async 
   fireEvent.click(await sheet.findByRole('button', { name: /Subscriptions/ }));
   fireEvent.click(sheet.getByRole('button', { name: 'ChatGPT' }));
 
-  fireEvent.click(sheet.getByRole('button', { name: 'Repeat: never. Make recurring' }));
-  expect(sheet.getByText(/^Added automatically every month on the/)).toBeTruthy();
-  expect(sheet.getByRole('button', { name: 'Subscription' }).getAttribute('aria-pressed')).toBe('true');
+  const repeat = sheet.getByRole('button', { name: 'Repeat' });
+  fireEvent.click(repeat);
+  expect(repeat.getAttribute('aria-pressed')).toBe('true');
+  const monthly = sheet.getByRole('button', { name: 'Monthly' });
+  expect(monthly.getAttribute('aria-pressed')).toBe('true');
   const save = sheet.getByRole('button', { name: /^Save/ });
-  expect(save.textContent).toBe('Save £20.00 · monthly');
+  expect(save.textContent).toMatch(/^Save £20\.00 · monthly on the \d+(st|nd|rd|th)$/);
 
-  // Tapping Repeat again cycles to yearly, then off, then back to monthly.
-  fireEvent.click(sheet.getByRole('button', { name: 'Repeat: monthly. Change' }));
-  expect(save.textContent).toBe('Save £20.00 · yearly');
-  fireEvent.click(sheet.getByRole('button', { name: 'Repeat: yearly. Change' }));
+  // Yearly is an explicit choice, and Repeat turns off with one more tap.
+  fireEvent.click(sheet.getByRole('button', { name: 'Yearly' }));
+  expect(save.textContent).toMatch(/^Save £20\.00 · yearly on \d+ \w+$/);
+  fireEvent.click(repeat);
   expect(save.textContent).toBe('Save £20.00');
-  fireEvent.click(sheet.getByRole('button', { name: 'Repeat: never. Make recurring' }));
+  fireEvent.click(repeat);
+  fireEvent.click(monthly);
 
   await act(async () => {
     fireEvent.click(save);

@@ -1,11 +1,14 @@
 .keypad {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
   gap: 8px;
+  height: 216px;
 }
 
+/* Keys fill their row, so the keypad can be made shorter to fit small screens. */
 .key {
-  height: 48px;
+  min-height: 0;
   border: 0;
   border-radius: var(--radius-control);
   background: var(--control);

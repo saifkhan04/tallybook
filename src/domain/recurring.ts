@@ -89,15 +89,20 @@ export function ordinal(n: number): string {
 
 const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
-/** "every month on the 28th" or "every year on 14 March". */
+/**
+ * "monthly on the 28th" or "yearly on 14 March". A monthly payment on the 29th
+ * to 31st still says its own day; shorter months use their last day.
+ */
 export function describeSchedule(every: RecurringEvery, startDate: IsoDate): string {
   const [y, m, d] = startDate.split('-').map(Number) as [number, number, number];
-  if (every === 'year') return `every year on ${dayMonth.format(new Date(Date.UTC(y, m - 1, d)))}`;
-  const shorter = d > 28 ? ' (or the last day of shorter months)' : '';
-  return `every month on the ${ordinal(d)}${shorter}`;
+  if (every === 'year') return `yearly on ${dayMonth.format(new Date(Date.UTC(y, m - 1, d)))}`;
+  return `monthly on the ${ordinal(d)}`;
 }
 
-/** The default type for a category: Subscription for "Subscriptions", Bill for anything else. */
-export function defaultKind(categoryName: string): RecurringKind {
+/**
+ * The type follows the category, so it never needs choosing: Subscription for
+ * the Subscriptions category, Bill for anything else.
+ */
+export function kindForCategory(categoryName: string): RecurringKind {
   return categoryName.trim().toLowerCase() === 'subscriptions' ? 'subscription' : 'bill';
 }
