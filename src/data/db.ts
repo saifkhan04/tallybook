@@ -25,6 +25,15 @@ export class TallyDatabase extends Dexie {
       expenses: 'id, date, ledgerCategoryId, [ledgerCategoryId+date], recurringId, updatedAt',
       recurring: 'id, ledgerCategoryId, updatedAt',
     });
+    // v3: categories gain their repeat rule; the starter Bills and Subscriptions get theirs.
+    this.version(3).upgrade((tx) =>
+      tx
+        .table<Category>('categories')
+        .toCollection()
+        .modify((category) => {
+          category.recurring = category.name === 'Subscriptions' ? 'subscription' : category.name === 'Bills' ? 'bill' : null;
+        }),
+    );
   }
 }
 

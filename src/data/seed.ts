@@ -29,6 +29,7 @@ export async function seedIfEmpty(db: TallyDatabase, now: Date): Promise<void> {
         colour: template.colour,
         sortOrder: index,
         archived: false,
+        recurring: template.recurring ?? null,
         ...sync,
       };
       categories.push(category);

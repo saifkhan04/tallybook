@@ -1,4 +1,4 @@
-import type { CategoryColour, Period } from './model.ts';
+import type { CategoryColour, Period, RecurringKind } from './model.ts';
 
 /** A category in the starter list, before it's saved. */
 export interface CategoryTemplate {
@@ -6,6 +6,8 @@ export interface CategoryTemplate {
   icon: string;
   colour: CategoryColour;
   subcategories: readonly string[];
+  /** See `Category.recurring`; left out for categories that never repeat. */
+  recurring?: RecurringKind;
 }
 
 /** A ready-made ledger: a name, a period and the categories it starts with. */
@@ -25,12 +27,14 @@ export const STARTER_CATEGORIES: readonly CategoryTemplate[] = [
     icon: 'receipt',
     colour: 'indigo',
     subcategories: ['Rent', 'Council tax', 'Energy', 'Water', 'Internet', 'Phone', 'Gym'],
+    recurring: 'bill',
   },
   {
     name: 'Subscriptions',
     icon: 'repeat',
     colour: 'violet',
     subcategories: ['Amazon Prime', 'ChatGPT', 'Claude', 'Hinge', 'iCloud'],
+    recurring: 'subscription',
   },
   {
     name: 'Dining',

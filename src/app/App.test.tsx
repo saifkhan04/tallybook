@@ -89,7 +89,7 @@ it('springs back when the drag is too short', async () => {
   expect(screen.getByRole('dialog', { name: 'Add expense' })).toBe(dialog);
 });
 
-it('makes a monthly subscription with Repeat and adds its first payment', async () => {
+it('always repeats a subscription, with no Repeat button, and adds its first payment', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
@@ -98,21 +98,14 @@ it('makes a monthly subscription with Repeat and adds its first payment', async 
   fireEvent.click(await sheet.findByRole('button', { name: /Subscriptions/ }));
   fireEvent.click(sheet.getByRole('button', { name: 'ChatGPT' }));
 
-  const repeat = sheet.getByRole('button', { name: 'Repeat' });
-  fireEvent.click(repeat);
-  expect(repeat.getAttribute('aria-pressed')).toBe('true');
-  const monthly = sheet.getByRole('button', { name: 'Monthly' });
-  expect(monthly.getAttribute('aria-pressed')).toBe('true');
+  expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
+  expect(sheet.getByRole('button', { name: 'Monthly' }).getAttribute('aria-pressed')).toBe('true');
   const save = sheet.getByRole('button', { name: /^Save/ });
   expect(save.textContent).toMatch(/^Save £20\.00 · monthly on the \d+(st|nd|rd|th)$/);
 
-  // Yearly is an explicit choice, and Repeat turns off with one more tap.
   fireEvent.click(sheet.getByRole('button', { name: 'Yearly' }));
   expect(save.textContent).toMatch(/^Save £20\.00 · yearly on \d+ \w+$/);
-  fireEvent.click(repeat);
-  expect(save.textContent).toBe('Save £20.00');
-  fireEvent.click(repeat);
-  fireEvent.click(monthly);
+  fireEvent.click(sheet.getByRole('button', { name: 'Monthly' }));
 
   await act(async () => {
     fireEvent.click(save);
@@ -123,4 +116,27 @@ it('makes a monthly subscription with Repeat and adds its first payment', async 
   const [recurring] = await db.recurring.toArray();
   expect(recurring).toMatchObject({ amount: 2000, kind: 'subscription', every: 'month', endDate: null });
   expect((await db.expenses.toArray()).map((e) => e.recurringId)).toEqual([recurring!.id]);
+});
+
+it('lets a bill be one-off or repeating, and offers no Repeat for other categories', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
+  fireEvent.click(sheet.getByRole('button', { name: '9' }));
+  const save = sheet.getByRole('button', { name: /^Save/ });
+
+  fireEvent.click(await sheet.findByRole('button', { name: /Dining/ }));
+  expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
+  expect(save.textContent).toBe('Save £9.00');
+
+  fireEvent.click(sheet.getByRole('button', { name: /Bills/ }));
+  const repeat = sheet.getByRole('button', { name: 'Repeat' });
+  expect(repeat.getAttribute('aria-pressed')).toBe('false');
+  expect(save.textContent).toBe('Save £9.00');
+
+  fireEvent.click(repeat);
+  expect(repeat.getAttribute('aria-pressed')).toBe('true');
+  expect(save.textContent).toMatch(/^Save £9\.00 · monthly on the/);
+  fireEvent.click(repeat);
+  expect(save.textContent).toBe('Save £9.00');
 });

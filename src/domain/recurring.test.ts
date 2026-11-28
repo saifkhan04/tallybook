@@ -3,8 +3,8 @@ import {
   describeSchedule,
   dueDates,
   ordinal,
-  kindForCategory,
   recurringExpenseId,
+  repeatRule,
   validateRecurring,
   type NewRecurring,
 } from './recurring.ts';
@@ -97,7 +97,6 @@ describe('validateRecurring', () => {
     subcategoryId: null,
     amount: 2000,
     note: null,
-    kind: 'subscription',
     every: 'month',
     startDate: '2026-11-28',
     endDate: null,
@@ -139,9 +138,9 @@ describe('wording', () => {
     expect(describeSchedule('year', '2026-03-14')).toBe('yearly on 14 March');
   });
 
-  it('takes the type from the category', () => {
-    expect(kindForCategory('Subscriptions')).toBe('subscription');
-    expect(kindForCategory('Bills')).toBe('bill');
-    expect(kindForCategory('Entertainment')).toBe('bill');
+  it('repeats subscriptions always, bills optionally and nothing else', () => {
+    expect(repeatRule({ recurring: 'subscription' })).toBe('always');
+    expect(repeatRule({ recurring: 'bill' })).toBe('optional');
+    expect(repeatRule({ recurring: null })).toBe('never');
   });
 });

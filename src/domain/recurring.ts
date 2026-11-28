@@ -1,10 +1,10 @@
 import { isIsoDate, type IsoDate } from './dates.ts';
 import { validateExpense, type ExpenseProblem } from './expense.ts';
-import type { Id, SyncFields } from './model.ts';
+import type { Category, Id, RecurringKind, SyncFields } from './model.ts';
 import type { Pence } from './money.ts';
 import { uuidV5 } from './uuid.ts';
 
-export type RecurringKind = 'bill' | 'subscription';
+export type { RecurringKind } from './model.ts';
 export type RecurringEvery = 'month' | 'year';
 
 /** A rule that adds the same expense every month or every year. */
@@ -23,12 +23,23 @@ export interface Recurring extends SyncFields {
   paused: boolean;
 }
 
+/** A new recurring payment as entered. Its kind comes from the category. */
 export type NewRecurring = Pick<
   Recurring,
-  'ledgerCategoryId' | 'subcategoryId' | 'amount' | 'note' | 'kind' | 'every' | 'startDate' | 'endDate'
+  'ledgerCategoryId' | 'subcategoryId' | 'amount' | 'note' | 'every' | 'startDate' | 'endDate'
 >;
 
-export type RecurringProblem = ExpenseProblem | 'end-before-start';
+export type RecurringProblem = ExpenseProblem | 'end-before-start' | 'category-not-recurring';
+
+/** How quick add offers Repeat for a category. */
+export type RepeatRule = 'always' | 'optional' | 'never';
+
+/** Subscriptions always repeat, bills may repeat, anything else never does. */
+export function repeatRule(category: Pick<Category, 'recurring'>): RepeatRule {
+  if (category.recurring === 'subscription') return 'always';
+  if (category.recurring === 'bill') return 'optional';
+  return 'never';
+}
 
 export function validateRecurring(recurring: NewRecurring): RecurringProblem[] {
   const problems: RecurringProblem[] = validateExpense({ ...recurring, date: recurring.startDate });
@@ -97,12 +108,4 @@ export function describeSchedule(every: RecurringEvery, startDate: IsoDate): str
   const [y, m, d] = startDate.split('-').map(Number) as [number, number, number];
   if (every === 'year') return `yearly on ${dayMonth.format(new Date(Date.UTC(y, m - 1, d)))}`;
   return `monthly on the ${ordinal(d)}`;
-}
-
-/**
- * The type follows the category, so it never needs choosing: Subscription for
- * the Subscriptions category, Bill for anything else.
- */
-export function kindForCategory(categoryName: string): RecurringKind {
-  return categoryName.trim().toLowerCase() === 'subscriptions' ? 'subscription' : 'bill';
 }

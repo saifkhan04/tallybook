@@ -34,14 +34,19 @@ export async function addRecurring(
   const problems = validateRecurring(input);
   if (problems.length > 0) throw new InvalidRecurringError(problems);
 
-  return db.transaction('rw', [db.recurring, db.expenses, db.ledgerCategories, db.subcategories], async () => {
+  const tables = [db.recurring, db.expenses, db.ledgerCategories, db.categories, db.subcategories];
+  return db.transaction('rw', tables, async () => {
     const ledgerCategory = await db.ledgerCategories.get(input.ledgerCategoryId);
     if (!ledgerCategory || ledgerCategory.deletedAt !== null) throw new InvalidRecurringError(['category-missing']);
+    // The category decides the kind; one that never repeats can't have a recurring payment.
+    const category = await db.categories.get(ledgerCategory.categoryId);
+    const kind = category?.recurring ?? null;
+    if (kind === null) throw new InvalidRecurringError(['category-not-recurring']);
     if (input.subcategoryId !== null) {
       const sub = await db.subcategories.get(input.subcategoryId);
       if (!sub || sub.categoryId !== ledgerCategory.categoryId) throw new Error('Subcategory is not in this category');
     }
-    const recurring: Recurring = { id: newId(), paused: false, ...input, ...syncFields(now) };
+    const recurring: Recurring = { id: newId(), paused: false, kind, ...input, ...syncFields(now) };
     await db.recurring.add(recurring);
     await addDueExpenses(db, recurring, today, now);
     return recurring;

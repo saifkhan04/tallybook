@@ -29,6 +29,7 @@ These are the words used in code, the database and the UI.
 - **Periods are calendar periods.** Months start on the 1st and years on 1 January. Nothing carries over from one period to the next.
 - **Budgets never rewrite history.** Each budget row has a `startsFrom` period. A period is judged against the latest budget that started on or before it. Changing a budget applies from this period or the next one, never earlier.
 - **Moving a category to another ledger** asks whether past expenses move too. If they do, those expenses are re-pointed to the new ledger. If not, only expenses from now on go there.
+- **Only bills and subscriptions repeat.** Each category says whether it's a subscription category (always recurring, since a subscription is recurring by definition), a bill category (one-off or recurring, the user's choice) or neither (never recurring). A recurring payment's type, Bill or Subscription, comes from its category.
 - **Recurring payments are added at the start of their day.** A monthly payment due on the 29th, 30th or 31st falls on the last day of shorter months.
 
 ## Tech stack
@@ -78,7 +79,8 @@ Quick add is opened from several screens. The `app` layer owns the sheet's open 
 All amounts are whole pence. All rows have the sync fields listed under [Sync](#sync).
 
 ```
-Category        id, name, icon, colour, sortOrder, archived
+Category        id, name, icon, colour, sortOrder, archived,
+                recurring ('subscription' | 'bill' | null)
 Subcategory     id, categoryId, name, sortOrder, archived
 Ledger          id, name, icon, period ('month' | 'year'), currency ('GBP'),
                 sortOrder, archived

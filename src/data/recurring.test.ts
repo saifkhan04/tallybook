@@ -36,7 +36,6 @@ async function chatGptMonthly(startDate: string): Promise<NewRecurring> {
     subcategoryId: chatGpt.id,
     amount: 2000,
     note: null,
-    kind: 'subscription',
     every: 'month',
     startDate,
     endDate: null,
@@ -57,6 +56,31 @@ describe('addRecurring', () => {
       date: '2026-11-28',
       recurringId: recurring.id,
     });
+  });
+
+  it('takes the kind from the category', async () => {
+    const subscription = await addRecurring(db, await chatGptMonthly('2026-11-28'), '2026-11-28', now);
+    expect(subscription.kind).toBe('subscription');
+
+    const [ledger] = await listLedgers(db);
+    const bills = (await getLedgerView(db, ledger!.id))!.categories.find((c) => c.category.name === 'Bills')!;
+    const rent = await addRecurring(
+      db,
+      { ...(await chatGptMonthly('2026-11-01')), ledgerCategoryId: bills.ledgerCategory.id, subcategoryId: null },
+      '2026-11-28',
+      now,
+    );
+    expect(rent.kind).toBe('bill');
+  });
+
+  it("refuses a category that never repeats, such as Dining", async () => {
+    const [ledger] = await listLedgers(db);
+    const dining = (await getLedgerView(db, ledger!.id))!.categories.find((c) => c.category.name === 'Dining')!;
+    const input = { ...(await chatGptMonthly('2026-11-28')), ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: null };
+    await expect(addRecurring(db, input, '2026-11-28', now)).rejects.toMatchObject({
+      problems: ['category-not-recurring'],
+    });
+    expect(await db.recurring.count()).toBe(0);
   });
 
   it('adds nothing yet when it starts in the future', async () => {
@@ -119,8 +143,8 @@ describe('catchUpRecurring', () => {
   });
 });
 
-describe('schema upgrade', () => {
-  it('keeps expenses saved by version 1', async () => {
+describe('schema upgrades', () => {
+  it('keeps expenses saved by version 1 and adds the repeat rule to categories', async () => {
     const name = `test-${newId()}`;
     const v1 = new Dexie(name);
     v1.version(1).stores({
@@ -131,11 +155,42 @@ describe('schema upgrade', () => {
       expenses: 'id, date, ledgerCategoryId, [ledgerCategoryId+date], updatedAt',
     });
     await v1.table('expenses').add({ id: 'e1', date: '2026-11-01', ledgerCategoryId: 'lc', recurringId: null });
+    await v1.table('categories').bulkAdd([
+      { id: 'c1', name: 'Bills' },
+      { id: 'c2', name: 'Subscriptions' },
+      { id: 'c3', name: 'Dining' },
+    ]);
     v1.close();
 
     const upgraded = new TallyDatabase(name);
     expect(await upgraded.expenses.get('e1')).toMatchObject({ id: 'e1', date: '2026-11-01' });
     expect(await upgraded.recurring.count()).toBe(0);
+    const rules = Object.fromEntries((await upgraded.categories.toArray()).map((c) => [c.name, c.recurring]));
+    expect(rules).toEqual({ Bills: 'bill', Subscriptions: 'subscription', Dining: null });
+    await upgraded.delete();
+  });
+
+  it('adds the repeat rule to a database already at version 2', async () => {
+    const name = `test-${newId()}`;
+    const v2 = new Dexie(name);
+    v2.version(2).stores({
+      categories: 'id, sortOrder, updatedAt',
+      subcategories: 'id, categoryId, updatedAt',
+      ledgers: 'id, sortOrder, updatedAt',
+      ledgerCategories: 'id, ledgerId, categoryId, updatedAt',
+      expenses: 'id, date, ledgerCategoryId, [ledgerCategoryId+date], recurringId, updatedAt',
+      recurring: 'id, ledgerCategoryId, updatedAt',
+    });
+    await v2.table('categories').bulkAdd([
+      { id: 'c1', name: 'Bills' },
+      { id: 'c2', name: 'Subscriptions' },
+      { id: 'c3', name: 'Groceries' },
+    ]);
+    v2.close();
+
+    const upgraded = new TallyDatabase(name);
+    const rules = Object.fromEntries((await upgraded.categories.toArray()).map((c) => [c.name, c.recurring]));
+    expect(rules).toEqual({ Bills: 'bill', Subscriptions: 'subscription', Groceries: null });
     await upgraded.delete();
   });
 });
