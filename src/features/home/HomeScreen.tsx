@@ -46,7 +46,7 @@ export interface PickedPeriod {
 
 /**
  * One ledger's month (or year, for a yearly ledger): what's left of the
- * budget, and each category's spending. The full list of expenses is in History.
+ * budget, and each category's spending. The full list of expenses is in Transactions.
  */
 export function HomeScreen({
   ledgerId,

@@ -26,7 +26,7 @@ export function periodOfKey(period: Period, key: string): PeriodRange {
   return periodContaining(period, period === 'month' ? `${key}-01` : `${key}-01-01`);
 }
 
-/** A choice in History's month-or-year menu. */
+/** A choice in Transactions' month-or-year menu. */
 export interface PeriodOption {
   /** `YYYY-MM` for a month, `YYYY` for a whole year. */
   key: string;
@@ -61,7 +61,7 @@ export function periodOptions(firstDate: IsoDate | null, today: IsoDate): Period
   return [...months, ...years];
 }
 
-/** The dates a History period covers: a month (`YYYY-MM`) or a whole year (`YYYY`). */
+/** The dates a Transactions period covers: a month (`YYYY-MM`) or a whole year (`YYYY`). */
 export function periodBounds(key: string): PeriodRange {
   return periodOfKey(key.length === 4 ? 'year' : 'month', key);
 }

@@ -7,7 +7,7 @@ import {
   deleteExpense,
   firstExpenseDateAnywhere,
   InvalidExpenseError,
-  listHistory,
+  listTransactions,
   listMonthExpenses,
   restoreExpense,
   spentThisPeriod,
@@ -244,7 +244,7 @@ describe('editing expenses', () => {
   });
 });
 
-describe('listHistory', () => {
+describe('listTransactions', () => {
   it('filters by dates, ledger and category, newest first', async () => {
     const [everydayLedger, , , travel] = await listLedgers(db);
     const everydayView = (await getLedgerView(db, everydayLedger!.id))!;
@@ -258,8 +258,8 @@ describe('listHistory', () => {
     const dinner = await add(dining.ledgerCategory.id, 2000, '2026-11-10');
     await add(dining.ledgerCategory.id, 1500, '2026-10-30');
 
-    const ids = async (filter: Partial<Parameters<typeof listHistory>[1]>) =>
-      (await listHistory(db, { first: '2026-11-01', last: '2026-11-30', ledgerId: null, categoryId: null, ...filter })).map(
+    const ids = async (filter: Partial<Parameters<typeof listTransactions>[1]>) =>
+      (await listTransactions(db, { first: '2026-11-01', last: '2026-11-30', ledgerId: null, categoryId: null, ...filter })).map(
         (e) => e.id,
       );
     expect(await ids({})).toEqual([train.id, dinner.id, bus.id]);

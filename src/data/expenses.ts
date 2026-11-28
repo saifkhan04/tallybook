@@ -141,16 +141,16 @@ export async function firstCategoryExpenseDate(db: TallyDatabase, ledgerCategory
   return first?.date ?? null;
 }
 
-/** What History shows: a date range, and optionally one ledger and one category (in any ledger it's in). */
-export interface HistoryFilter {
+/** What Transactions shows: a date range, and optionally one ledger and one category (in any ledger it's in). */
+export interface TransactionsFilter {
   first: IsoDate;
   last: IsoDate;
   ledgerId: Id | null;
   categoryId: Id | null;
 }
 
-/** Expenses for History, newest first, leaving out deleted ones. */
-export async function listHistory(db: TallyDatabase, filter: HistoryFilter): Promise<Expense[]> {
+/** Expenses for Transactions, newest first, leaving out deleted ones. */
+export async function listTransactions(db: TallyDatabase, filter: TransactionsFilter): Promise<Expense[]> {
   const ledgerCategories = (await db.ledgerCategories.toArray()).filter(
     (lc) =>
       (filter.ledgerId === null || lc.ledgerId === filter.ledgerId) &&

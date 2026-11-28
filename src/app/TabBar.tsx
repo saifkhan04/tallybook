@@ -18,7 +18,7 @@ interface Tab {
 }
 
 const HOME: Tab = { label: 'Home', icon: 'home', path: paths.home, screens: ['home', 'category'] };
-const HISTORY: Tab = { label: 'History', icon: 'list', path: paths.history, screens: ['history'] };
+const TRANSACTIONS: Tab = { label: 'Transactions', icon: 'list', path: paths.transactions, screens: ['transactions'] };
 const SETTINGS: Tab = { label: 'Settings', icon: 'settings', path: paths.settings, screens: ['settings', 'backup', 'recurring'] };
 
 /**
@@ -43,7 +43,7 @@ export function TabBar({ screen, onAdd }: TabBarProps) {
   return (
     <nav className={styles.bar} aria-label="Tabs">
       {tab(HOME)}
-      {tab(HISTORY)}
+      {tab(TRANSACTIONS)}
       <AddButton wrapClassName={styles.add} onClick={onAdd} />
       <span aria-hidden="true" />
       {tab(SETTINGS)}

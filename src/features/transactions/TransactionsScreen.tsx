@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDatabase } from '../../data/db.ts';
-import { firstExpenseDateAnywhere, listHistory } from '../../data/expenses.ts';
+import { firstExpenseDateAnywhere, listTransactions } from '../../data/expenses.ts';
 import { listLedgers } from '../../data/ledgers.ts';
 import { listRecurring } from '../../data/recurring.ts';
 import { periodKey } from '../../domain/budget.ts';
@@ -11,36 +11,36 @@ import { formatPence, sumPence } from '../../domain/money.ts';
 import { periodBounds, periodOptions } from '../../domain/period.ts';
 import { ExpenseList } from '../../ui/ExpenseList.tsx';
 import { Icon } from '../../ui/Icon.tsx';
-import styles from './HistoryScreen.module.css';
+import styles from './TransactionsScreen.module.css';
 
-/** What History is filtered to. `ledgerId` null means all ledgers; `categoryId` null all categories. */
-export interface HistoryChoice {
+/** What Transactions is filtered to. `ledgerId` null means all ledgers; `categoryId` null all categories. */
+export interface TransactionsChoice {
   ledgerId: Id | null;
   /** `YYYY-MM` for a month, `YYYY` for a whole year. */
   period: string;
   categoryId: Id | null;
 }
 
-export interface HistoryScreenProps {
+export interface TransactionsScreenProps {
   today: IsoDate;
-  /** The ledger shown on home: History starts on it. */
+  /** The ledger shown on home: Transactions starts on it. */
   homeLedgerId: Id;
   /** The filters chosen so far, or null to start from home's ledger and its current period. */
-  choice: HistoryChoice | null;
-  onChoose: (choice: HistoryChoice) => void;
+  choice: TransactionsChoice | null;
+  onChoose: (choice: TransactionsChoice) => void;
   onEditExpense: (expense: Expense, ledgerId: Id) => void;
   onDeleteExpense: (expense: Expense) => void;
 }
 
 /** Every expense for a month or year, in one ledger or all of them, optionally for one category. */
-export function HistoryScreen({
+export function TransactionsScreen({
   today,
   homeLedgerId,
   choice,
   onChoose,
   onEditExpense,
   onDeleteExpense,
-}: HistoryScreenProps) {
+}: TransactionsScreenProps) {
   const db = getDatabase();
   // Everything comes from one query, so changing a filter swaps the list in one step.
   const data = useLiveQuery(async () => {
@@ -53,13 +53,13 @@ export function HistoryScreen({
       firstExpenseDateAnywhere(db),
     ]);
     const home = ledgers.find((l) => l.id === homeLedgerId) ?? ledgers[0];
-    const current: HistoryChoice = choice ?? {
+    const current: TransactionsChoice = choice ?? {
       ledgerId: home?.id ?? null,
       period: home ? periodKey(home.period, today) : today.slice(0, 7),
       categoryId: null,
     };
     const { first, last } = periodBounds(current.period);
-    const expenses = await listHistory(db, { first, last, ledgerId: current.ledgerId, categoryId: current.categoryId });
+    const expenses = await listTransactions(db, { first, last, ledgerId: current.ledgerId, categoryId: current.categoryId });
     return { current, ledgers, ledgerCategories, categories, subcategories, recurring, firstDate, expenses };
   }, [db, homeLedgerId, today, choice]);
   if (!data) return null;
@@ -90,14 +90,14 @@ export function HistoryScreen({
   const range = periodBounds(current.period);
   const total = sumPence(expenses.map((e) => e.amount));
   const ledgersUsed = new Set(expenses.map((e) => lcById.get(e.ledgerCategoryId)?.ledgerId)).size;
-  const choose = (change: Partial<HistoryChoice>) => {
+  const choose = (change: Partial<TransactionsChoice>) => {
     window.scrollTo({ top: 0 });
     onChoose({ ...current, ...change });
   };
 
   return (
     <main key={`${current.ledgerId}/${current.period}/${current.categoryId}`} className={styles.screen}>
-      <h1 className={styles.title}>History</h1>
+      <h1 className={styles.title}>Transactions</h1>
 
       <div className={styles.chips}>
         <Chip
@@ -200,7 +200,16 @@ function Chip({ label, value, shown, options, onChange }: ChipProps) {
         {shown}
         <Icon name="chevron-down" size={14} strokeWidth={2.5} />
       </span>
-      <select aria-label={label} className={styles.chipSelect} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select
+        aria-label={label}
+        className={styles.chipSelect}
+        value={value}
+        onChange={(event) => {
+          // Let go of focus once a choice is made, so the chip doesn't stay highlighted.
+          event.target.blur();
+          onChange(event.target.value);
+        }}
+      >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

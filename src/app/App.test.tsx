@@ -14,7 +14,7 @@ afterEach(async () => {
   await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
 });
 
-it('adds an expense with quick add, counts it on home and lists it in History', async () => {
+it('adds an expense with quick add, counts it on home and lists it in Transactions', async () => {
   render(<App />);
 
   expect(await screen.findByRole('heading', { name: 'Everyday', level: 1 })).toBeTruthy();
@@ -43,9 +43,9 @@ it('adds an expense with quick add, counts it on home and lists it in History', 
 
   expect(await screen.findByText('1 expense')).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  // Home shows totals and tiles; the expense itself is listed in History.
+  // Home shows totals and tiles; the expense itself is listed in Transactions.
   expect(screen.queryByText('Sandwich and coffee')).toBeNull();
-  fireEvent.click(tabs().getByRole('button', { name: 'History' }));
+  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
   expect(await screen.findByText('Sandwich and coffee')).toBeTruthy();
   expect(screen.getByText('Food on the go · Quick bites')).toBeTruthy();
 });
@@ -120,7 +120,7 @@ it('always repeats a subscription, with no Repeat button, and adds its first pay
   });
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  fireEvent.click(tabs().getByRole('button', { name: 'History' }));
+  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
   expect(await screen.findByText('Subscriptions · Repeats monthly')).toBeTruthy();
   const db = getDatabase();
   const [recurring] = await db.recurring.toArray();
@@ -317,7 +317,7 @@ it('shows category tiles and goes back to earlier months', async () => {
   expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
 });
 
-it('edits an expense from its row in History, then deletes it with Undo', async () => {
+it('edits an expense from its row in Transactions, then deletes it with Undo', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
   let sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
@@ -327,7 +327,7 @@ it('edits an expense from its row in History, then deletes it with Undo', async 
     fireEvent.click(sheet.getByRole('button', { name: 'Add £12.00' }));
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  fireEvent.click(tabs().getByRole('button', { name: 'History' }));
+  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
 
   // Tap the row to edit: everything comes back filled in.
   fireEvent.click(await screen.findByRole('button', { name: /^Dining.*£12\.00$/ }));
@@ -475,7 +475,7 @@ it('manages a recurring payment from Settings: pause, resume, edit and delete', 
   expect(await screen.findByRole('button', { name: /Internet/ })).toBeTruthy();
 });
 
-it('shows History for the home ledger, and filters by ledger and category', async () => {
+it('shows Transactions for the home ledger, and filters by ledger and category', async () => {
   const db = getDatabase();
   render(<App />);
   expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
@@ -499,9 +499,9 @@ it('shows History for the home ledger, and filters by ledger and category', asyn
     ]);
   });
 
-  fireEvent.click(tabs().getByRole('button', { name: 'History' }));
-  expect(await screen.findByRole('heading', { name: 'History', level: 1 })).toBeTruthy();
-  expect(tabs().getByRole('button', { name: 'History' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
+  expect(await screen.findByRole('heading', { name: 'Transactions', level: 1 })).toBeTruthy();
+  expect(tabs().getByRole('button', { name: 'Transactions' }).getAttribute('aria-current')).toBe('page');
   expect(await screen.findByText('2 expenses · £23.00')).toBeTruthy();
   expect(screen.queryByText('Train to Leeds')).toBeNull();
 
@@ -518,6 +518,6 @@ it('shows History for the home ledger, and filters by ledger and category', asyn
 
   // Leaving and coming back keeps the filters.
   fireEvent.click(tabs().getByRole('button', { name: 'Home' }));
-  fireEvent.click(await within(await screen.findByRole('navigation', { name: 'Tabs' })).findByRole('button', { name: 'History' }));
+  fireEvent.click(await within(await screen.findByRole('navigation', { name: 'Tabs' })).findByRole('button', { name: 'Transactions' }));
   expect(await screen.findByText('2 expenses · £48.00 · 2 ledgers')).toBeTruthy();
 });
