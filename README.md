@@ -110,4 +110,4 @@ Design comes before code: the architecture and repo structure are agreed and wri
 2. Create a branch for it (`feature/short-name`).
 3. Build it, with tests where the logic matters.
 4. Test it on a real iPhone (`npm run dev:phone`, then install it to the Home Screen).
-5. Run `npm run lint && npm run typecheck && npm test`, open a pull request and merge it into `main`.
+5. Run `npm run lint && npm run typecheck && npm test`, open a pull request and squash-merge it into `main`.

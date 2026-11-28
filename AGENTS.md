@@ -26,6 +26,7 @@ Optional summary of what changed and why, 3-4 lines at most.
 
 - One branch per backlog item, named `type/short-name`, for example `feature/csv-import` or `fix/tab-bar-safe-area`.
 - PR titles use the same Conventional Commits format as commit subjects.
+- Merge PRs with **squash merge**: the PR title becomes the single commit subject on `main` (GitHub appends `(#N)`) and the commit body is the summary and list of changes. No merge commits.
 - PR descriptions: a short summary, a list of changes and a test plan. No AI attribution footer.
 - Before opening a PR, `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` must pass.
 - UI changes are tested on a real iPhone, installed to the Home Screen, before merging.
