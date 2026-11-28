@@ -8,6 +8,12 @@
   color: var(--ink);
 }
 
+.tiny {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+}
+
 .small {
   width: 30px;
   height: 30px;

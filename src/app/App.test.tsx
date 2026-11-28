@@ -20,7 +20,7 @@ it('adds an expense with quick add and shows it on home', async () => {
   const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
   expect(document.activeElement).toBe(dialog);
   const sheet = within(dialog);
-  const save = sheet.getByRole('button', { name: /^Save/ });
+  const save = sheet.getByRole('button', { name: /^Add £|^Add$/ });
   expect((save as HTMLButtonElement).disabled).toBe(true);
 
   for (const key of ['6', 'Decimal point', '4', '5']) fireEvent.click(sheet.getByRole('button', { name: key }));
@@ -30,7 +30,7 @@ it('adds an expense with quick add and shows it on home', async () => {
   fireEvent.click(sheet.getByRole('button', { name: 'Quick bites' }));
   fireEvent.change(sheet.getByPlaceholderText('Note'), { target: { value: '  Sandwich and coffee ' } });
 
-  expect(save.textContent).toBe('Save £6.45');
+  expect(save.textContent).toBe('Add £6.45');
   expect((save as HTMLButtonElement).disabled).toBe(false);
   await act(async () => {
     fireEvent.click(save);
@@ -100,11 +100,11 @@ it('always repeats a subscription, with no Repeat button, and adds its first pay
 
   expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
   expect(sheet.getByRole('button', { name: 'Monthly' }).getAttribute('aria-pressed')).toBe('true');
-  const save = sheet.getByRole('button', { name: /^Save/ });
-  expect(save.textContent).toMatch(/^Save £20\.00 · monthly on the \d+(st|nd|rd|th)$/);
+  const save = sheet.getByRole('button', { name: /^Add £|^Add$/ });
+  expect(save.textContent).toMatch(/^Add £20\.00 every month on the \d+(st|nd|rd|th)$/);
 
   fireEvent.click(sheet.getByRole('button', { name: 'Yearly' }));
-  expect(save.textContent).toMatch(/^Save £20\.00 · yearly on \d+ \w+$/);
+  expect(save.textContent).toMatch(/^Add £20\.00 every year on \d+ \w+$/);
   fireEvent.click(sheet.getByRole('button', { name: 'Monthly' }));
 
   await act(async () => {
@@ -123,20 +123,24 @@ it('lets a bill be one-off or repeating, and offers no Repeat for other categori
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
   fireEvent.click(sheet.getByRole('button', { name: '9' }));
-  const save = sheet.getByRole('button', { name: /^Save/ });
+  const save = sheet.getByRole('button', { name: /^Add £|^Add$/ });
 
   fireEvent.click(await sheet.findByRole('button', { name: /Dining/ }));
   expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
-  expect(save.textContent).toBe('Save £9.00');
+  expect(save.textContent).toBe('Add £9.00');
 
+  // Dining's subcategories now fill the picker; the back chip shows the grid again.
+  expect(sheet.getByRole('button', { name: 'Restaurants' })).toBeTruthy();
+  fireEvent.click(sheet.getByRole('button', { name: 'Change category (now Dining)' }));
   fireEvent.click(sheet.getByRole('button', { name: /Bills/ }));
+  expect(sheet.getByRole('button', { name: 'Rent' })).toBeTruthy();
   const repeat = sheet.getByRole('button', { name: 'Repeat' });
   expect(repeat.getAttribute('aria-pressed')).toBe('false');
-  expect(save.textContent).toBe('Save £9.00');
+  expect(save.textContent).toBe('Add £9.00');
 
   fireEvent.click(repeat);
   expect(repeat.getAttribute('aria-pressed')).toBe('true');
-  expect(save.textContent).toMatch(/^Save £9\.00 · monthly on the/);
+  expect(save.textContent).toMatch(/^Add £9\.00 every month on the/);
   fireEvent.click(repeat);
-  expect(save.textContent).toBe('Save £9.00');
+  expect(save.textContent).toBe('Add £9.00');
 });

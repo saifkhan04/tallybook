@@ -133,9 +133,9 @@ describe('wording', () => {
   });
 
   it('describes schedules', () => {
-    expect(describeSchedule('month', '2026-11-28')).toBe('monthly on the 28th');
-    expect(describeSchedule('month', '2026-11-30')).toBe('monthly on the 30th');
-    expect(describeSchedule('year', '2026-03-14')).toBe('yearly on 14 March');
+    expect(describeSchedule('month', '2026-11-28')).toBe('every month on the 28th');
+    expect(describeSchedule('month', '2026-11-30')).toBe('every month on the 30th');
+    expect(describeSchedule('year', '2026-03-14')).toBe('every year on 14 March');
   });
 
   it('repeats subscriptions always, bills optionally and nothing else', () => {

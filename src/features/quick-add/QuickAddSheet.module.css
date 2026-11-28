@@ -107,60 +107,15 @@
   }
 }
 
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 
-.label {
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--text-2);
-}
 
-.optional {
-  font-weight: 500;
-}
 
-.scroller {
-  margin: 0 -20px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
-}
 
-.scroller::-webkit-scrollbar {
-  display: none;
-}
 
-.categories {
-  min-height: 44px;
-  display: flex;
-  gap: 8px;
-  padding: 0 40px 0 20px;
-  width: max-content;
-}
 
-.categoryChip {
-  flex: none;
-  height: 44px;
-  padding: 0 12px 0 6px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border);
-  background: var(--chip);
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
 
-.categoryChip,
+.tile,
+.backChip,
 .subChip,
 .dateButton,
 .save {
@@ -170,8 +125,10 @@
     border-color 140ms ease-out;
 }
 
-.categoryChip:active,
-.categoryChip[data-pressed],
+.tile:active,
+.tile[data-pressed],
+.backChip:active,
+.backChip[data-pressed],
 .subChip:active,
 .subChip[data-pressed],
 .dateButton:active {
@@ -186,10 +143,6 @@
   transition-duration: 40ms;
 }
 
-.categoryChip.on {
-  border: 2px solid var(--ink);
-  background: var(--tint);
-}
 
 /*
  * The subcategory row slides open (and the sheet grows upward with it) once a
@@ -224,14 +177,9 @@
   }
 }
 
-.subcategories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 
 .subChip {
-  height: 44px;
+  height: 40px;
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -449,4 +397,87 @@
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--cat-rose-ink);
+}
+
+/*
+ * The picker keeps one height: the category grid (two rows of tiles), or the
+ * chosen category's subcategories in the same space. Nothing below it moves.
+ */
+.picker {
+  min-height: 168px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 6px;
+  animation: swap-in 180ms ease-out;
+}
+
+.tile {
+  width: 100%;
+  height: 80px;
+  padding: 8px 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  font: inherit;
+}
+
+.tile.on {
+  background: var(--tint);
+  border: 2px solid var(--ink);
+}
+
+.tileName {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-align: center;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+
+.subcategories {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px;
+  animation: swap-in 180ms ease-out;
+}
+
+.backChip {
+  height: 40px;
+  padding: 0 12px 0 6px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid,
+  .subcategories {
+    animation: none;
+  }
 }
