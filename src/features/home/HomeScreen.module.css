@@ -188,19 +188,33 @@
 .list {
   list-style: none;
   margin: 0;
-  padding: 0 16px;
+  padding: 0;
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-card);
+  /* Clips the red swipe area to the card's rounded corners. */
+  overflow: hidden;
 }
 
-.list > li + li {
-  border-top: 1px solid var(--rule);
+.list > li {
+  position: relative;
+}
+
+/* Separators inset from both sides, drawn above the swiping row. */
+.list > li + li::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: var(--rule);
+  pointer-events: none;
 }
 
 .rowWrap {
   display: block;
-  margin: 0 -16px;
 }
 
 /* Each row opens the expense for editing; it greys while pressed, like an iOS list. */
@@ -222,18 +236,6 @@
 .row[data-pressed] {
   background: var(--control);
   transition-duration: 0ms;
-}
-
-.list > li:first-child .row {
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-}
-
-.list > li:last-child .row {
-  border-radius: 0 0 var(--radius-card) var(--radius-card);
-}
-
-.list > li:only-child .row {
-  border-radius: var(--radius-card);
 }
 
 .rowText {

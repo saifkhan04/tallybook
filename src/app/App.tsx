@@ -95,6 +95,11 @@ export default function App() {
           onSwitchLedger={() => setSwitching(true)}
           onSetBudget={() => setBudgeting(true)}
           onEditExpense={(expense, expenseLedgerId) => openQuickAdd({ expense, ledgerId: expenseLedgerId })}
+          onDeleteExpense={(expense) => {
+            deleteExpense(db, expense.id, new Date())
+              .then(() => onDeleted(expense))
+              .catch((error: unknown) => console.error('Could not delete', error));
+          }}
         />
       )}
       {route === '/settings' && <SettingsScreen today={today} onOpenBackup={() => navigate('/settings/backup')} />}
