@@ -7,7 +7,7 @@ import { addRecurring } from '../../data/recurring.ts';
 import { formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
 import type { Id } from '../../domain/model.ts';
-import { displayTypedAmount, formatPence, parseAmount, pressKey, type KeypadKey } from '../../domain/money.ts';
+import { displayTypedAmount, formatPence, parseAmount, pressKey, type KeypadKey, type Pence } from '../../domain/money.ts';
 import { describeSchedule, repeatRule, type RecurringEvery } from '../../domain/recurring.ts';
 import { AutoHeight } from '../../ui/AutoHeight.tsx';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
@@ -20,10 +20,20 @@ import styles from './QuickAddSheet.module.css';
 
 export const QUICK_ADD_TITLE_ID = 'quick-add-title';
 
+/** What quick add just saved, so it can be undone. */
+export interface SavedEntry {
+  kind: 'expense' | 'recurring';
+  id: Id;
+  amount: Pence;
+  categoryName: string;
+}
+
 export interface QuickAddSheetProps {
   ledgerId: Id;
   today: IsoDate;
   onClose: () => void;
+  /** Called after a save, before the sheet closes. */
+  onSaved?: (saved: SavedEntry) => void;
 }
 
 const EVERY_OPTIONS: readonly { value: RecurringEvery; label: string }[] = [
@@ -40,7 +50,7 @@ const TYPED_KEYS = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.
  * The quick add sheet: amount, category, optional subcategory, date, note, and
  * Repeat, which turns the expense into a monthly or yearly recurring payment.
  */
-export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose }: QuickAddSheetProps) {
+export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose, onSaved }: QuickAddSheetProps) {
   const db = getDatabase();
   const [ledgerId, setLedgerId] = useState<Id>(initialLedgerId);
   const ledgers = useLiveQuery(() => listLedgers(db), [db]);
@@ -112,10 +122,13 @@ export function QuickAddSheet({ ledgerId: initialLedgerId, today, onClose }: Qui
     setError(null);
     try {
       const base = { ledgerCategoryId: selected.ledgerCategory.id, subcategoryId, amount, note: cleanNote(note) };
+      const categoryName = selected.category.name;
       if (repeating) {
-        await addRecurring(db, { ...base, every, startDate: date, endDate }, today, new Date());
+        const saved = await addRecurring(db, { ...base, every, startDate: date, endDate }, today, new Date());
+        onSaved?.({ kind: 'recurring', id: saved.id, amount, categoryName });
       } else {
-        await addExpense(db, { ...base, date }, new Date());
+        const saved = await addExpense(db, { ...base, date }, new Date());
+        onSaved?.({ kind: 'expense', id: saved.id, amount, categoryName });
       }
       onClose();
     } catch {

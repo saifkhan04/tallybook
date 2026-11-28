@@ -17,7 +17,59 @@
 
 .header {
   display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titles {
+  min-width: 0;
+  display: flex;
   flex-direction: column;
+}
+
+.arrows {
+  display: flex;
+  margin-right: -4px;
+}
+
+.arrow {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arrowFace {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 160ms ease-out, opacity 120ms ease;
+}
+
+.arrow:active .arrowFace,
+.arrow[data-pressed] .arrowFace {
+  transform: scale(0.9);
+  transition-duration: 40ms;
+}
+
+.arrow:disabled {
+  color: var(--text-2);
+}
+
+.arrow:disabled .arrowFace {
+  opacity: 0.45;
 }
 
 .title {

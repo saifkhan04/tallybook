@@ -163,7 +163,7 @@ Phase 1 syncs one person's data across their own devices.
 
 - **Design tokens** (colours, radii, spacing, type) are CSS custom properties in `ui`. Light and dark themes are two sets of values for the same tokens, chosen by a `data-theme` attribute on `<html>`.
 - **No flash of the wrong theme.** A tiny inline script in `index.html` reads the saved Appearance setting (System, Light or Dark) and sets `data-theme` before the page first draws.
-- **iOS layout rule.** The document must stay scrollable; see the [iOS PWA layout rule](../README.md#ios-pwa-layout-rule). Only the tab bar and the + button use `position: fixed`, with safe-area padding.
+- **iOS layout rule.** The document must stay scrollable; see the [iOS PWA layout rule](../README.md#ios-pwa-layout-rule). Only the tab bar (with its + button) and short messages above it, such as "Added · Undo", use `position: fixed`, with safe-area padding.
 - **Accessibility.** Text sizes are in `rem` so they scale with the reader's text-size setting. Touch targets are at least 44 points. Over budget is shown with words and an icon, never by colour alone. Contrast meets WCAG AA in both themes.
 
 ## Testing

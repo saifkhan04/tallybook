@@ -245,3 +245,69 @@ it('sets a budget from home and shows what is left to spend', async () => {
   expect(screen.getByText('£0.00 spent of £400.00')).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
 });
+
+it('offers Undo after adding an expense', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
+  for (const key of ['4', '2']) fireEvent.click(sheet.getByRole('button', { name: key }));
+  fireEvent.click(await sheet.findByRole('button', { name: /Groceries/ }));
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: 'Add £42.00' }));
+  });
+
+  const toast = await screen.findByRole('status');
+  expect(toast.textContent).toContain('£42.00 added to Groceries');
+  await act(async () => {
+    fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
+  const saved = await getDatabase().expenses.toArray();
+  expect(saved).toHaveLength(1);
+  expect(saved[0]!.deletedAt).not.toBeNull();
+});
+
+it('shows category tiles and goes back to earlier months', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  const previous = screen.getByRole('button', { name: 'Previous month' }) as HTMLButtonElement;
+  const next = screen.getByRole('button', { name: 'Next month' }) as HTMLButtonElement;
+  // Nothing earlier yet, and no months after this one.
+  expect(previous.disabled).toBe(true);
+  expect(next.disabled).toBe(true);
+
+  // An expense last month lets the arrows go back to it.
+  const [everyday] = await db.ledgers.orderBy('sortOrder').toArray();
+  const dining = (await db.ledgerCategories.where('ledgerId').equals(everyday!.id).toArray()).find(
+    (lc) => lc.sortOrder === 2,
+  )!;
+  const today = new Date();
+  const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 15);
+  const date = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, '0')}-15`;
+  await act(async () => {
+    await db.expenses.add({
+      id: 'last-month',
+      ledgerCategoryId: dining.id,
+      subcategoryId: null,
+      amount: 2500,
+      date,
+      note: 'Dinner out',
+      recurringId: null,
+      ownerId: null,
+      updatedAt: today.toISOString(),
+      deletedAt: null,
+    });
+  });
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Previous month' }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+
+  const monthName = lastMonth.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
+  expect(await screen.findByText(monthName)).toBeTruthy();
+  expect(screen.getByText('Dinner out')).toBeTruthy();
+  expect(screen.getByText(`Spent in ${monthName.split(' ')[0]}`)).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+  expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
+});

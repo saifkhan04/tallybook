@@ -20,3 +20,8 @@ export function periodContaining(period: Period, date: IsoDate): PeriodRange {
   const year = date.slice(0, 4);
   return { first: `${year}-01-01`, last: `${year}-12-31`, label: year, relative: 'this year' };
 }
+
+/** The month (`YYYY-MM`) or year (`YYYY`) named by a period key. */
+export function periodOfKey(period: Period, key: string): PeriodRange {
+  return periodContaining(period, period === 'month' ? `${key}-01` : `${key}-01-01`);
+}

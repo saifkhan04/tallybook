@@ -28,6 +28,20 @@ export function nextPeriodKey(period: Period, key: PeriodKey): PeriodKey {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }
 
+/** The period before `key`: "2027-01" → "2026-12", "2026" → "2025". */
+export function previousPeriodKey(period: Period, key: PeriodKey): PeriodKey {
+  if (period === 'year') return String(Number(key) - 1);
+  const [y, m] = key.split('-').map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+/** How much was spent in each ledger category, from a list of expenses. */
+export function spentByCategory(expenses: readonly { ledgerCategoryId: Id; amount: Pence }[]): Map<Id, Pence> {
+  const totals = new Map<Id, Pence>();
+  for (const e of expenses) totals.set(e.ledgerCategoryId, (totals.get(e.ledgerCategoryId) ?? 0) + e.amount);
+  return totals;
+}
+
 /** The category's budget in a period: the latest one that started on or before it, or 0 if none. */
 export function budgetInForce(budgets: readonly Budget[], ledgerCategoryId: Id, key: PeriodKey): Pence {
   let found: Budget | undefined;

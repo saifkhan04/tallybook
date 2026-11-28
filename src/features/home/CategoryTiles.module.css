@@ -1,0 +1,88 @@
+.tiles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tile {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.name {
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  /* Long names wrap between words, or with a hyphen if one word doesn't fit. */
+  -webkit-hyphens: auto;
+  hyphens: auto;
+}
+
+.amounts {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.of {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--control);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ink);
+  transition: width 300ms ease-out;
+}
+
+.fillOver {
+  background: var(--danger);
+}
+
+.left {
+  margin: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Over budget says so in words, with an icon, not by colour alone. */
+.leftOver {
+  color: var(--danger-text);
+}
+
+/* With an odd number of categories, the last tile fills the row instead of leaving a gap. */
+.tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}

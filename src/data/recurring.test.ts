@@ -8,7 +8,7 @@ import { TallyDatabase } from './db.ts';
 import { listMonthExpenses } from './expenses.ts';
 import { newId } from './ids.ts';
 import { getLedgerView, listLedgers } from './ledgers.ts';
-import { addRecurring, catchUpRecurring, InvalidRecurringError, listRecurring } from './recurring.ts';
+import { addRecurring, catchUpRecurring, deleteRecurring, InvalidRecurringError, listRecurring } from './recurring.ts';
 import { seedIfEmpty } from './seed.ts';
 
 const now = new Date('2026-11-28T09:30:00Z');
@@ -141,6 +141,19 @@ describe('catchUpRecurring', () => {
     expect(ids).toEqual(
       [recurringExpenseId(recurring.id, '2026-11-03'), recurringExpenseId(recurring.id, '2026-12-03')].sort(),
     );
+  });
+});
+
+describe('deleteRecurring', () => {
+  it('deletes the payment and what it added, and the catch-up adds nothing back', async () => {
+    const recurring = await addRecurring(db, await chatGptMonthly('2026-10-03'), '2026-11-28', now);
+    expect(await db.expenses.count()).toBe(2);
+
+    await deleteRecurring(db, recurring.id, now);
+
+    expect(await listRecurring(db)).toEqual([]);
+    expect((await db.expenses.toArray()).every((e) => e.deletedAt === now.toISOString())).toBe(true);
+    expect(await catchUpRecurring(db, '2027-03-01', now)).toBe(0);
   });
 });
 
