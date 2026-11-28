@@ -353,3 +353,51 @@ it('edits an expense from its row, then deletes it with Undo', async () => {
   });
   expect(await screen.findByRole('button', { name: /^Restaurants.*£15\.00$/ })).toBeTruthy();
 });
+
+it('opens a category from its tile, changes month there, and goes back to the same month at home', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  const [everyday] = await db.ledgers.orderBy('sortOrder').toArray();
+  const lcs = await db.ledgerCategories.where('ledgerId').equals(everyday!.id).toArray();
+  const dining = lcs.find((lc) => lc.sortOrder === 2)!;
+  const cafes = (await db.subcategories.where('categoryId').equals(dining.categoryId).toArray()).find((s) => s.name === 'Cafés')!;
+  const today = new Date();
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 12);
+  const base = { ledgerCategoryId: dining.id, recurringId: null, ownerId: null, updatedAt: today.toISOString(), deletedAt: null };
+  await act(async () => {
+    await db.expenses.bulkAdd([
+      { ...base, id: 'e1', subcategoryId: cafes.id, amount: 450, date: iso(today), note: 'Flat white' },
+      { ...base, id: 'e2', subcategoryId: null, amount: 3000, date: iso(today), note: 'Dinner' },
+      { ...base, id: 'e3', subcategoryId: cafes.id, amount: 1200, date: iso(lastMonth), note: 'Brunch' },
+    ]);
+  });
+
+  // Look at last month on home, then open Dining from there.
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Previous month' }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+  const lastMonthName = lastMonth.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
+  expect(await screen.findByText(lastMonthName)).toBeTruthy();
+  fireEvent.click(within(screen.getByRole('list', { name: 'Categories' })).getByRole('button', { name: /Dining/ }));
+
+  expect(await screen.findByRole('heading', { name: 'Dining', level: 1 })).toBeTruthy();
+  expect(screen.getByText(lastMonthName)).toBeTruthy();
+  expect(screen.getByText('Brunch')).toBeTruthy();
+  expect(window.location.pathname).toBe(`/category/${dining.id}`);
+
+  // Forward to this month: the split and the list follow.
+  fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+  expect(await screen.findByText('Spent this month')).toBeTruthy();
+  expect(within(screen.getByRole('region', { name: /^Spent in/ })).getByText('£34.50')).toBeTruthy();
+  expect(screen.getByText('Flat white')).toBeTruthy();
+  const split = screen.getByRole('heading', { name: 'By subcategory' }).nextElementSibling as HTMLElement;
+  expect(within(split).getByText('Cafés')).toBeTruthy();
+  expect(within(split).getByText('No subcategory')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Last 6 months' })).toBeTruthy();
+
+  // Back: home is still on last month.
+  fireEvent.click(screen.getByRole('button', { name: 'Everyday' }));
+  expect(await screen.findByText(lastMonthName)).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Everyday', level: 1 })).toBeTruthy();
+});

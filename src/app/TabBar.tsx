@@ -1,35 +1,37 @@
 import { AddButton } from '../ui/AddButton.tsx';
 import { HapticButton } from '../ui/HapticButton.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { navigate, type Route } from './router.ts';
+import { navigate, paths, type Screen } from './router.ts';
 import styles from './TabBar.module.css';
 
 export interface TabBarProps {
-  route: Route;
+  screen: Screen;
   onAdd: () => void;
 }
 
 interface Tab {
   label: string;
   icon: string;
-  route: Route;
+  path: string;
+  /** The screens that belong to this tab. */
+  screens: readonly Screen['name'][];
 }
 
-const HOME: Tab = { label: 'Home', icon: 'home', route: '/' };
-const SETTINGS: Tab = { label: 'Settings', icon: 'settings', route: '/settings' };
+const HOME: Tab = { label: 'Home', icon: 'home', path: paths.home, screens: ['home', 'category'] };
+const SETTINGS: Tab = { label: 'Settings', icon: 'settings', path: paths.settings, screens: ['settings', 'backup'] };
 
 /**
  * The tab bar fixed at the bottom, with the + button in the middle. History
  * and Reports join it when those screens are built.
  */
-export function TabBar({ route, onAdd }: TabBarProps) {
+export function TabBar({ screen, onAdd }: TabBarProps) {
   const tab = (t: Tab) => {
-    const current = t.route === '/' ? route === '/' : route.startsWith(t.route);
+    const current = t.screens.includes(screen.name);
     return (
       <HapticButton
         className={`${styles.tab} ${current ? styles.current : ''}`}
         aria-current={current ? 'page' : undefined}
-        onClick={() => navigate(t.route)}
+        onClick={() => navigate(t.path)}
       >
         <Icon name={t.icon} size={22} />
         <span className={styles.label}>{t.label}</span>

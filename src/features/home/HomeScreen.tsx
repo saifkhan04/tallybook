@@ -4,7 +4,7 @@ import { listLedgerBudgets } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { hideBudgetPrompt, isBudgetPromptHidden } from '../../data/deviceSettings.ts';
 import { firstExpenseDate, listExpensesBetween } from '../../data/expenses.ts';
-import { getLedgerView, type LedgerCategoryView } from '../../data/ledgers.ts';
+import { getLedgerView } from '../../data/ledgers.ts';
 import { listRecurring } from '../../data/recurring.ts';
 import {
   ledgerBudget,
@@ -16,15 +16,13 @@ import {
   type PeriodKey,
 } from '../../domain/budget.ts';
 import { formatDay, formatMonth, monthOf, type IsoDate } from '../../domain/dates.ts';
-import { groupByDay } from '../../domain/expense.ts';
+import { describeExpense, groupByDay } from '../../domain/expense.ts';
 import type { Expense, Id } from '../../domain/model.ts';
 import { formatPence, sumPence } from '../../domain/money.ts';
 import { periodOfKey } from '../../domain/period.ts';
-import type { Recurring } from '../../domain/recurring.ts';
-import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
-import { SwipeRow } from '../../ui/SwipeRow.tsx';
+import { ExpenseList } from '../../ui/ExpenseList.tsx';
 import { BudgetCard, NoBudgetCard } from './BudgetCard.tsx';
 import { CategoryTiles } from './CategoryTiles.tsx';
 import styles from './HomeScreen.module.css';
@@ -40,6 +38,17 @@ export interface HomeScreenProps {
   onEditExpense: (expense: Expense, ledgerId: Id) => void;
   /** Deletes an expense (swiped away). */
   onDeleteExpense: (expense: Expense) => void;
+  /** The month (or year) picked with the arrows, and the ledger it was picked on; kept by the app so it survives leaving home. */
+  picked: PickedPeriod | null;
+  onPick: (picked: PickedPeriod) => void;
+  /** Opens a category's detail for the period shown. */
+  onOpenCategory: (ledgerCategoryId: Id, period: PeriodKey) => void;
+}
+
+/** A period chosen with home's arrows, for one ledger. */
+export interface PickedPeriod {
+  ledgerId: Id;
+  key: PeriodKey;
 }
 
 /**
@@ -53,11 +62,12 @@ export function HomeScreen({
   onSetBudget,
   onEditExpense,
   onDeleteExpense,
+  picked,
+  onPick,
+  onOpenCategory,
 }: HomeScreenProps) {
   const db = getDatabase();
-  // The month (or year) picked with the arrows, for the ledger it was picked
-  // on; switching ledger goes back to the current one.
-  const [picked, setPicked] = useState<{ ledgerId: Id; key: PeriodKey } | null>(null);
+  // Switching ledger goes back to the current month (or year).
   const pickedKey = picked?.ledgerId === ledgerId ? picked.key : null;
 
   // Everything home shows comes from one query, so switching ledger or month
@@ -110,7 +120,7 @@ export function HomeScreen({
   const showPrompt =
     isCurrent && budget === 0 && !promptHidden.has(shownLedgerId) && !isBudgetPromptHidden(shownLedgerId);
   const go = (to: PeriodKey) => {
-    setPicked({ ledgerId: shownLedgerId, key: to });
+    onPick({ ledgerId: shownLedgerId, key: to });
     window.scrollTo({ top: 0 });
   };
 
@@ -188,7 +198,12 @@ export function HomeScreen({
         </section>
       )}
 
-      <CategoryTiles categories={view.categories} budgets={byCategory} spent={spentByCategory(expenses)} />
+      <CategoryTiles
+        categories={view.categories}
+        budgets={byCategory}
+        spent={spentByCategory(expenses)}
+        onOpen={(ledgerCategoryId) => onOpenCategory(ledgerCategoryId, key)}
+      />
 
       {expenses.length === 0 && (
         <section className={styles.empty}>
@@ -199,69 +214,38 @@ export function HomeScreen({
         </section>
       )}
 
-      {groupByDay(expenses).map((day) => (
-        <section key={day.date} className={styles.day} aria-labelledby={`day-${day.date}`}>
-          <h2 id={`day-${day.date}`} className={styles.dayHeader}>
-            <span>{formatDay(day.date, today)}</span>
-            <span>{formatPence(sumPence(day.items.map((e) => e.amount)))}</span>
-          </h2>
-          <ul className={styles.list}>
-            {day.items.map((expense) => (
-              <ExpenseRow
-                key={expense.id}
-                expense={expense}
-                category={byLedgerCategory.get(expense.ledgerCategoryId)}
-                recurring={expense.recurringId === null ? undefined : recurringById.get(expense.recurringId)}
-                onOpen={() => onEditExpense(expense, shownLedgerId)}
-                onDelete={() => onDeleteExpense(expense)}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      <ExpenseList
+        sections={groupByDay(expenses).map((day) => ({
+          key: day.date,
+          title: formatDay(day.date, today),
+          total: formatPence(sumPence(day.items.map((e) => e.amount))),
+          rows: day.items.map((expense) => {
+            const category = byLedgerCategory.get(expense.ledgerCategoryId);
+            const recurringEvery =
+              expense.recurringId === null ? null : (recurringById.get(expense.recurringId)?.every ?? 'month');
+            return {
+              id: expense.id,
+              ...describeExpense(expense, {
+                category: category?.category.name ?? 'Unknown category',
+                subcategory: category?.subcategories.find((sub) => sub.id === expense.subcategoryId)?.name ?? null,
+                repeats: recurringEvery,
+              }),
+              amount: formatPence(expense.amount),
+              icon: category?.category.icon ?? 'circle',
+              colour: category?.category.colour ?? 'slate',
+              repeats: expense.recurringId !== null,
+            };
+          }),
+        }))}
+        onOpen={(id) => {
+          const expense = expenses.find((e) => e.id === id);
+          if (expense) onEditExpense(expense, shownLedgerId);
+        }}
+        onDelete={(id) => {
+          const expense = expenses.find((e) => e.id === id);
+          if (expense) onDeleteExpense(expense);
+        }}
+      />
     </main>
-  );
-}
-
-interface ExpenseRowProps {
-  expense: Expense;
-  category: LedgerCategoryView | undefined;
-  recurring: Recurring | undefined;
-  onOpen: () => void;
-  onDelete: () => void;
-}
-
-function ExpenseRow({ expense, category, recurring, onOpen, onDelete }: ExpenseRowProps) {
-  const sub = category?.subcategories.find((s) => s.id === expense.subcategoryId);
-  const categoryName = category?.category.name ?? 'Unknown category';
-  const title = expense.note ?? sub?.name ?? categoryName;
-  const details: string[] = [];
-  if (expense.note !== null) details.push(categoryName, ...(sub ? [sub.name] : []));
-  else if (sub) details.push(categoryName);
-  if (expense.recurringId !== null) details.push(recurring?.every === 'year' ? 'Repeats yearly' : 'Repeats monthly');
-  const detail = details.join(' · ');
-
-  return (
-    <li>
-      <SwipeRow
-        actions={[
-          { label: 'Edit', icon: 'pencil', tone: 'accent', onAction: onOpen },
-          { label: 'Delete', icon: 'trash', tone: 'danger', onAction: onDelete },
-        ]}
-      >
-        <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpen}>
-          <CategoryIcon
-            icon={category?.category.icon ?? 'circle'}
-            colour={category?.category.colour ?? 'slate'}
-            repeats={expense.recurringId !== null}
-          />
-          <span className={styles.rowText}>
-            <span className={styles.rowTitle}>{title}</span>
-            {detail && <span className={styles.rowDetail}>{detail}</span>}
-          </span>
-          <span className={styles.rowAmount}>{formatPence(expense.amount)}</span>
-        </HapticButton>
-      </SwipeRow>
-    </li>
   );
 }
