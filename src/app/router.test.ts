@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { paths, screenFor } from './router.ts';
+
+describe('screenFor', () => {
+  it('reads each screen from its URL', () => {
+    expect(screenFor('/')).toEqual({ name: 'home' });
+    expect(screenFor('/?ledger=abc')).toEqual({ name: 'home' });
+    expect(screenFor('/settings')).toEqual({ name: 'settings' });
+    expect(screenFor('/settings/backup')).toEqual({ name: 'backup' });
+    expect(screenFor('/somewhere-else')).toEqual({ name: 'home' });
+  });
+
+  it('round-trips a category and its period', () => {
+    expect(screenFor(paths.category('lc-1', '2026-10'))).toEqual({
+      name: 'category',
+      ledgerCategoryId: 'lc-1',
+      period: '2026-10',
+    });
+    expect(screenFor('/category/lc-1')).toEqual({ name: 'category', ledgerCategoryId: 'lc-1', period: null });
+  });
+});

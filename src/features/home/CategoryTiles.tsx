@@ -3,6 +3,7 @@ import type { Id } from '../../domain/model.ts';
 import { formatPence, type Pence } from '../../domain/money.ts';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
+import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 import styles from './CategoryTiles.module.css';
 
@@ -10,14 +11,16 @@ export interface CategoryTilesProps {
   categories: readonly LedgerCategoryView[];
   budgets: ReadonlyMap<Id, Pence>;
   spent: ReadonlyMap<Id, Pence>;
+  /** Opens a category's detail. */
+  onOpen: (ledgerCategoryId: Id) => void;
 }
 
 /** Whole pounds without pence when there are none: "£220" or "£64.99". */
 const shortPounds = (amount: Pence) =>
   amount % 100 === 0 ? `£${(amount / 100).toLocaleString('en-GB')}` : formatPence(amount);
 
-/** Each category's spending against its budget, two to a row. */
-export function CategoryTiles({ categories, budgets, spent }: CategoryTilesProps) {
+/** Each category's spending against its budget, two to a row. Tapping one opens its detail. */
+export function CategoryTiles({ categories, budgets, spent, onOpen }: CategoryTilesProps) {
   return (
     <ul className={styles.tiles} aria-label="Categories">
       {categories.map(({ ledgerCategory, category }) => {
@@ -32,28 +35,35 @@ export function CategoryTiles({ categories, budgets, spent }: CategoryTilesProps
         else left = `${formatPence(budget - used)} left`;
 
         return (
-          <li key={ledgerCategory.id} className={styles.tile} style={categoryStyle(category.colour)}>
-            <div className={styles.head}>
+          <li key={ledgerCategory.id} className={styles.cell} style={categoryStyle(category.colour)}>
+            <HapticButton wrapClassName={styles.tileWrap} className={styles.tile} onClick={() => onOpen(ledgerCategory.id)}>
+            <span className={styles.head}>
               <CategoryIcon icon={category.icon} colour={category.colour} size="small" />
               <span className={styles.name}>{category.name}</span>
-            </div>
-            <p className={styles.amounts}>
+            </span>
+            <span className={styles.amounts}>
               {formatPence(used)}
               {budget > 0 && <span className={styles.of}> / {shortPounds(budget)}</span>}
-            </p>
+            </span>
             {budget > 0 && (
-              <div
+              <span
                 className={styles.track}
                 role="img"
                 aria-label={`${Math.round((used / budget) * 100)}% of the ${category.name} budget spent`}
               >
-                <div className={`${styles.fill} ${over ? styles.fillOver : ''}`} style={{ width: `${share * 100}%` }} />
-              </div>
+                <span className={`${styles.fill} ${over ? styles.fillOver : ''}`} style={{ width: `${share * 100}%` }} />
+              </span>
             )}
-            <p className={`${styles.left} ${over ? styles.leftOver : ''}`}>
-              {over && <Icon name="alert" size={14} strokeWidth={2.5} />}
-              {left}
-            </p>
+            <span className={styles.foot}>
+              <span className={`${styles.left} ${over ? styles.leftOver : ''}`}>
+                {over && <Icon name="alert" size={14} strokeWidth={2.5} />}
+                {left}
+              </span>
+              <span className={styles.chevron}>
+                <Icon name="chevron-right" size={16} strokeWidth={2.5} />
+              </span>
+            </span>
+            </HapticButton>
           </li>
         );
       })}

@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { BackupScreen } from '../features/backup/BackupScreen.tsx';
 import { BUDGET_SHEET_TITLE_ID, BudgetSheet } from '../features/budgets/BudgetSheet.tsx';
-import { HomeScreen } from '../features/home/HomeScreen.tsx';
+import { CategoryDetailScreen } from '../features/category-detail/CategoryDetailScreen.tsx';
+import { HomeScreen, type PickedPeriod } from '../features/home/HomeScreen.tsx';
 import { LEDGER_SWITCHER_TITLE_ID, LedgerSwitcher } from '../features/ledgers/LedgerSwitcher.tsx';
 import { QUICK_ADD_TITLE_ID, QuickAddSheet, type SavedEntry } from '../features/quick-add/QuickAddSheet.tsx';
 import { SettingsScreen } from '../features/settings/SettingsScreen.tsx';
@@ -15,7 +16,7 @@ import { formatPence } from '../domain/money.ts';
 import { seedIfEmpty } from '../data/seed.ts';
 import { Sheet } from '../ui/Sheet.tsx';
 import { Toast } from '../ui/Toast.tsx';
-import { navigate, useRoute } from './router.ts';
+import { navigate, paths, useScreen } from './router.ts';
 import { TabBar } from './TabBar.tsx';
 import { useLedgerParam } from './useLedgerParam.ts';
 import { useSystemTheme } from './theme.ts';
@@ -38,7 +39,9 @@ interface UndoMessage {
 export default function App() {
   const db = getDatabase();
   const today = useToday();
-  const route = useRoute();
+  const screen = useScreen();
+  // Home's chosen month lives here, so it's still there after visiting a category.
+  const [homePeriod, setHomePeriod] = useState<PickedPeriod | null>(null);
   const [ready, setReady] = useState(false);
   const [quickAdd, setQuickAdd] = useState<QuickAddState>({ open: false, editing: null, key: 0 });
   const [switching, setSwitching] = useState(false);
@@ -55,6 +58,11 @@ export default function App() {
       message: `${formatPence(saved.amount)} added to ${saved.categoryName}`,
       undo: () => (saved.kind === 'expense' ? deleteExpense : deleteRecurring)(db, saved.id, new Date()),
     });
+  const deleteWithUndo = (expense: Expense) => {
+    deleteExpense(db, expense.id, new Date())
+      .then(() => onDeleted(expense))
+      .catch((error: unknown) => console.error('Could not delete', error));
+  };
   const onDeleted = (expense: Expense) =>
     setUndoMessage({
       id: `deleted/${expense.id}/${Date.now()}`,
@@ -88,25 +96,35 @@ export default function App() {
 
   return (
     <>
-      {route === '/' && (
+      {screen.name === 'home' && (
         <HomeScreen
           ledgerId={ledgerId}
           today={today}
           onSwitchLedger={() => setSwitching(true)}
           onSetBudget={() => setBudgeting(true)}
           onEditExpense={(expense, expenseLedgerId) => openQuickAdd({ expense, ledgerId: expenseLedgerId })}
-          onDeleteExpense={(expense) => {
-            deleteExpense(db, expense.id, new Date())
-              .then(() => onDeleted(expense))
-              .catch((error: unknown) => console.error('Could not delete', error));
-          }}
+          onDeleteExpense={deleteWithUndo}
+          picked={homePeriod}
+          onPick={setHomePeriod}
+          onOpenCategory={(ledgerCategoryId, period) => navigate(paths.category(ledgerCategoryId, period))}
         />
       )}
-      {route === '/settings' && <SettingsScreen today={today} onOpenBackup={() => navigate('/settings/backup')} />}
-      {route === '/settings/backup' && (
+      {screen.name === 'category' && (
+        <CategoryDetailScreen
+          ledgerCategoryId={screen.ledgerCategoryId}
+          period={screen.period}
+          today={today}
+          onBack={() => navigate(paths.home)}
+          onChangePeriod={(period) => navigate(paths.category(screen.ledgerCategoryId, period), { replace: true })}
+          onEditExpense={(expense, expenseLedgerId) => openQuickAdd({ expense, ledgerId: expenseLedgerId })}
+          onDeleteExpense={deleteWithUndo}
+        />
+      )}
+      {screen.name === 'settings' && <SettingsScreen today={today} onOpenBackup={() => navigate(paths.backup)} />}
+      {screen.name === 'backup' && (
         <BackupScreen
           today={today}
-          onBack={() => navigate('/settings')}
+          onBack={() => navigate(paths.settings)}
           // Start again from the restored data: reload on home, which also runs the recurring catch-up.
           onRestored={() => window.location.replace('/')}
         />
@@ -123,7 +141,7 @@ export default function App() {
           onDone={hideToast}
         />
       )}
-      <TabBar route={route} onAdd={() => openQuickAdd(null)} />
+      <TabBar screen={screen} onAdd={() => openQuickAdd(null)} />
       <Sheet open={quickAdd.open} onClose={closeQuickAdd} labelledBy={QUICK_ADD_TITLE_ID}>
         <QuickAddSheet
           key={quickAdd.key}

@@ -1,0 +1,403 @@
+@keyframes screen-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.screen {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 4px) 20px calc(env(safe-area-inset-bottom) + 112px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: screen-in 220ms ease-out;
+}
+
+.missing {
+  margin: 24px 0;
+  color: var(--text-2);
+}
+
+.backWrap {
+  align-self: flex-start;
+  margin-left: -8px;
+}
+
+.back {
+  min-height: 44px;
+  padding: 0 8px 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  transition: opacity 120ms ease;
+}
+
+.back:active,
+.back[data-pressed] {
+  opacity: 0.55;
+}
+
+.header {
+  margin-top: -6px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titles {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+}
+
+.period {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.arrows {
+  flex: none;
+  display: flex;
+  margin-right: -4px;
+}
+
+.arrow {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arrowFace {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 160ms ease-out;
+}
+
+.arrow:active .arrowFace,
+.arrow[data-pressed] .arrowFace {
+  transform: scale(0.9);
+  transition-duration: 40ms;
+}
+
+.arrow:disabled {
+  color: var(--text-2);
+}
+
+.arrow:disabled .arrowFace {
+  opacity: 0.45;
+}
+
+.card {
+  margin: 0;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-hero);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summaryTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.label {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.pill {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pillLeft {
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+}
+
+/* Over budget is said in words with an icon, not by colour alone. */
+.pillOver {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.amount {
+  margin: 0;
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  position: relative;
+  padding: 3px 0;
+}
+
+.track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--control);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ink);
+}
+
+.fillOver {
+  background: var(--danger);
+}
+
+/* Where spending would be if it were spread evenly over the period. */
+.marker {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 16px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.summaryFoot {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionTitle {
+  margin: 4px 4px 0;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.nothing {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-2);
+}
+
+.split {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.split > span {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.splitList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.splitRow {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.splitRow + .splitRow {
+  border-top: 1px solid var(--rule);
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 4px;
+}
+
+.splitText,
+.splitAmounts {
+  display: flex;
+  flex-direction: column;
+}
+
+.splitText {
+  flex: 1;
+  min-width: 0;
+}
+
+.splitAmounts {
+  align-items: flex-end;
+}
+
+.splitName,
+.splitAmount {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.splitCount {
+  font-size: 0.75rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.columns {
+  display: flex;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.value {
+  min-height: 14px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plot {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.barFill {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 7px 7px 3px 3px;
+  background: color-mix(in srgb, var(--ink) 35%, var(--card));
+}
+
+.barShown {
+  background: var(--ink);
+}
+
+/* Over that month's budget: red, and the label below says so for screen readers. */
+.barOver {
+  background: var(--danger);
+}
+
+.budgetMark {
+  position: absolute;
+  z-index: 1;
+  left: -3px;
+  right: -3px;
+  border-top: 2px dashed var(--text-2);
+}
+
+.monthLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.strong {
+  color: var(--text);
+}
+
+.legend {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.legendMark {
+  width: 16px;
+  border-top: 2px dashed var(--text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen {
+    animation: none;
+  }
+}

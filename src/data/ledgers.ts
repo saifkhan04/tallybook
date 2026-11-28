@@ -43,3 +43,22 @@ export async function getLedgerView(db: TallyDatabase, ledgerId: Id): Promise<Le
     }),
   };
 }
+
+/** One category in a ledger, with the ledger and the category's subcategories, or undefined if it's gone. */
+export interface LedgerCategoryDetail extends LedgerCategoryView {
+  ledger: Ledger;
+}
+
+export async function getLedgerCategory(db: TallyDatabase, ledgerCategoryId: Id): Promise<LedgerCategoryDetail | undefined> {
+  const ledgerCategory = await db.ledgerCategories.get(ledgerCategoryId);
+  if (!ledgerCategory || !live(ledgerCategory)) return undefined;
+  const [ledger, category] = await Promise.all([
+    db.ledgers.get(ledgerCategory.ledgerId),
+    db.categories.get(ledgerCategory.categoryId),
+  ]);
+  if (!ledger || !live(ledger) || !category || !live(category)) return undefined;
+  const subcategories = (await db.subcategories.where('categoryId').equals(category.id).toArray())
+    .filter((s) => live(s) && !s.archived)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  return { ledger, ledgerCategory, category, subcategories };
+}

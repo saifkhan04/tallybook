@@ -114,3 +114,29 @@ export async function deleteExpense(db: TallyDatabase, id: Id, now: Date): Promi
   const stamp = now.toISOString();
   await db.expenses.update(id, { deletedAt: stamp, updatedAt: stamp });
 }
+
+/** One ledger category's expenses from `first` to `last` (both included), newest first, leaving out deleted ones. */
+export async function listCategoryExpenses(
+  db: TallyDatabase,
+  ledgerCategoryId: Id,
+  first: IsoDate,
+  last: IsoDate,
+): Promise<Expense[]> {
+  const expenses = await db.expenses
+    .where('[ledgerCategoryId+date]')
+    .between([ledgerCategoryId, first], [ledgerCategoryId, last], true, true)
+    .toArray();
+  return expenses
+    .filter((e) => e.deletedAt === null)
+    .sort((a, b) => (a.date === b.date ? b.updatedAt.localeCompare(a.updatedAt) : b.date.localeCompare(a.date)));
+}
+
+/** The date of a ledger category's earliest expense that isn't deleted, or null if it has none. */
+export async function firstCategoryExpenseDate(db: TallyDatabase, ledgerCategoryId: Id): Promise<IsoDate | null> {
+  const first = await db.expenses
+    .where('[ledgerCategoryId+date]')
+    .between([ledgerCategoryId, ''], [ledgerCategoryId, '￿'])
+    .filter((e) => e.deletedAt === null)
+    .first();
+  return first?.date ?? null;
+}

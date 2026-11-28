@@ -38,6 +38,17 @@ export interface HomeScreenProps {
   onEditExpense: (expense: Expense, ledgerId: Id) => void;
   /** Deletes an expense (swiped away). */
   onDeleteExpense: (expense: Expense) => void;
+  /** The month (or year) picked with the arrows, and the ledger it was picked on; kept by the app so it survives leaving home. */
+  picked: PickedPeriod | null;
+  onPick: (picked: PickedPeriod) => void;
+  /** Opens a category's detail for the period shown. */
+  onOpenCategory: (ledgerCategoryId: Id, period: PeriodKey) => void;
+}
+
+/** A period chosen with home's arrows, for one ledger. */
+export interface PickedPeriod {
+  ledgerId: Id;
+  key: PeriodKey;
 }
 
 /**
@@ -51,11 +62,12 @@ export function HomeScreen({
   onSetBudget,
   onEditExpense,
   onDeleteExpense,
+  picked,
+  onPick,
+  onOpenCategory,
 }: HomeScreenProps) {
   const db = getDatabase();
-  // The month (or year) picked with the arrows, for the ledger it was picked
-  // on; switching ledger goes back to the current one.
-  const [picked, setPicked] = useState<{ ledgerId: Id; key: PeriodKey } | null>(null);
+  // Switching ledger goes back to the current month (or year).
   const pickedKey = picked?.ledgerId === ledgerId ? picked.key : null;
 
   // Everything home shows comes from one query, so switching ledger or month
@@ -108,7 +120,7 @@ export function HomeScreen({
   const showPrompt =
     isCurrent && budget === 0 && !promptHidden.has(shownLedgerId) && !isBudgetPromptHidden(shownLedgerId);
   const go = (to: PeriodKey) => {
-    setPicked({ ledgerId: shownLedgerId, key: to });
+    onPick({ ledgerId: shownLedgerId, key: to });
     window.scrollTo({ top: 0 });
   };
 
@@ -186,7 +198,12 @@ export function HomeScreen({
         </section>
       )}
 
-      <CategoryTiles categories={view.categories} budgets={byCategory} spent={spentByCategory(expenses)} />
+      <CategoryTiles
+        categories={view.categories}
+        budgets={byCategory}
+        spent={spentByCategory(expenses)}
+        onOpen={(ledgerCategoryId) => onOpenCategory(ledgerCategoryId, key)}
+      />
 
       {expenses.length === 0 && (
         <section className={styles.empty}>
