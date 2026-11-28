@@ -11,7 +11,7 @@ function setup() {
   const onAction = vi.fn();
   const onTap = vi.fn();
   render(
-    <SwipeRow actionLabel="Delete" onAction={onAction}>
+    <SwipeRow actionLabel="Delete" actionIcon="trash" onAction={onAction}>
       <button type="button" onClick={onTap}>
         Coffee
       </button>

@@ -1,10 +1,21 @@
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
+import { Icon } from './Icon.tsx';
 import styles from './SwipeRow.module.css';
 
 export interface SwipeRowProps {
   children: ReactNode;
   /** The red action revealed behind the row, such as "Delete". */
   actionLabel: string;
+  /** An icon name for the action, shown above its label. */
+  actionIcon: string;
   onAction: () => void;
   className?: string | undefined;
 }
@@ -29,7 +40,7 @@ type Drag = { id: number; x: number; y: number; start: number; mode: 'undecided'
  * it instead of tapping what's inside. The action is a shortcut: anything it
  * does must also be reachable without swiping.
  */
-export function SwipeRow({ children, actionLabel, onAction, className }: SwipeRowProps) {
+export function SwipeRow({ children, actionLabel, actionIcon, onAction, className }: SwipeRowProps) {
   const id = useId();
   const rowRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -101,13 +112,17 @@ export function SwipeRow({ children, actionLabel, onAction, className }: SwipeRo
 
   return (
     <div className={`${styles.swipe} ${className ?? ''}`}>
+      {/* The button grows in as the row moves, and stretches across on a long swipe. */}
       <div
-        className={`${styles.action} ${pastFull || leaving ? styles.actionFull : ''}`}
-        style={{ width: Math.max(-offset, 0) }}
+        className={`${styles.action} ${pastFull || leaving ? styles.actionFull : ''} ${dragging ? styles.dragging : ''}`}
+        style={{ width: Math.max(-offset, 0), '--reveal': Math.min(-offset / OPEN_WIDTH, 1) } as CSSProperties}
         aria-hidden={!isOpen}
       >
         <button type="button" className={styles.actionButton} tabIndex={isOpen ? 0 : -1} onClick={run}>
-          {actionLabel}
+          <span className={styles.actionContent}>
+            <Icon name={actionIcon} size={20} />
+            {actionLabel}
+          </span>
         </button>
       </div>
       <div
