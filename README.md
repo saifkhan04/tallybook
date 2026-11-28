@@ -102,3 +102,15 @@ A `supabase/` folder for the database schema and migrations will be added when s
 - **Commits:** short imperative subject line, for example `Add CSV importer`.
 - **Secrets:** never commit `.env` files or service keys. Supabase's anon key is designed to be public, but the service-role key is not. Share a `.env.example` with placeholder values instead.
 - **Names:** the repo is `tallybook`, and the app is shown as **Tally** under the Home Screen icon.
+
+## Workflow
+
+Design comes before code: the architecture and repo structure are agreed and written down before feature work starts. After that, every piece of work follows the same loop:
+
+1. Pick the next item from the backlog.
+2. Create a branch for it (`feature/short-name`).
+3. Build it, with tests where the logic matters.
+4. Test it on a real iPhone (`npm run dev:phone`, then install it to the Home Screen).
+5. Run `npm run lint && npm run typecheck && npm test`, open a pull request and merge it into `main`.
+
+The backlog lives in `BACKLOG.md` at the repo root (in progress, next, done). It is git-ignored on purpose: it is a personal working list, not project documentation.

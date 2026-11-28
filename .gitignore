@@ -30,3 +30,6 @@ dist-ssr
 coverage
 dev-dist
 .supabase
+
+# Personal working list (progress tracking, not project docs)
+BACKLOG.md
