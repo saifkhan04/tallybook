@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { getDatabase } from '../data/db.ts';
 import App from './App.tsx';
 
 afterEach(async () => {
+  cleanup();
   const db = getDatabase();
   await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
 });
@@ -50,4 +51,40 @@ it('closes quick add on Cancel without saving', async () => {
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await getDatabase().expenses.count()).toBe(0);
+});
+
+it('closes quick add when the header is dragged down, without pressing Cancel', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
+  const header = within(dialog).getByRole('heading', { name: 'Add expense' });
+
+  fireEvent.pointerDown(header, { pointerId: 1, clientY: 100 });
+  fireEvent.pointerMove(dialog, { pointerId: 1, clientY: 104 });
+  expect(dialog.style.transform).toBe('');
+  fireEvent.pointerMove(dialog, { pointerId: 1, clientY: 400 });
+  expect(dialog.style.transform).toBe('translateY(300px)');
+  fireEvent.pointerUp(dialog, { pointerId: 1, clientY: 400 });
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('springs back when the drag is too short', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add expense' });
+  Object.defineProperty(dialog, 'offsetHeight', { value: 760, configurable: true });
+  const header = within(dialog).getByRole('heading', { name: 'Add expense' });
+
+  // A slow 40px pull: too short and too slow to close.
+  fireEvent.pointerDown(header, { pointerId: 1, clientY: 100 });
+  for (const y of [110, 120, 130, 140]) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fireEvent.pointerMove(dialog, { pointerId: 1, clientY: y });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  fireEvent.pointerUp(dialog, { pointerId: 1, clientY: 140 });
+
+  expect(dialog.style.transform).toBe('');
+  expect(screen.getByRole('dialog', { name: 'Add expense' })).toBe(dialog);
 });

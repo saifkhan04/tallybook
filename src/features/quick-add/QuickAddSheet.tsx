@@ -9,8 +9,10 @@ import type { Expense, Id } from '../../domain/model.ts';
 import { displayTypedAmount, formatPence, parseAmount, pressKey, type KeypadKey } from '../../domain/money.ts';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
+import { hapticTap } from '../../ui/haptics.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Keypad } from '../../ui/Keypad.tsx';
+import { SHEET_GRAB_ATTRIBUTE } from '../../ui/Sheet.tsx';
 import styles from './QuickAddSheet.module.css';
 
 export const QUICK_ADD_TITLE_ID = 'quick-add-title';
@@ -56,6 +58,7 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
 
   const save = async () => {
     if (!canSave || !selected) return;
+    hapticTap();
     setSaving(true);
     setError(null);
     try {
@@ -74,14 +77,14 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
 
   return (
     <div className={styles.quickAdd}>
-      <header className={styles.header}>
+      <header className={styles.header} {...{ [SHEET_GRAB_ATTRIBUTE]: '' }}>
         <button type="button" className={styles.cancel} onClick={onClose}>
           Cancel
         </button>
         <h1 id={QUICK_ADD_TITLE_ID} className={styles.title}>
           Add expense
         </h1>
-        <span className={styles.ledger}>{view?.ledger.name ?? ''}</span>
+        {view && <span className={styles.ledger}>{view.ledger.name}</span>}
       </header>
 
       <p className={styles.amount} aria-live="polite" aria-label={`Amount: ${displayTypedAmount(amountText)}`}>
@@ -104,6 +107,7 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
                   className={`${styles.categoryChip} ${on ? styles.on : ''}`}
                   style={categoryStyle(category.colour)}
                   onClick={() => {
+                    hapticTap();
                     setLedgerCategoryId(ledgerCategory.id);
                     if (!on) setSubcategoryId(null);
                   }}
@@ -131,7 +135,10 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
                   type="button"
                   aria-pressed={on}
                   className={`${styles.subChip} ${on ? styles.on : ''}`}
-                  onClick={() => setSubcategoryId(on ? null : sub.id)}
+                  onClick={() => {
+                    hapticTap();
+                    setSubcategoryId(on ? null : sub.id);
+                  }}
                 >
                   {sub.name}
                 </button>
@@ -170,17 +177,19 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
         </label>
       </div>
 
-      <Keypad onPress={press} />
+      <div className={styles.bottom}>
+        <Keypad onPress={press} />
 
-      {error && (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      )}
+        {error && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
 
-      <button type="button" className={styles.save} disabled={!canSave} onClick={() => void save()}>
-        {amount > 0 ? `Save ${formatPence(amount)}` : 'Save'}
-      </button>
+        <button type="button" className={styles.save} disabled={!canSave} onClick={() => void save()}>
+          {amount > 0 ? `Save ${formatPence(amount)}` : 'Save'}
+        </button>
+      </div>
     </div>
   );
 }

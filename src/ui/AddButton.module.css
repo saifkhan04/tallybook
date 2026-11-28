@@ -14,8 +14,10 @@
   justify-content: center;
   box-shadow: 0 8px 24px rgba(79, 70, 229, 0.35);
   touch-action: manipulation;
+  transition: transform 160ms ease-out;
 }
 
 .add:active {
-  transform: translateX(-50%) scale(0.96);
+  transform: translateX(-50%) scale(0.92);
+  transition-duration: 40ms;
 }

@@ -5,7 +5,7 @@
 }
 
 .key {
-  height: 48px;
+  height: 52px;
   border: 0;
   border-radius: var(--radius-control);
   background: var(--control);
@@ -17,8 +17,16 @@
   align-items: center;
   justify-content: center;
   touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 140ms ease-out,
+    filter 140ms ease-out;
 }
 
+/* Pressed keys shrink a little and darken, then spring back. */
 .key:active {
-  filter: brightness(0.94);
+  transform: scale(0.94);
+  filter: brightness(0.9);
+  transition-duration: 40ms;
 }

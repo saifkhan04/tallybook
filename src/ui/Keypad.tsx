@@ -1,4 +1,5 @@
 import type { KeypadKey } from '../domain/money.ts';
+import { hapticTap } from './haptics.ts';
 import { Icon } from './Icon.tsx';
 import styles from './Keypad.module.css';
 
@@ -18,7 +19,10 @@ export function Keypad({ onPress }: KeypadProps) {
           type="button"
           className={styles.key}
           aria-label={key === 'delete' ? 'Delete' : key === '.' ? 'Decimal point' : key}
-          onClick={() => onPress(key)}
+          onClick={() => {
+            hapticTap();
+            onPress(key);
+          }}
         >
           {key === 'delete' ? <Icon name="delete" size={24} /> : key}
         </button>
