@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDay, formatMonth, isIsoDate, monthRange, toIsoDate } from './dates.ts';
-import { cleanNote, groupByDay, validateExpense, type NewExpense } from './expense.ts';
+import { cleanNote, describeExpense, groupByDay, validateExpense, type NewExpense } from './expense.ts';
 import {
   displayTypedAmount,
   formatPence,
@@ -160,5 +160,32 @@ describe('typedFromPence', () => {
     expect(typedFromPence(1205)).toBe('12.05');
     expect(typedFromPence(99)).toBe('0.99');
     for (const p of [1, 10, 1250, 99_999_999]) expect(parseAmount(typedFromPence(p))).toBe(p);
+  });
+});
+
+describe('describeExpense', () => {
+  const plain = { note: null, recurringId: null };
+  it('uses the note, else the subcategory, else the category, as the title', () => {
+    expect(describeExpense({ ...plain, note: 'Lunch' }, { category: 'Dining', subcategory: 'Cafés', repeats: null })).toEqual({
+      title: 'Lunch',
+      detail: 'Dining · Cafés',
+    });
+    expect(describeExpense(plain, { category: 'Dining', subcategory: 'Cafés', repeats: null })).toEqual({
+      title: 'Cafés',
+      detail: 'Dining',
+    });
+    expect(describeExpense(plain, { category: 'Dining', subcategory: null, repeats: null })).toEqual({
+      title: 'Dining',
+      detail: '',
+    });
+  });
+
+  it('can leave the category out, and says when it repeats', () => {
+    expect(
+      describeExpense({ note: 'Netflix', recurringId: 'r1' }, { category: 'Subscriptions', subcategory: 'Netflix', repeats: 'month', withoutCategory: true }),
+    ).toEqual({ title: 'Netflix', detail: 'Netflix · Repeats monthly' });
+    expect(describeExpense({ note: null, recurringId: 'r1' }, { category: 'Life', subcategory: null, repeats: 'year' }).detail).toBe(
+      'Repeats yearly',
+    );
   });
 });

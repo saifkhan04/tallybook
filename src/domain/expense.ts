@@ -48,3 +48,28 @@ export function groupByDay<T extends { date: IsoDate }>(items: readonly T[]): { 
     .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
     .map(([date, dayItems]) => ({ date, items: dayItems }));
 }
+
+/** How an expense reads in a list: its title, and a detail line such as "Dining · Cafés · Repeats monthly". */
+export function describeExpense(
+  expense: { note: string | null; recurringId: string | null },
+  names: {
+    category: string;
+    subcategory: string | null;
+    /** How often its recurring payment repeats, if it was added by one. */
+    repeats: 'month' | 'year' | null;
+    /** Leave the category out of the detail, for a list that only shows one category. */
+    withoutCategory?: boolean;
+  },
+): { title: string; detail: string } {
+  const { category, subcategory, repeats, withoutCategory = false } = names;
+  const title = expense.note ?? subcategory ?? category;
+  const details: string[] = [];
+  if (expense.note !== null) {
+    if (!withoutCategory) details.push(category);
+    if (subcategory) details.push(subcategory);
+  } else if (subcategory && !withoutCategory) {
+    details.push(category);
+  }
+  if (expense.recurringId !== null) details.push(repeats === 'year' ? 'Repeats yearly' : 'Repeats monthly');
+  return { title, detail: details.join(' · ') };
+}
