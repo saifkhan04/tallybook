@@ -138,46 +138,26 @@
   font-weight: 800;
 }
 
-/* Over budget: a plain card with red, as in the over-budget mock-up. */
+/*
+ * Over budget: the same solid card in deep red, so it matches the indigo one.
+ * #FEE2E2 text on #B91C1C is 5.3:1; white is 6.5:1.
+ */
 .over {
-  background: var(--card);
-  border: 1px solid var(--card-border);
-  color: var(--text);
+  background: #b91c1c;
 }
 
 .over .label,
 .over .row {
-  color: var(--text-2);
+  color: #fee2e2;
 }
 
 .overPill {
-  background: var(--danger-soft);
-  color: var(--danger-text);
-}
-
-.over .amount {
-  color: var(--danger-text);
-}
-
-.over .track {
-  background: var(--control);
-}
-
-.over .fill {
-  background: var(--danger);
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .over .marker {
-  background: var(--text);
-}
-
-.over .set {
-  color: var(--link);
-}
-
-.over .strip {
-  background: var(--danger-soft);
-  color: var(--danger-text);
+  background: #450a0a;
 }
 
 .empty {
