@@ -1,0 +1,34 @@
+.chip {
+  position: relative;
+  flex: none;
+}
+
+.face {
+  height: 40px;
+  padding: 0 10px 0 14px;
+  border-radius: 999px;
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: opacity 120ms ease;
+}
+
+.chip:active .face {
+  opacity: 0.6;
+}
+
+.select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  /* 16px or more stops iOS zooming in when the menu opens. */
+  font-size: 16px;
+  cursor: pointer;
+  /* A menu shows a focus ring even after a tap; the chip is clearer without one. */
+  outline: none;
+}

@@ -10,7 +10,7 @@ import type { Expense, Id } from '../../domain/model.ts';
 import { formatPence, sumPence } from '../../domain/money.ts';
 import { periodBounds, periodOptions } from '../../domain/period.ts';
 import { ExpenseList } from '../../ui/ExpenseList.tsx';
-import { Icon } from '../../ui/Icon.tsx';
+import { MenuChip } from '../../ui/MenuChip.tsx';
 import styles from './TransactionsScreen.module.css';
 
 /** What Transactions is filtered to. `ledgerId` null means all ledgers; `categoryId` null all categories. */
@@ -100,7 +100,7 @@ export function TransactionsScreen({
       <h1 className={styles.title}>Transactions</h1>
 
       <div className={styles.chips}>
-        <Chip
+        <MenuChip
           label="Ledger"
           value={current.ledgerId ?? ''}
           shown={current.ledgerId === null ? 'All ledgers' : (ledgerById.get(current.ledgerId)?.name ?? 'Ledger')}
@@ -115,14 +115,14 @@ export function TransactionsScreen({
             choose({ ledgerId, categoryId: keepsCategory ? current.categoryId : null });
           }}
         />
-        <Chip
+        <MenuChip
           label="Month or year"
           value={current.period}
           shown={periods.find((p) => p.key === current.period)?.label ?? range.label}
           options={periods.map((p) => ({ value: p.key, label: p.label }))}
           onChange={(period) => choose({ period })}
         />
-        <Chip
+        <MenuChip
           label="Category"
           value={current.categoryId ?? ''}
           shown={current.categoryId === null ? 'All categories' : (categoryById.get(current.categoryId)?.name ?? 'Category')}
@@ -179,43 +179,5 @@ export function TransactionsScreen({
         />
       )}
     </main>
-  );
-}
-
-interface ChipProps {
-  /** What the chip filters, for screen readers. */
-  label: string;
-  value: string;
-  /** The chosen option's name, shown on the chip. */
-  shown: string;
-  options: readonly { value: string; label: string }[];
-  onChange: (value: string) => void;
-}
-
-/** A filter chip. A transparent native <select> covers it, so the iPhone shows its own menu. */
-function Chip({ label, value, shown, options, onChange }: ChipProps) {
-  return (
-    <label className={styles.chip}>
-      <span className={styles.chipFace} aria-hidden="true">
-        {shown}
-        <Icon name="chevron-down" size={14} strokeWidth={2.5} />
-      </span>
-      <select
-        aria-label={label}
-        className={styles.chipSelect}
-        value={value}
-        onChange={(event) => {
-          // Let go of focus once a choice is made, so the chip doesn't stay highlighted.
-          event.target.blur();
-          onChange(event.target.value);
-        }}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }

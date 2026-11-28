@@ -40,3 +40,8 @@ export async function saveBudgets(
     }
   });
 }
+
+/** Every budget row in every ledger, all periods, leaving out deleted ones. */
+export async function listBudgets(db: TallyDatabase): Promise<Budget[]> {
+  return (await db.budgets.toArray()).filter(live);
+}

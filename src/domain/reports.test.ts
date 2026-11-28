@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Budget } from './budget.ts';
-import { categoryTotals, monthlyYear, monthsSoFar, runningTotals, spentByMonth } from './reports.ts';
+import {
+  categoryRows,
+  categoryTotals,
+  monthlyYear,
+  monthsSoFar,
+  runningTotals,
+  spentByMonth,
+  yearlyYear,
+} from './reports.ts';
 
 const spend = (ledgerCategoryId: string, amount: number, date: string) => ({ ledgerCategoryId, amount, date });
 const budget = (ledgerCategoryId: string, startsFrom: string, amount: number): Budget => ({
@@ -62,5 +70,54 @@ describe('totals', () => {
       { ledgerCategoryId: 'b', spent: 300, percent: 60 },
       { ledgerCategoryId: 'a', spent: 200, percent: 40 },
     ]);
+  });
+});
+
+describe('yearlyYear', () => {
+  const expenses = [
+    spend('clothes', 6000, '2026-01-05'),
+    spend('tech', 4000, '2026-03-02'),
+    spend('clothes', 33000, '2026-03-20'),
+    spend('tech', 1000, '2025-12-31'),
+  ];
+  const budgets = [budget('clothes', '2026', 80000), budget('tech', '2025', 20000)];
+
+  it('adds up the year against its yearly budget, with the running total and biggest month', () => {
+    const year = yearlyYear(expenses, budgets, ['clothes', 'tech'], '2026', '2026-04-10');
+    expect(year).toMatchObject({ spent: 43000, budget: 100000, running: [6000, 6000, 43000, 43000] });
+    expect(year.biggest).toEqual({ month: '2026-03', spent: 37000 });
+    expect(year.months.filter((m) => m.started)).toHaveLength(4);
+  });
+
+  it('has no biggest month and no budget when there is nothing', () => {
+    const year = yearlyYear([], [], ['clothes'], '2026', '2026-04-10');
+    expect(year).toMatchObject({ spent: 0, budget: 0, biggest: null });
+  });
+});
+
+describe('categoryRows', () => {
+  it('lists every category, biggest first, keeping the ledger order for ties', () => {
+    const rows = categoryRows(
+      [spend('home', 38000, '2026-02-01'), spend('clothes', 64000, '2026-03-01'), spend('elsewhere', 999, '2026-03-01')],
+      [budget('clothes', '2026', 80000)],
+      ['tech', 'clothes', 'fitness', 'home'],
+      '2026',
+    );
+    expect(rows.map((r) => [r.ledgerCategoryId, r.spent, r.budget, r.percent])).toEqual([
+      ['clothes', 64000, 80000, 63],
+      ['home', 38000, 0, 37],
+      ['tech', 0, 0, 0],
+      ['fitness', 0, 0, 0],
+    ]);
+  });
+});
+
+describe('budget steps', () => {
+  it('leaves out an empty start and names a gap', () => {
+    const budgets = [budget('dining', '2026-06', 14000), budget('dining', '2026-09', 0), budget('dining', '2026-11', 20000)];
+    expect(monthlyYear([], budgets, ['dining'], '2026', '2026-12-01', pounds).budgetSteps).toBe(
+      '£140 from Jun, then none from Sep, then £200 from Nov',
+    );
+    expect(monthlyYear([], [], ['dining'], '2026', '2026-12-01', pounds).budgetSteps).toBeNull();
   });
 });

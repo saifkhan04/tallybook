@@ -521,3 +521,58 @@ it('shows Transactions for the home ledger, and filters by ledger and category',
   fireEvent.click(await within(await screen.findByRole('navigation', { name: 'Tabs' })).findByRole('button', { name: 'Transactions' }));
   expect(await screen.findByText('2 expenses · £48.00 · 2 ledgers')).toBeTruthy();
 });
+
+it('shows Reports for the home ledger, all ledgers, a yearly ledger, and opens a category from it', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  const ledgers = await db.ledgers.orderBy('sortOrder').toArray();
+  const lcs = await db.ledgerCategories.toArray();
+  const categories = await db.categories.toArray();
+  const lcOf = (ledgerName: string, categoryName: string) =>
+    lcs.find(
+      (lc) =>
+        lc.ledgerId === ledgers.find((l) => l.name === ledgerName)!.id &&
+        lc.categoryId === categories.find((c) => c.name === categoryName)!.id,
+    )!.id;
+  const today = new Date();
+  const year = String(today.getFullYear());
+  const date = `${year}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const base = { subcategoryId: null, date, recurringId: null, ownerId: null, updatedAt: today.toISOString(), deletedAt: null };
+  const budget = { ownerId: null, updatedAt: today.toISOString(), deletedAt: null };
+  await act(async () => {
+    await db.expenses.bulkAdd([
+      { ...base, id: 'r1', ledgerCategoryId: lcOf('Everyday', 'Dining'), amount: 2000, note: 'Dinner' },
+      { ...base, id: 'r2', ledgerCategoryId: lcOf('Shopping', 'Clothes'), amount: 6400, note: 'Jacket' },
+    ]);
+    await db.budgets.bulkAdd([
+      { ...budget, id: 'b1', ledgerCategoryId: lcOf('Everyday', 'Dining'), startsFrom: `${year}-01`, amount: 20000 },
+      { ...budget, id: 'b2', ledgerCategoryId: lcOf('Shopping', 'Clothes'), startsFrom: year, amount: 80000 },
+    ]);
+  });
+
+  fireEvent.click(tabs().getByRole('button', { name: 'Reports' }));
+  expect(await screen.findByRole('heading', { name: 'Reports', level: 1 })).toBeTruthy();
+  expect(tabs().getByRole('button', { name: 'Reports' }).getAttribute('aria-current')).toBe('page');
+  const summary = () => within(screen.getByRole('region', { name: 'The year so far' }));
+  expect(await screen.findByText(`Spent in ${year} so far`)).toBeTruthy();
+  expect(summary().getByText('£20.00')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Month by month' })).toBeTruthy();
+  expect((screen.getByRole('button', { name: 'Next year' }) as HTMLButtonElement).disabled).toBe(true);
+
+  // All ledgers, then Shopping from its row: a yearly ledger against its yearly budget.
+  fireEvent.change(screen.getByLabelText('Ledger'), { target: { value: '' } });
+  expect(await screen.findByText(`Spent in ${year} so far, all ledgers`)).toBeTruthy();
+  expect(summary().getByText('£84.00')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Shopping, £64\.00/ }));
+  expect(await screen.findByText(`Used of the ${year} budget`)).toBeTruthy();
+  expect(summary().getByText(`£736.00 left for ${year}`)).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Running total' })).toBeTruthy();
+
+  // A category opens its detail for the year, and Back returns to the same report.
+  fireEvent.click(screen.getByRole('button', { name: /^Clothes/ }));
+  expect(await screen.findByRole('heading', { name: 'Clothes', level: 1 })).toBeTruthy();
+  expect(tabs().getByRole('button', { name: 'Reports' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Reports' }));
+  expect(await screen.findByText(`Used of the ${year} budget`)).toBeTruthy();
+});

@@ -70,7 +70,11 @@ export function monthlyYear(
   let last: Pence | null = null;
   for (const m of months) {
     if (m.budget === last) continue;
-    steps.push(last === null ? formatAmount(m.budget) : `${formatAmount(m.budget)} from ${shortMonthName(m.month)}`);
+    // No budget at the start of the year says nothing; later on it says "none from Aug".
+    if (!(last === null && m.budget === 0)) {
+      const amount = m.budget === 0 ? 'none' : formatAmount(m.budget);
+      steps.push(steps.length === 0 && m.month.endsWith('-01') ? amount : `${amount} from ${shortMonthName(m.month)}`);
+    }
     last = m.budget;
   }
   const anyBudget = months.some((m) => m.budget > 0);
@@ -99,5 +103,74 @@ export function categoryTotals(expenses: readonly Spend[]): { ledgerCategoryId: 
   const all = [...totals.values()].reduce((a, b) => a + b, 0);
   return [...totals.entries()]
     .map(([ledgerCategoryId, spent]) => ({ ledgerCategoryId, spent, percent: all > 0 ? Math.round((spent / all) * 100) : 0 }))
+    .sort((a, b) => b.spent - a.spent);
+}
+
+/** A yearly ledger's year: spending against the yearly budget, the running total and the biggest month. */
+export interface YearlyYear {
+  spent: Pence;
+  /** The year's budget (the sum of its categories' budgets); 0 with none. */
+  budget: Pence;
+  months: { month: string; spent: Pence; started: boolean }[];
+  /** The running total at the end of each month so far. */
+  running: Pence[];
+  /** The month with the most spending so far, or null with none. */
+  biggest: { month: string; spent: Pence } | null;
+}
+
+export function yearlyYear(
+  expenses: readonly Spend[],
+  budgets: readonly Budget[],
+  ledgerCategoryIds: readonly Id[],
+  year: string,
+  today: IsoDate,
+): YearlyYear {
+  const byMonth = spentByMonth(expenses, year);
+  const started = new Set(monthsSoFar(year, today));
+  const months = monthsOfYear(year).map((month) => ({ month, spent: byMonth.get(month) ?? 0, started: started.has(month) }));
+  let biggest: YearlyYear['biggest'] = null;
+  for (const m of months) if (m.spent > 0 && (biggest === null || m.spent > biggest.spent)) biggest = m;
+  return {
+    spent: months.reduce((sum, m) => sum + m.spent, 0),
+    budget: ledgerCategoryIds.reduce((sum, id) => sum + budgetInForce(budgets, id, year), 0),
+    months,
+    running: runningTotals(byMonth, year, today),
+    biggest: biggest && { month: biggest.month, spent: biggest.spent },
+  };
+}
+
+/** One category's line in a report. */
+export interface CategoryRow {
+  ledgerCategoryId: Id;
+  spent: Pence;
+  /** The budget in force for `key`; 0 with none. */
+  budget: Pence;
+  /** Whole per cent of all the spending. */
+  percent: number;
+}
+
+/**
+ * Every category of a ledger with what it spent, biggest first; categories
+ * that spent the same keep the order given (the ledger's own order).
+ */
+export function categoryRows(
+  expenses: readonly Spend[],
+  budgets: readonly Budget[],
+  ledgerCategoryIds: readonly Id[],
+  key: string,
+): CategoryRow[] {
+  const spent = new Map<Id, Pence>(ledgerCategoryIds.map((id) => [id, 0]));
+  for (const e of expenses) if (spent.has(e.ledgerCategoryId)) spent.set(e.ledgerCategoryId, spent.get(e.ledgerCategoryId)! + e.amount);
+  const total = [...spent.values()].reduce((a, b) => a + b, 0);
+  return ledgerCategoryIds
+    .map((ledgerCategoryId) => {
+      const amount = spent.get(ledgerCategoryId)!;
+      return {
+        ledgerCategoryId,
+        spent: amount,
+        budget: budgetInForce(budgets, ledgerCategoryId, key),
+        percent: total > 0 ? Math.round((amount / total) * 100) : 0,
+      };
+    })
     .sort((a, b) => b.spent - a.spent);
 }

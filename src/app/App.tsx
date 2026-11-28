@@ -7,6 +7,7 @@ import { TransactionsScreen, type TransactionsChoice } from '../features/transac
 import { HomeScreen, type PickedPeriod } from '../features/home/HomeScreen.tsx';
 import { LEDGER_SWITCHER_TITLE_ID, LedgerSwitcher } from '../features/ledgers/LedgerSwitcher.tsx';
 import { QUICK_ADD_TITLE_ID, QuickAddSheet, type SavedEntry } from '../features/quick-add/QuickAddSheet.tsx';
+import { ReportsScreen, type ReportsChoice } from '../features/reports/ReportsScreen.tsx';
 import { RECURRING_SHEET_TITLE_ID, RecurringSheet } from '../features/recurring/RecurringSheet.tsx';
 import { RecurringScreen } from '../features/recurring/RecurringScreen.tsx';
 import { SettingsScreen } from '../features/settings/SettingsScreen.tsx';
@@ -50,6 +51,8 @@ export default function App() {
   const [homePeriod, setHomePeriod] = useState<PickedPeriod | null>(null);
   // Transactions' filters, for the home ledger they started from; a different home ledger starts afresh.
   const [transactions, setTransactions] = useState<{ homeLedgerId: Id; choice: TransactionsChoice } | null>(null);
+  // Reports' ledger and year, kept the same way.
+  const [reports, setReports] = useState<{ homeLedgerId: Id; choice: ReportsChoice } | null>(null);
   const [ready, setReady] = useState(false);
   const [quickAdd, setQuickAdd] = useState<QuickAddState>({ open: false, editing: null, editingRecurring: null, key: 0 });
   // The recurring payment whose details sheet is open (kept while it slides away).
@@ -129,13 +132,25 @@ export default function App() {
           onDeleteExpense={deleteWithUndo}
         />
       )}
+      {screen.name === 'reports' && (
+        <ReportsScreen
+          today={today}
+          homeLedgerId={ledgerId}
+          choice={reports?.homeLedgerId === ledgerId ? reports.choice : null}
+          onChoose={(choice) => setReports({ homeLedgerId: ledgerId, choice })}
+          onOpenCategory={(ledgerCategoryId, period) => navigate(paths.category(ledgerCategoryId, period, 'reports'))}
+        />
+      )}
       {screen.name === 'category' && (
         <CategoryDetailScreen
           ledgerCategoryId={screen.ledgerCategoryId}
           period={screen.period}
           today={today}
-          onBack={() => navigate(paths.home)}
-          onChangePeriod={(period) => navigate(paths.category(screen.ledgerCategoryId, period), { replace: true })}
+          backLabel={screen.from === 'reports' ? 'Reports' : null}
+          onBack={() => navigate(screen.from === 'reports' ? paths.reports : paths.home)}
+          onChangePeriod={(period) =>
+            navigate(paths.category(screen.ledgerCategoryId, period, screen.from), { replace: true })
+          }
           onEditExpense={(expense, expenseLedgerId) => openQuickAdd({ expense, ledgerId: expenseLedgerId })}
           onDeleteExpense={deleteWithUndo}
         />
