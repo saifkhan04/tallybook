@@ -76,11 +76,12 @@ When installed to the Home Screen, iOS only lets the page fill the whole screen 
 
 ```
 .
+├── docs/          Architecture and design decisions
 ├── public/        Static assets and PWA icons
 ├── src/
 │   ├── app/       App shell: root component, routing, providers, tab bar
 │   ├── features/  One folder per feature (screens, components, hooks)
-│   ├── data/      Local database, sync, Supabase client, CSV import/export
+│   ├── data/      Local database, sync, Supabase client, import, backup, export
 │   ├── domain/    Pure business logic and types (no React, no I/O)
 │   ├── ui/        Shared components and design tokens
 │   ├── main.tsx   Entry point
@@ -92,7 +93,7 @@ When installed to the Home Screen, iOS only lets the page fill the whole screen 
 └── .nvmrc         Pinned Node version
 ```
 
-Dependencies point one way: `app → features → data → domain`, with `ui` shared by `app` and `features`. Each folder has a short README with its rules. This layout is provisional and will be finalised during the architecture design.
+Dependencies point one way: `app → features → data → domain`, with `ui` shared by `app` and `features`. Each folder has a short README with its rules. The full design, including the data model, sync and testing approach, is in [docs/architecture.md](docs/architecture.md).
 
 ## Contributing
 
