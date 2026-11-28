@@ -2,10 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { getDatabase } from '../../data/db.ts';
 import { listMonthExpenses } from '../../data/expenses.ts';
 import { getLedgerView, type LedgerCategoryView } from '../../data/ledgers.ts';
+import { listRecurring } from '../../data/recurring.ts';
 import { formatDay, formatMonth, monthOf, type IsoDate } from '../../domain/dates.ts';
 import { groupByDay } from '../../domain/expense.ts';
 import type { Expense, Id } from '../../domain/model.ts';
 import { formatPence, sumPence } from '../../domain/money.ts';
+import type { Recurring } from '../../domain/recurring.ts';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import styles from './HomeScreen.module.css';
 
@@ -20,6 +22,8 @@ export function HomeScreen({ ledgerId, today }: HomeScreenProps) {
   const month = monthOf(today);
   const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
   const expenses = useLiveQuery(() => listMonthExpenses(db, ledgerId, month), [db, ledgerId, month]);
+  const recurring = useLiveQuery(() => listRecurring(db), [db]);
+  const recurringById = new Map(recurring?.map((r) => [r.id, r]));
 
   const byLedgerCategory = new Map(view?.categories.map((c) => [c.ledgerCategory.id, c]));
   const monthName = formatMonth(month).split(' ')[0];
@@ -54,7 +58,12 @@ export function HomeScreen({ ledgerId, today }: HomeScreenProps) {
           </h2>
           <ul className={styles.list}>
             {day.items.map((expense) => (
-              <ExpenseRow key={expense.id} expense={expense} category={byLedgerCategory.get(expense.ledgerCategoryId)} />
+              <ExpenseRow
+                key={expense.id}
+                expense={expense}
+                category={byLedgerCategory.get(expense.ledgerCategoryId)}
+                recurring={expense.recurringId === null ? undefined : recurringById.get(expense.recurringId)}
+              />
             ))}
           </ul>
         </section>
@@ -63,15 +72,29 @@ export function HomeScreen({ ledgerId, today }: HomeScreenProps) {
   );
 }
 
-function ExpenseRow({ expense, category }: { expense: Expense; category: LedgerCategoryView | undefined }) {
+interface ExpenseRowProps {
+  expense: Expense;
+  category: LedgerCategoryView | undefined;
+  recurring: Recurring | undefined;
+}
+
+function ExpenseRow({ expense, category, recurring }: ExpenseRowProps) {
   const sub = category?.subcategories.find((s) => s.id === expense.subcategoryId);
   const categoryName = category?.category.name ?? 'Unknown category';
   const title = expense.note ?? sub?.name ?? categoryName;
-  const detail = expense.note === null ? (sub ? categoryName : '') : [categoryName, sub?.name].filter(Boolean).join(' · ');
+  const details: string[] = [];
+  if (expense.note !== null) details.push(categoryName, ...(sub ? [sub.name] : []));
+  else if (sub) details.push(categoryName);
+  if (expense.recurringId !== null) details.push(recurring?.every === 'year' ? 'Repeats yearly' : 'Repeats monthly');
+  const detail = details.join(' · ');
 
   return (
     <li className={styles.row}>
-      <CategoryIcon icon={category?.category.icon ?? 'circle'} colour={category?.category.colour ?? 'slate'} />
+      <CategoryIcon
+        icon={category?.category.icon ?? 'circle'}
+        colour={category?.category.colour ?? 'slate'}
+        repeats={expense.recurringId !== null}
+      />
       <div className={styles.rowText}>
         <p className={styles.rowTitle}>{title}</p>
         {detail && <p className={styles.rowDetail}>{detail}</p>}

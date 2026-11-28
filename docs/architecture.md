@@ -127,8 +127,8 @@ Recurring       id, ledgerCategoryId, subcategoryId?, amount, note?,
 
 On start-up and whenever the app comes back to the foreground, a catch-up step:
 
-1. Works out, in `domain`, every due date from the last one added up to today for each active recurring payment.
-2. Creates any missing expenses with their predictable IDs.
+1. Works out, in `domain`, every due date from the payment's start up to today (and never after its end date) for each active recurring payment.
+2. Creates the expenses whose predictable IDs aren't saved yet. An expense that was deleted still exists as a deleted row, so it isn't added again.
 
 Because of the predictable IDs, the catch-up can run any number of times, on any device, without adding duplicates. Pausing or ending a payment stops future dates and leaves past expenses alone. Editing one changes future expenses only.
 

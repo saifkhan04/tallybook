@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { addExpense } from '../../data/expenses.ts';
 import { getLedgerView, type LedgerCategoryView } from '../../data/ledgers.ts';
+import { addRecurring } from '../../data/recurring.ts';
 import { formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
-import type { Expense, Id } from '../../domain/model.ts';
+import type { Id } from '../../domain/model.ts';
 import { displayTypedAmount, formatPence, parseAmount, pressKey, type KeypadKey } from '../../domain/money.ts';
+import { defaultKind, describeSchedule, type RecurringEvery, type RecurringKind } from '../../domain/recurring.ts';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
@@ -21,13 +23,22 @@ export interface QuickAddSheetProps {
   ledgerId: Id;
   today: IsoDate;
   onClose: () => void;
-  onSaved?: (expense: Expense) => void;
 }
+
+type Repeat = 'never' | RecurringEvery;
+const NEXT_REPEAT: Record<Repeat, Repeat> = { never: 'month', month: 'year', year: 'never' };
+const REPEAT_LABEL: Record<Repeat, string> = { never: 'Repeat', month: 'Monthly', year: 'Yearly' };
+
+const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const formatShortDate = (date: IsoDate) => shortDate.format(new Date(`${date}T00:00:00Z`));
 
 const TYPED_KEYS = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.']);
 
-/** The quick add sheet: amount, category, optional subcategory, date and note. */
-export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddSheetProps) {
+/**
+ * The quick add sheet: amount, category, optional subcategory, date, note, and
+ * Repeat, which turns the expense into a monthly or yearly recurring payment.
+ */
+export function QuickAddSheet({ ledgerId, today, onClose }: QuickAddSheetProps) {
   const db = getDatabase();
   const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
 
@@ -36,12 +47,18 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
   const [subcategoryId, setSubcategoryId] = useState<Id | null>(null);
   const [date, setDate] = useState<IsoDate>(today);
   const [note, setNote] = useState('');
+  const [repeat, setRepeat] = useState<Repeat>('never');
+  const [chosenKind, setChosenKind] = useState<RecurringKind | null>(null);
+  const [endDate, setEndDate] = useState<IsoDate | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const amount = parseAmount(amountText) ?? 0;
   const selected = view?.categories.find((c) => c.ledgerCategory.id === ledgerCategoryId);
-  const canSave = amount > 0 && selected !== undefined && !saving;
+  const repeating = repeat !== 'never';
+  const kind = chosenKind ?? (selected ? defaultKind(selected.category.name) : 'bill');
+  const endsBeforeStart = repeating && endDate !== null && endDate < date;
+  const canSave = amount > 0 && selected !== undefined && !saving && !endsBeforeStart;
 
   // Keeps showing the last category's subcategories while the row slides shut.
   const hasSubcategories = selected !== undefined && selected.subcategories.length > 0;
@@ -66,12 +83,12 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
     setSaving(true);
     setError(null);
     try {
-      const expense = await addExpense(
-        db,
-        { ledgerCategoryId: selected.ledgerCategory.id, subcategoryId, amount, date, note: cleanNote(note) },
-        new Date(),
-      );
-      onSaved?.(expense);
+      const base = { ledgerCategoryId: selected.ledgerCategory.id, subcategoryId, amount, note: cleanNote(note) };
+      if (repeating) {
+        await addRecurring(db, { ...base, kind, every: repeat, startDate: date, endDate }, today, new Date());
+      } else {
+        await addExpense(db, { ...base, date }, new Date());
+      }
       onClose();
     } catch {
       setError("Couldn't save. Please try again.");
@@ -165,6 +182,14 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
             }}
           />
         </label>
+        <HapticButton
+          className={`${styles.repeatButton} ${repeating ? styles.repeatOn : ''}`}
+          aria-label={repeating ? `Repeat: ${REPEAT_LABEL[repeat].toLowerCase()}. Change` : 'Repeat: never. Make recurring'}
+          onClick={() => setRepeat(NEXT_REPEAT[repeat])}
+        >
+          <Icon name="repeat" size={18} />
+          {REPEAT_LABEL[repeat]}
+        </HapticButton>
         <label className={styles.note}>
           <Icon name="pencil" size={16} />
           <span className={styles.visuallyHidden}>Note</span>
@@ -179,6 +204,48 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
         </label>
       </div>
 
+      <div className={`${styles.reveal} ${repeating ? styles.open : ''}`} inert={!repeating}>
+        <div className={styles.revealInner}>
+          <div className={styles.repeatPanel}>
+            <p className={styles.repeatSummary}>
+              Added automatically {describeSchedule(repeating ? repeat : 'month', date)}
+            </p>
+            <div className={styles.repeatControls}>
+              <div role="group" aria-label="Type" className={styles.segmented}>
+                {(['bill', 'subscription'] as const).map((option) => (
+                  <HapticButton
+                    key={option}
+                    aria-pressed={kind === option}
+                    className={`${styles.segment} ${kind === option ? styles.segmentOn : ''}`}
+                    onClick={() => setChosenKind(option)}
+                  >
+                    {option === 'bill' ? 'Bill' : 'Subscription'}
+                  </HapticButton>
+                ))}
+              </div>
+              <label className={styles.endsButton}>
+                <span className={styles.endsLabel}>Ends</span>
+                <strong>{endDate === null ? 'Never' : formatShortDate(endDate)}</strong>
+                <Icon name="chevron-down" size={14} strokeWidth={2.5} />
+                <span className={styles.visuallyHidden}>End date</span>
+                <input
+                  type="date"
+                  className={styles.dateInput}
+                  value={endDate ?? ''}
+                  min={date}
+                  onChange={(event) => setEndDate(isIsoDate(event.target.value) ? event.target.value : null)}
+                />
+              </label>
+            </div>
+            {endsBeforeStart && (
+              <p className={styles.repeatWarning} role="alert">
+                The end date is before the first payment.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
       <div className={styles.bottom}>
         <Keypad onPress={press} />
 
@@ -190,6 +257,7 @@ export function QuickAddSheet({ ledgerId, today, onClose, onSaved }: QuickAddShe
 
         <HapticButton className={styles.save} disabled={!canSave} onClick={() => void save()}>
           {amount > 0 ? `Save ${formatPence(amount)}` : 'Save'}
+          {repeating && amount > 0 && ` · ${repeat === 'month' ? 'monthly' : 'yearly'}`}
         </HapticButton>
       </div>
     </div>

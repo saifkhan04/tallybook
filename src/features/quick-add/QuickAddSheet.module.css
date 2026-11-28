@@ -288,3 +288,116 @@
 .save:disabled {
   opacity: 0.4;
 }
+
+.repeatButton {
+  flex: none;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--control);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  transition:
+    transform 140ms ease-out,
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+
+.repeatButton.repeatOn {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.repeatButton:active,
+.repeatButton[data-pressed] {
+  transform: scale(0.95);
+  transition-duration: 40ms;
+}
+
+.repeatPanel {
+  background: var(--accent-soft);
+  border-radius: 16px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.repeatSummary {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--accent-soft-text);
+}
+
+.repeatControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.segmented {
+  height: 44px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--card);
+  display: flex;
+  gap: 2px;
+}
+
+.segment {
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+
+.segment.segmentOn {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.endsButton {
+  position: relative;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.endsLabel {
+  color: var(--text-2);
+}
+
+.endsButton strong {
+  font-weight: 700;
+}
+
+.repeatWarning {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--cat-rose-ink);
+}
