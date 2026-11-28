@@ -1,5 +1,5 @@
 import type { IsoDate } from '../domain/dates.ts';
-import type { Expense } from '../domain/model.ts';
+import type { Expense, Id } from '../domain/model.ts';
 import {
   dueDates,
   recurringExpenseId,
@@ -96,4 +96,16 @@ async function addDueExpenses(db: TallyDatabase, recurring: Recurring, today: Is
 /** All recurring payments that aren't deleted. */
 export async function listRecurring(db: TallyDatabase): Promise<Recurring[]> {
   return (await db.recurring.toArray()).filter((r) => r.deletedAt === null);
+}
+
+/**
+ * Marks a recurring payment and every expense it added as deleted. The rows
+ * stay, so the deletion syncs and the catch-up never adds those payments again.
+ */
+export async function deleteRecurring(db: TallyDatabase, id: Id, now: Date): Promise<void> {
+  const stamp = now.toISOString();
+  await db.transaction('rw', [db.recurring, db.expenses], async () => {
+    await db.recurring.update(id, { deletedAt: stamp, updatedAt: stamp });
+    await db.expenses.where('recurringId').equals(id).modify({ deletedAt: stamp, updatedAt: stamp });
+  });
 }

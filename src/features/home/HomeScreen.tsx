@@ -3,20 +3,29 @@ import { useState } from 'react';
 import { listLedgerBudgets } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { hideBudgetPrompt, isBudgetPromptHidden } from '../../data/deviceSettings.ts';
-import { listExpensesBetween } from '../../data/expenses.ts';
+import { firstExpenseDate, listExpensesBetween } from '../../data/expenses.ts';
 import { getLedgerView, type LedgerCategoryView } from '../../data/ledgers.ts';
 import { listRecurring } from '../../data/recurring.ts';
-import { ledgerBudget, nextPeriodKey, periodKey, progress } from '../../domain/budget.ts';
+import {
+  ledgerBudget,
+  nextPeriodKey,
+  periodKey,
+  previousPeriodKey,
+  progress,
+  spentByCategory,
+  type PeriodKey,
+} from '../../domain/budget.ts';
 import { formatDay, formatMonth, monthOf, type IsoDate } from '../../domain/dates.ts';
 import { groupByDay } from '../../domain/expense.ts';
 import type { Expense, Id } from '../../domain/model.ts';
 import { formatPence, sumPence } from '../../domain/money.ts';
-import { periodContaining } from '../../domain/period.ts';
+import { periodOfKey } from '../../domain/period.ts';
 import type { Recurring } from '../../domain/recurring.ts';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 import { BudgetCard, NoBudgetCard } from './BudgetCard.tsx';
+import { CategoryTiles } from './CategoryTiles.tsx';
 import styles from './HomeScreen.module.css';
 
 export interface HomeScreenProps {
@@ -34,73 +43,118 @@ export interface HomeScreenProps {
  */
 export function HomeScreen({ ledgerId, today, onSwitchLedger, onSetBudget }: HomeScreenProps) {
   const db = getDatabase();
-  // Everything home shows comes from one query, so switching ledger swaps it
-  // all at once: the old ledger stays on screen until the new one is ready,
+  // The month (or year) picked with the arrows, for the ledger it was picked
+  // on; switching ledger goes back to the current one.
+  const [picked, setPicked] = useState<{ ledgerId: Id; key: PeriodKey } | null>(null);
+  const pickedKey = picked?.ledgerId === ledgerId ? picked.key : null;
+
+  // Everything home shows comes from one query, so switching ledger or month
+  // swaps it all at once: what's on screen stays until the new data is ready,
   // instead of mixing the two for a moment.
   const data = useLiveQuery(async () => {
     const view = await getLedgerView(db, ledgerId);
     if (!view) return undefined;
-    const period = periodContaining(view.ledger.period, today);
-    const [expenses, budgets, recurring] = await Promise.all([
+    const ledgerPeriod = view.ledger.period;
+    const currentKey = periodKey(ledgerPeriod, today);
+    const key = pickedKey ?? currentKey;
+    const period = periodOfKey(ledgerPeriod, key);
+    const [expenses, budgets, recurring, firstDate] = await Promise.all([
       listExpensesBetween(db, ledgerId, period.first, period.last),
       listLedgerBudgets(db, ledgerId),
       listRecurring(db),
+      firstExpenseDate(db, ledgerId),
     ]);
-    return { ledgerId, view, period, expenses, budgets, recurring };
-  }, [db, ledgerId, today]);
-  const view = data?.view;
-  const period = data?.period;
-  const expenses = data?.expenses;
-  const budgets = data?.budgets;
-  const recurring = data?.recurring;
-  const shownLedgerId = data?.ledgerId ?? ledgerId;
+    // The arrows go back as far as the first expense or budget.
+    const starts = [currentKey, ...budgets.map((b) => b.startsFrom)];
+    if (firstDate) starts.push(periodKey(ledgerPeriod, firstDate));
+    const earliestKey = starts.reduce((min, k) => (k < min ? k : min));
+    return { ledgerId, key, currentKey, earliestKey, view, period, expenses, budgets, recurring };
+  }, [db, ledgerId, today, pickedKey]);
+
   const [promptHidden, setPromptHidden] = useState(() => new Set<Id>());
-  const recurringById = new Map(recurring?.map((r) => [r.id, r]));
+  if (!data) return null;
 
-  const byLedgerCategory = new Map(view?.categories.map((c) => [c.ledgerCategory.id, c]));
+  const { view, period, expenses, budgets, recurring, key, currentKey, earliestKey } = data;
+  const shownLedgerId = data.ledgerId;
+  const ledgerPeriod = view.ledger.period;
+  const isCurrent = key === currentKey;
+  const unit = ledgerPeriod === 'month' ? 'month' : 'year';
+  const recurringById = new Map(recurring.map((r) => [r.id, r]));
+  const byLedgerCategory = new Map(view.categories.map((c) => [c.ledgerCategory.id, c]));
+
   // "Spent in November" for a month, "Spent in 2026" for a year.
-  const spentIn = period ? period.label.split(' ')[0] : '';
-  const total = sumPence((expenses ?? []).map((e) => e.amount));
-  const count = expenses?.length ?? 0;
-
-  const ledgerPeriod = view?.ledger.period ?? 'month';
-  const key = periodKey(ledgerPeriod, today);
-  const budget =
-    view && budgets ? ledgerBudget(budgets, view.categories.map((c) => c.ledgerCategory.id), key).total : undefined;
+  const spentIn = period.label.split(' ')[0];
+  const total = sumPence(expenses.map((e) => e.amount));
+  const count = expenses.length;
+  const { total: budget, byCategory } = ledgerBudget(
+    budgets,
+    view.categories.map((c) => c.ledgerCategory.id),
+    key,
+  );
   const nextKey = nextPeriodKey(ledgerPeriod, key);
   const nextLabel = ledgerPeriod === 'month' ? formatMonth(nextKey).split(' ')[0]! : nextKey;
   const thisMonth = monthOf(today);
-  const spentThisMonth = sumPence((expenses ?? []).filter((e) => monthOf(e.date) === thisMonth).map((e) => e.amount));
-  const showPrompt = budget === 0 && !promptHidden.has(shownLedgerId) && !isBudgetPromptHidden(shownLedgerId);
+  const spentThisMonth = sumPence(expenses.filter((e) => monthOf(e.date) === thisMonth).map((e) => e.amount));
+  const showPrompt =
+    isCurrent && budget === 0 && !promptHidden.has(shownLedgerId) && !isBudgetPromptHidden(shownLedgerId);
+  const go = (to: PeriodKey) => {
+    setPicked({ ledgerId: shownLedgerId, key: to });
+    window.scrollTo({ top: 0 });
+  };
 
   return (
-    // A new key when the ledger changes replays a short fade-in.
-    <main key={shownLedgerId} className={styles.home}>
+    // A new key when the ledger or period changes replays a short fade-in.
+    <main key={`${shownLedgerId}/${key}`} className={styles.home}>
       <header className={styles.header}>
-        <h1 className={styles.title}>
+        <div className={styles.titles}>
+          <h1 className={styles.title}>
+            <HapticButton
+              wrapClassName={styles.switchWrap}
+              className={styles.switch}
+              aria-haspopup="dialog"
+              aria-description="Change ledger"
+              onClick={onSwitchLedger}
+            >
+              {view.ledger.name}
+              <span className={styles.switchIcon}>
+                <Icon name="chevron-down" size={16} strokeWidth={2.5} />
+              </span>
+            </HapticButton>
+          </h1>
+          <p className={styles.month}>{period.label}</p>
+        </div>
+        <div className={styles.arrows}>
           <HapticButton
-            wrapClassName={styles.switchWrap}
-            className={styles.switch}
-            aria-haspopup="dialog"
-            aria-description="Change ledger"
-            onClick={onSwitchLedger}
+            className={styles.arrow}
+            aria-label={`Previous ${unit}`}
+            disabled={key <= earliestKey}
+            onClick={() => go(previousPeriodKey(ledgerPeriod, key))}
           >
-            {view?.ledger.name ?? 'Tally'}
-            <span className={styles.switchIcon}>
-              <Icon name="chevron-down" size={16} strokeWidth={2.5} />
+            <span className={styles.arrowFace}>
+              <Icon name="chevron-left" size={18} strokeWidth={2.25} />
             </span>
           </HapticButton>
-        </h1>
-        <p className={styles.month}>{period?.label}</p>
+          <HapticButton
+            className={styles.arrow}
+            aria-label={`Next ${unit}`}
+            disabled={isCurrent}
+            onClick={() => go(nextKey)}
+          >
+            <span className={styles.arrowFace}>
+              <Icon name="chevron-right" size={18} strokeWidth={2.25} />
+            </span>
+          </HapticButton>
+        </div>
       </header>
 
-      {budget !== undefined && budget > 0 && expenses && (
+      {budget > 0 && (
         <BudgetCard
           progress={progress(ledgerPeriod, key, budget, total, today)}
-          unit={ledgerPeriod}
+          unit={unit}
+          periodName={period.label}
           nextLabel={nextLabel}
-          spentThisMonth={ledgerPeriod === 'year' ? spentThisMonth : null}
-          onSetBudget={onSetBudget}
+          spentThisMonth={ledgerPeriod === 'year' && isCurrent ? spentThisMonth : null}
+          onSetBudget={isCurrent ? onSetBudget : null}
         />
       )}
 
@@ -115,21 +169,25 @@ export function HomeScreen({ ledgerId, today, onSwitchLedger, onSetBudget }: Hom
       )}
 
       {budget === 0 && (
-        <section className={styles.hero} aria-label={period?.relative === 'this year' ? 'This year' : 'This month'}>
+        <section className={styles.hero} aria-label={`Spent in ${period.label}`}>
           <p className={styles.heroLabel}>Spent in {spentIn}</p>
           <p className={styles.heroAmount}>{formatPence(total)}</p>
           <p className={styles.heroNote}>{count === 1 ? '1 expense' : `${count} expenses`}</p>
         </section>
       )}
 
-      {expenses && expenses.length === 0 && (
+      <CategoryTiles categories={view.categories} budgets={byCategory} spent={spentByCategory(expenses)} />
+
+      {expenses.length === 0 && (
         <section className={styles.empty}>
-          <p className={styles.emptyTitle}>No expenses yet {period?.relative}</p>
-          <p className={styles.emptyHint}>Tap + to add your first one.</p>
+          <p className={styles.emptyTitle}>
+            {isCurrent ? `No expenses yet ${period.relative}` : `No expenses in ${period.label}`}
+          </p>
+          {isCurrent && <p className={styles.emptyHint}>Tap + to add your first one.</p>}
         </section>
       )}
 
-      {groupByDay(expenses ?? []).map((day) => (
+      {groupByDay(expenses).map((day) => (
         <section key={day.date} className={styles.day} aria-labelledby={`day-${day.date}`}>
           <h2 id={`day-${day.date}`} className={styles.dayHeader}>
             <span>{formatDay(day.date, today)}</span>

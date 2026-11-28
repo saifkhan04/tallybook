@@ -3,6 +3,8 @@ import {
   budgetInForce,
   ledgerBudget,
   nextPeriodKey,
+  previousPeriodKey,
+  spentByCategory,
   periodKey,
   planBudgetSave,
   progress,
@@ -23,6 +25,21 @@ describe('period keys', () => {
   it('names months and years', () => {
     expect(periodKey('month', '2026-11-28')).toBe('2026-11');
     expect(periodKey('year', '2026-11-28')).toBe('2026');
+  });
+
+  it('moves to the previous period', () => {
+    expect(previousPeriodKey('month', '2026-11')).toBe('2026-10');
+    expect(previousPeriodKey('month', '2027-01')).toBe('2026-12');
+    expect(previousPeriodKey('year', '2026')).toBe('2025');
+  });
+
+  it('adds up spending per category', () => {
+    const totals = spentByCategory([
+      { ledgerCategoryId: 'dining', amount: 1200 },
+      { ledgerCategoryId: 'travel', amount: 500 },
+      { ledgerCategoryId: 'dining', amount: 300 },
+    ]);
+    expect(Object.fromEntries(totals)).toEqual({ dining: 1500, travel: 500 });
   });
 
   it('moves to the next period', () => {

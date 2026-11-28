@@ -71,7 +71,7 @@ When installed to the Home Screen, iOS only lets the page fill the whole screen 
 
 - Do **not** set `overflow: hidden` on `html` or `body`, and do not use a fixed full-screen scroll container. Either leaves a black strip at the bottom of the screen.
 - Keep the root element slightly taller than the viewport (`min-height: calc(100lvh + 2px)`, already in `src/index.css`) so short screens stay scrollable.
-- Use `position: fixed` only for the tab bar and the add button.
+- Use `position: fixed` only for the tab bar (with its add button) and short messages shown above it, such as "Added · Undo".
 - Pad with `env(safe-area-inset-*)` and test every screen in installed mode on a real iPhone.
 
 ## Project layout

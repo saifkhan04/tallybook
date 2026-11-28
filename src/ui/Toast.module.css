@@ -1,0 +1,79 @@
+/* Fixed above the tab bar while it shows; it never covers the + button. */
+.toast {
+  position: fixed;
+  z-index: 20;
+  left: 16px;
+  right: 16px;
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 76px);
+  max-width: 528px;
+  margin: 0 auto;
+  min-height: 56px;
+  padding: 0 8px 0 16px;
+  box-sizing: border-box;
+  border-radius: 18px;
+  background: #16161d;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  animation: toast-in 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root[data-theme='dark'] .toast {
+  background: #f4f3ff;
+  color: #16161d;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+
+.tick {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 999px;
+  background: #22c55e;
+  color: #16161d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.action {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #c7d2fe;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+
+:root[data-theme='dark'] .action {
+  color: #4338ca;
+}
+
+.action:active,
+.action[data-pressed] {
+  opacity: 0.6;
+}

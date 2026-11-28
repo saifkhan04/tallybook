@@ -36,7 +36,7 @@ button:disabled {
  * the full screen, including under the status bar and home indicator, while the
  * DOCUMENT itself is scrollable. Never lock html/body with overflow:hidden.
  * Keep the root slightly taller than the viewport so even short screens scroll.
- * Use position:fixed only for the tab bar and add button.
+ * Use position:fixed only for the tab bar (with its add button) and short messages above it.
  */
 #root {
   min-height: calc(100vh + 2px);

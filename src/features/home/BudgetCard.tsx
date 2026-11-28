@@ -9,11 +9,14 @@ export interface BudgetCardProps {
   progress: Progress;
   /** "month" or "year". */
   unit: 'month' | 'year';
+  /** "November 2026" or "2026", for screen readers. */
+  periodName: string;
   /** The next period's name, for "December starts fresh". */
   nextLabel: string;
   /** Spent so far this calendar month, shown on yearly ledgers. */
   spentThisMonth: Pence | null;
-  onSetBudget: () => void;
+  /** Opens the Set budget sheet; null for a past period, which is view-only. */
+  onSetBudget: (() => void) | null;
 }
 
 const PACE_LABEL: Record<Pace, string> = { 'on-track': 'On track', 'above-pace': 'Spending fast', over: 'Over budget' };
@@ -25,12 +28,17 @@ const PACE_CLASS: Record<Pace, string | undefined> = {
 const percent = (share: number) => `${Math.round(Math.min(share, 9.99) * 100)}%`;
 
 /** "Left to spend" against the ledger's budget, with the pace for this month or year. */
-export function BudgetCard({ progress, unit, nextLabel, spentThisMonth, onSetBudget }: BudgetCardProps) {
+export function BudgetCard({ progress, unit, periodName, nextLabel, spentThisMonth, onSetBudget }: BudgetCardProps) {
   const over = progress.pace === 'over';
+  // A finished period is judged as a whole: under or over budget.
+  const past = progress.daysLeft === 0;
+  const paceLabel = past && !over ? 'Under budget' : PACE_LABEL[progress.pace];
   const days = progress.daysLeft === 1 ? '1 day' : `${progress.daysLeft} days`;
 
   let strip: ReactNode = null;
-  if (over) {
+  if (past) {
+    strip = null;
+  } else if (over) {
     strip = (
       <>
         {progress.daysLeft > 0 && `${days} left. `}
@@ -49,12 +57,12 @@ export function BudgetCard({ progress, unit, nextLabel, spentThisMonth, onSetBud
   }
 
   return (
-    <section className={`${styles.card} ${over ? styles.over : ''}`} aria-label={`This ${unit}'s budget`}>
+    <section className={`${styles.card} ${over ? styles.over : ''}`} aria-label={`Budget for ${periodName}`}>
       <div className={styles.top}>
         <p className={styles.label}>{over ? 'Over budget by' : 'Left to spend'}</p>
-        <span className={`${styles.pill} ${PACE_CLASS[progress.pace] ?? ''}`}>
-          <Icon name={progress.pace === 'on-track' ? 'check' : 'alert'} size={13} strokeWidth={3} />
-          {PACE_LABEL[progress.pace]}
+        <span className={`${styles.pill} ${PACE_CLASS[past && !over ? 'on-track' : progress.pace] ?? ''}`}>
+          <Icon name={progress.pace === 'on-track' || (past && !over) ? 'check' : 'alert'} size={13} strokeWidth={3} />
+          {paceLabel}
         </span>
       </div>
       <p className={styles.amount}>{formatPence(Math.abs(progress.left))}</p>
@@ -72,10 +80,16 @@ export function BudgetCard({ progress, unit, nextLabel, spentThisMonth, onSetBud
         <span>
           {formatPence(progress.spent)} spent of {formatPence(progress.budget)}
         </span>
-        <HapticButton className={styles.set} onClick={onSetBudget} aria-label={`Set ${unit === 'month' ? 'monthly' : 'yearly'} budget`}>
-          <Icon name="pencil" size={15} strokeWidth={2.25} />
-          Set budget
-        </HapticButton>
+        {onSetBudget && (
+          <HapticButton
+            className={styles.set}
+            onClick={onSetBudget}
+            aria-label={`Set ${unit === 'month' ? 'monthly' : 'yearly'} budget`}
+          >
+            <Icon name="pencil" size={15} strokeWidth={2.25} />
+            Set budget
+          </HapticButton>
+        )}
       </div>
       {strip && (
         <div className={styles.strip}>

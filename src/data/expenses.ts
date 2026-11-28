@@ -67,3 +67,21 @@ export async function spentThisPeriod(db: TallyDatabase, ledgers: Ledger[], toda
   );
   return new Map(totals);
 }
+
+/** The date of a ledger's earliest expense that isn't deleted, or null if it has none. */
+export async function firstExpenseDate(db: TallyDatabase, ledgerId: Id): Promise<IsoDate | null> {
+  const ledgerCategoryIds = new Set(
+    (await db.ledgerCategories.where('ledgerId').equals(ledgerId).toArray()).map((lc) => lc.id),
+  );
+  const first = await db.expenses
+    .orderBy('date')
+    .filter((e) => e.deletedAt === null && ledgerCategoryIds.has(e.ledgerCategoryId))
+    .first();
+  return first?.date ?? null;
+}
+
+/** Marks an expense as deleted (kept as a row so the deletion can sync). */
+export async function deleteExpense(db: TallyDatabase, id: Id, now: Date): Promise<void> {
+  const stamp = now.toISOString();
+  await db.expenses.update(id, { deletedAt: stamp, updatedAt: stamp });
+}
