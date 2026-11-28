@@ -5,7 +5,9 @@ import { TallyDatabase } from './db.ts';
 import {
   addExpense,
   deleteExpense,
+  firstExpenseDateAnywhere,
   InvalidExpenseError,
+  listHistory,
   listMonthExpenses,
   restoreExpense,
   spentThisPeriod,
@@ -239,6 +241,33 @@ describe('editing expenses', () => {
     expect(await listMonthExpenses(db, view.ledger.id, '2026-11')).toEqual([]);
     await restoreExpense(db, saved.id, now);
     expect((await listMonthExpenses(db, view.ledger.id, '2026-11')).map((e) => e.id)).toEqual([saved.id]);
+  });
+});
+
+describe('listHistory', () => {
+  it('filters by dates, ledger and category, newest first', async () => {
+    const [everydayLedger, , , travel] = await listLedgers(db);
+    const everydayView = (await getLedgerView(db, everydayLedger!.id))!;
+    const travelView = (await getLedgerView(db, travel!.id))!;
+    const transport = (view: typeof everydayView) => view.categories.find((c) => c.category.name === 'Transport')!;
+    const dining = everydayView.categories.find((c) => c.category.name === 'Dining')!;
+    const add = (lc: string, amount: number, date: string) =>
+      addExpense(db, { ledgerCategoryId: lc, subcategoryId: null, amount, date, note: null }, now);
+    const bus = await add(transport(everydayView).ledgerCategory.id, 300, '2026-11-02');
+    const train = await add(transport(travelView).ledgerCategory.id, 4500, '2026-11-20');
+    const dinner = await add(dining.ledgerCategory.id, 2000, '2026-11-10');
+    await add(dining.ledgerCategory.id, 1500, '2026-10-30');
+
+    const ids = async (filter: Partial<Parameters<typeof listHistory>[1]>) =>
+      (await listHistory(db, { first: '2026-11-01', last: '2026-11-30', ledgerId: null, categoryId: null, ...filter })).map(
+        (e) => e.id,
+      );
+    expect(await ids({})).toEqual([train.id, dinner.id, bus.id]);
+    expect(await ids({ ledgerId: everydayLedger!.id })).toEqual([dinner.id, bus.id]);
+    // A category shared by two ledgers matches in both.
+    expect(await ids({ categoryId: transport(everydayView).category.id })).toEqual([train.id, bus.id]);
+    expect(await ids({ ledgerId: travel!.id, categoryId: transport(travelView).category.id })).toEqual([train.id]);
+    expect(await firstExpenseDateAnywhere(db)).toBe('2026-10-30');
   });
 });
 

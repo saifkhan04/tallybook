@@ -18,11 +18,12 @@ interface Tab {
 }
 
 const HOME: Tab = { label: 'Home', icon: 'home', path: paths.home, screens: ['home', 'category'] };
+const HISTORY: Tab = { label: 'History', icon: 'list', path: paths.history, screens: ['history'] };
 const SETTINGS: Tab = { label: 'Settings', icon: 'settings', path: paths.settings, screens: ['settings', 'backup', 'recurring'] };
 
 /**
- * The tab bar fixed at the bottom, with the + button in the middle. History
- * and Reports join it when those screens are built.
+ * The tab bar fixed at the bottom, with the + button in the middle. The slot
+ * after it is kept for Reports, so the tabs don't move when it arrives.
  */
 export function TabBar({ screen, onAdd }: TabBarProps) {
   const tab = (t: Tab) => {
@@ -42,7 +43,9 @@ export function TabBar({ screen, onAdd }: TabBarProps) {
   return (
     <nav className={styles.bar} aria-label="Tabs">
       {tab(HOME)}
+      {tab(HISTORY)}
       <AddButton wrapClassName={styles.add} onClick={onAdd} />
+      <span aria-hidden="true" />
       {tab(SETTINGS)}
     </nav>
   );

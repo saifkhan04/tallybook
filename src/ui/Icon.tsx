@@ -38,6 +38,7 @@ const PATHS: Record<string, string> = {
   download: 'M12 3v12 M7 10l5 5 5-5 M5 21h14',
   archive: 'M21 8v13H3V8 M1 3h22v5H1Z M10 12h4',
   alert: 'M12 8v4 M12 16h.01 M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z',
+  list: 'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01',
   pause: 'M8 5v14 M16 5v14',
   play: 'M7 4.5v15l12-7.5Z',
   stop: 'M6 6h12v12H6Z',

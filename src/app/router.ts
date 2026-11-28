@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 /** The screens the app can show. Sheets (quick add, ledger switcher) open over them. */
 export type Screen =
   | { name: 'home' }
+  | { name: 'history' }
   | { name: 'settings' }
   | { name: 'backup' }
   | { name: 'recurring' }
@@ -12,6 +13,7 @@ export type Screen =
 /** The URL for each screen. */
 export const paths = {
   home: '/',
+  history: '/history',
   settings: '/settings',
   backup: '/settings/backup',
   recurring: '/settings/recurring',
@@ -35,6 +37,7 @@ const currentLocation = () => window.location.pathname + window.location.search;
 /** Reads the screen from a URL's path and query. Unknown paths show home. */
 export function screenFor(location: string): Screen {
   const url = new URL(location, 'http://tally.local');
+  if (url.pathname === paths.history) return { name: 'history' };
   if (url.pathname === paths.settings) return { name: 'settings' };
   if (url.pathname === paths.backup) return { name: 'backup' };
   if (url.pathname === paths.recurring) return { name: 'recurring' };
