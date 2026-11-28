@@ -25,6 +25,8 @@ const BANNED_PACKAGES: Partial<Record<Layer, readonly string[]>> = {
   ui: ['dexie', '@supabase/supabase-js'],
 };
 
+const TEST_FILE = /\.test\.tsx?$/;
+
 export interface SourceFile {
   /** Path relative to src/, with forward slashes, e.g. `features/home/Home.tsx`. */
   path: string;
@@ -101,6 +103,8 @@ export function checkFile(file: SourceFile): Violation[] {
 
   for (const { specifier, typeOnly } of findImports(file.source)) {
     if (!specifier.startsWith('.')) {
+      // Tests may use test tools (vitest, fake-indexeddb) in any layer.
+      if (TEST_FILE.test(file.path)) continue;
       const banned = BANNED_PACKAGES[layer] ?? [];
       const name = packageName(specifier);
       if (banned.includes('*') || banned.includes(name)) {

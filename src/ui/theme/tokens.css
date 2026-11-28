@@ -1,0 +1,102 @@
+/*
+ * Design tokens. Light is the default; dark swaps the same tokens.
+ * `data-theme` on <html> is set before first paint by the script in index.html.
+ */
+:root {
+  color-scheme: light;
+
+  --font: 'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  --page: #f4f3fa;
+  --card: #ffffff;
+  --card-border: transparent;
+  --sheet: #ffffff;
+  --control: #f4f3fa;
+  --chip: #ffffff;
+  --border: #d6d5e2;
+  --rule: #f0eff6;
+  --handle: #d9d8e3;
+  --scrim: rgba(22, 22, 29, 0.45);
+  --text: #16161d;
+  --text-2: #6b6b7b;
+  --link: #4f46e5;
+  --accent: #4f46e5;
+  --on-accent: #ffffff;
+  --hero: #4f46e5;
+  --on-hero: #ffffff;
+  --on-hero-2: #e0defc;
+  --on-ink: #ffffff;
+
+  --cat-indigo-ink: #4f46e5;
+  --cat-indigo-tint: #eeedfe;
+  --cat-violet-ink: #7c3aed;
+  --cat-violet-tint: #f3eefe;
+  --cat-teal-ink: #0f766e;
+  --cat-teal-tint: #ddf4f1;
+  --cat-amber-ink: #b45309;
+  --cat-amber-tint: #fef3dc;
+  --cat-green-ink: #15803d;
+  --cat-green-tint: #e3f6e9;
+  --cat-sky-ink: #0369a1;
+  --cat-sky-tint: #e0f2fe;
+  --cat-pink-ink: #be185d;
+  --cat-pink-tint: #fde7f1;
+  --cat-rose-ink: #be123c;
+  --cat-rose-tint: #ffe4e6;
+  --cat-orange-ink: #c2410c;
+  --cat-orange-tint: #ffede3;
+  --cat-lime-ink: #4d7c0f;
+  --cat-lime-tint: #ecfccb;
+  --cat-cyan-ink: #0e7490;
+  --cat-cyan-tint: #cffafe;
+  --cat-slate-ink: #475569;
+  --cat-slate-tint: #f1f5f9;
+
+  --radius-card: 20px;
+  --radius-hero: 24px;
+  --radius-control: 14px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --page: #100e24;
+  --card: #1d1a3d;
+  --card-border: rgba(165, 180, 252, 0.1);
+  --sheet: #16143a;
+  --control: #2a2655;
+  --chip: #1d1a3d;
+  --border: #3a3670;
+  --rule: rgba(165, 180, 252, 0.1);
+  --handle: #3e3a6a;
+  --scrim: rgba(7, 6, 26, 0.7);
+  --text: #f4f3ff;
+  --text-2: #aba8d6;
+  --link: #a5b4fc;
+  --on-ink: #16161d;
+
+  --cat-indigo-ink: #818cf8;
+  --cat-indigo-tint: rgba(129, 140, 248, 0.22);
+  --cat-violet-ink: #a78bfa;
+  --cat-violet-tint: rgba(167, 139, 250, 0.22);
+  --cat-teal-ink: #2dd4bf;
+  --cat-teal-tint: rgba(45, 212, 191, 0.18);
+  --cat-amber-ink: #fbbf24;
+  --cat-amber-tint: rgba(251, 191, 36, 0.18);
+  --cat-green-ink: #4ade80;
+  --cat-green-tint: rgba(74, 222, 128, 0.18);
+  --cat-sky-ink: #38bdf8;
+  --cat-sky-tint: rgba(56, 189, 248, 0.18);
+  --cat-pink-ink: #f472b6;
+  --cat-pink-tint: rgba(244, 114, 182, 0.2);
+  --cat-rose-ink: #fb7185;
+  --cat-rose-tint: rgba(251, 113, 133, 0.2);
+  --cat-orange-ink: #fb923c;
+  --cat-orange-tint: rgba(251, 146, 60, 0.18);
+  --cat-lime-ink: #a3e635;
+  --cat-lime-tint: rgba(163, 230, 53, 0.18);
+  --cat-cyan-ink: #22d3ee;
+  --cat-cyan-tint: rgba(34, 211, 238, 0.18);
+  --cat-slate-ink: #94a3b8;
+  --cat-slate-tint: rgba(148, 163, 184, 0.2);
+}

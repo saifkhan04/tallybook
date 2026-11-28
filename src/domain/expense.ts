@@ -1,0 +1,50 @@
+import { isIsoDate, type IsoDate } from './dates.ts';
+import type { Id } from './model.ts';
+import { MAX_PENCE, type Pence } from './money.ts';
+
+export interface NewExpense {
+  ledgerCategoryId: Id;
+  subcategoryId: Id | null;
+  amount: Pence;
+  date: IsoDate;
+  note: string | null;
+}
+
+export const MAX_NOTE_LENGTH = 200;
+
+export type ExpenseProblem =
+  | 'amount-missing'
+  | 'amount-too-large'
+  | 'category-missing'
+  | 'date-invalid'
+  | 'note-too-long';
+
+/** Lists what's wrong with an expense before it's saved. Empty means it's valid. */
+export function validateExpense(expense: NewExpense): ExpenseProblem[] {
+  const problems: ExpenseProblem[] = [];
+  if (!Number.isInteger(expense.amount) || expense.amount <= 0) problems.push('amount-missing');
+  else if (expense.amount > MAX_PENCE) problems.push('amount-too-large');
+  if (expense.ledgerCategoryId === '') problems.push('category-missing');
+  if (!isIsoDate(expense.date)) problems.push('date-invalid');
+  if (expense.note !== null && expense.note.length > MAX_NOTE_LENGTH) problems.push('note-too-long');
+  return problems;
+}
+
+/** Trims a typed note and turns an empty one into null. */
+export function cleanNote(note: string): string | null {
+  const trimmed = note.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+/** Groups items by date, newest day first, keeping each day's order. */
+export function groupByDay<T extends { date: IsoDate }>(items: readonly T[]): { date: IsoDate; items: T[] }[] {
+  const days = new Map<IsoDate, T[]>();
+  for (const item of items) {
+    const day = days.get(item.date);
+    if (day) day.push(item);
+    else days.set(item.date, [item]);
+  }
+  return [...days.entries()]
+    .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
+    .map(([date, dayItems]) => ({ date, items: dayItems }));
+}
