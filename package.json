@@ -6,12 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "oxlint && npm run lint:layers",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "dev:phone": "vite --host",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "lint:layers": "node scripts/check-layers.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -31,7 +32,7 @@
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.18"
   },
   "overrides": {
     "workbox-build": {

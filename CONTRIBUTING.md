@@ -6,7 +6,7 @@ Thanks for helping with Tally. For setup and scripts, see [Getting started](READ
 
 1. Create a branch from `main` (see [Branches](#branches)).
 2. Make the change, with tests where the logic matters.
-3. Run the checks: `npm run lint && npm run typecheck && npm test && npm run build`.
+3. Run the checks: `npm run lint && npm run typecheck && npm test && npm run build`. The same checks run on every pull request in GitHub Actions.
 4. For UI changes, test on a real iPhone with the app installed to the Home Screen (see [Testing on a phone](README.md#testing-on-a-phone)).
 5. Open a pull request. It is squash-merged into `main`.
 
