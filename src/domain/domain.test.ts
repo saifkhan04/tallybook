@@ -155,7 +155,7 @@ describe('templates', () => {
 
 describe('typedFromPence', () => {
   it('turns pence back into keypad text', () => {
-    expect(typedFromPence(1250)).toBe('12.5');
+    expect(typedFromPence(1250)).toBe('12.50');
     expect(typedFromPence(1200)).toBe('12');
     expect(typedFromPence(1205)).toBe('12.05');
     expect(typedFromPence(99)).toBe('0.99');

@@ -3,13 +3,17 @@
   overflow: hidden;
 }
 
-/* The row moves; the page scrolls. Vertical drags stay with the browser. */
+/*
+ * The row narrows from the right as the buttons come in, so its icon and name
+ * stay where they are. Vertical drags stay with the browser for scrolling.
+ */
 .row {
   position: relative;
   z-index: 1;
+  overflow: hidden;
   background: var(--card);
   touch-action: pan-y;
-  transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: width 340ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .dragging,
@@ -17,8 +21,8 @@
   transition: none !important;
 }
 
-/* The space the row uncovers. The button sits inside it with a gap all round. */
-.action {
+/* The space the row uncovers. The buttons sit inside it with gaps all round. */
+.actions {
   --reveal: 0;
   position: absolute;
   top: 0;
@@ -27,39 +31,49 @@
   padding: 6px 8px 6px 6px;
   box-sizing: border-box;
   display: flex;
+  gap: 6px;
   transition: width 340ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.actionButton {
+.action {
   position: relative;
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   border: 0;
   border-radius: 14px;
-  background: var(--danger);
-  color: var(--on-danger);
   font: inherit;
   overflow: hidden;
   /* Small and faint at first, full size once the row is open. */
   opacity: var(--reveal);
   transform: scale(calc(0.6 + 0.4 * var(--reveal)));
-  transform-origin: right center;
   transition:
+    flex-grow 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    margin 260ms cubic-bezier(0.32, 0.72, 0, 1),
     opacity 200ms ease-out,
     transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.actionButton:active {
+.action:active {
   filter: brightness(0.9);
 }
 
-/* Icon over the word, kept at the right end until a long swipe slides it across. */
-.actionContent {
+.danger {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.accent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Icon over the word, centred, appearing once the button is half revealed. */
+.content {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 0;
-  width: 74px;
+  left: calc(50% - 32px);
+  width: 64px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -67,23 +81,29 @@
   gap: 3px;
   font-size: 0.75rem;
   font-weight: 700;
-  /* The icon and word appear once the button is half revealed, so no part of them peeks out early. */
   opacity: calc((var(--reveal) - 0.5) * 2);
   transition:
-    right 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    left 260ms cubic-bezier(0.32, 0.72, 0, 1),
     opacity 200ms ease-out;
 }
 
-/* Past the full-swipe point the label moves to the far side: letting go deletes. */
-.actionFull .actionContent {
-  right: calc(100% - 74px);
+/* When the outer button (Delete) runs, it takes the whole space as the row
+ * slides away, and the others shrink out of the way. */
+.full .inner {
+  flex-grow: 0;
+  margin-right: -6px;
+  opacity: 0;
+}
+
+.full .outer .content {
+  left: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .row,
+  .actions,
   .action,
-  .actionButton,
-  .actionContent {
+  .content {
     transition: none;
   }
 }

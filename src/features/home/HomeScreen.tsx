@@ -243,7 +243,12 @@ function ExpenseRow({ expense, category, recurring, onOpen, onDelete }: ExpenseR
 
   return (
     <li>
-      <SwipeRow actionLabel="Delete" actionIcon="trash" onAction={onDelete}>
+      <SwipeRow
+        actions={[
+          { label: 'Edit', icon: 'pencil', tone: 'accent', onAction: onOpen },
+          { label: 'Delete', icon: 'trash', tone: 'danger', onAction: onDelete },
+        ]}
+      >
         <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpen}>
           <CategoryIcon
             icon={category?.category.icon ?? 'circle'}
