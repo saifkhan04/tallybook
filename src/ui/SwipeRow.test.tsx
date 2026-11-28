@@ -57,6 +57,15 @@ describe('SwipeRow', () => {
     expect(moved()).toBe('');
   });
 
+  it("doesn't keep focus on a button after it's tapped", () => {
+    const { swipe } = setup();
+    swipe(300, 210);
+    const edit = screen.getByRole('button', { name: 'Edit' });
+    edit.focus();
+    fireEvent.click(edit);
+    expect(document.activeElement).not.toBe(edit);
+  });
+
   it('stays closed after a swipe too short to open', () => {
     const { swipe, moved } = setup();
     swipe(300, 260);

@@ -153,7 +153,13 @@ export function SwipeRow({ children, actions, className }: SwipeRowProps) {
               type="button"
               className={`${styles.action} ${styles[action.tone]} ${outer ? styles.outer : styles.inner}`}
               tabIndex={isOpen ? 0 : -1}
-              onClick={() => (outer ? runOuter() : runOther(action))}
+              onClick={(event) => {
+                // Let go of focus, so a sheet the action opens doesn't hand it back to this
+                // hidden button when it closes (which shows its focus ring on the next swipe).
+                event.currentTarget.blur();
+                if (outer) runOuter();
+                else runOther(action);
+              }}
             >
               <span className={styles.content}>
                 <Icon name={action.icon} size={20} />

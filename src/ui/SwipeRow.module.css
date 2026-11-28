@@ -57,6 +57,16 @@
   filter: brightness(0.9);
 }
 
+/* A focus ring only for keyboard use, never left over from a tap. */
+.action:focus {
+  outline: none;
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 .danger {
   background: var(--danger);
   color: var(--on-danger);
