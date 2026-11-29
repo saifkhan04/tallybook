@@ -45,9 +45,9 @@ describe('parseBackup', () => {
   });
 
   it('rejects backups from a newer or too old schema', () => {
-    expect(problem({ ...sample(), schemaVersion: 8 })).toBe('newer-version');
+    expect(problem({ ...sample(), schemaVersion: CURRENT_SCHEMA_VERSION + 1 })).toBe('newer-version');
     expect(problem({ ...sample(), schemaVersion: 3 })).toBe('older-version');
-    expect(problem({ ...sample(), schemaVersion: 8 }, 8)).toBeNull();
+    expect(problem({ ...sample(), schemaVersion: CURRENT_SCHEMA_VERSION + 1 }, CURRENT_SCHEMA_VERSION + 1)).toBeNull();
   });
 
   it('upgrades a version 4 backup, which has no budgets', () => {
@@ -134,4 +134,32 @@ describe('backup helpers', () => {
       expect(describeBackupProblem(p).length).toBeGreaterThan(10);
     }
   });
+});
+
+it.each([4, 5, 6, 7])('refreshes old Life defaults when restoring a v%i backup without changing other data', (version) => {
+  const original = sample();
+  const base = original.tables.categories[0]!;
+  original.schemaVersion = version;
+  original.tables.categories = [
+    { ...base, name: 'Self care', icon: 'sparkles', colour: 'pink' },
+    { ...base, id: 'c2', name: 'Charity', icon: 'heart', colour: 'rose' },
+    { ...base, id: 'c3', name: 'Self care', icon: 'sparkles', colour: 'orange' },
+    { ...base, id: 'c4', name: 'Personal care', icon: 'sparkles', colour: 'pink' },
+    { ...base, id: 'c5', name: 'Charity', icon: 'book', colour: 'rose' },
+    { ...base, id: 'c6', name: 'Charity', icon: 'heart', colour: 'rose', deletedAt: sync.updatedAt },
+  ];
+  const result = parse(original);
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  expect(result.backup.tables).toEqual({
+    ...original.tables,
+    categories: original.tables.categories.map((row) => ({ ...row, colour: row.id === 'c1' ? 'sky' : row.id === 'c2' ? 'green' : row.colour })),
+  });
+  expect(result.backup.schemaVersion).toBe(8);
+});
+
+it('keeps a current backup’s chosen pink and rose colours on restore', () => {
+  const original = sample();
+  original.tables.categories[0] = { ...original.tables.categories[0]!, name: 'Self care', icon: 'sparkles', colour: 'pink' };
+  expect(parse(original)).toEqual({ ok: true, backup: original });
 });

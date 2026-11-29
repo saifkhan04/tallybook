@@ -55,7 +55,7 @@ describe('backup and restore', () => {
     const travel = (await listLedgers(source)).find((l) => l.name === 'Travel')!;
     await setLedgerHidden(source, travel.id, true, now);
     const backup = await createBackup(source, now);
-    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 7, createdAt: now.toISOString() });
+    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: CURRENT_SCHEMA_VERSION, createdAt: now.toISOString() });
 
     const parsed = readBackup(target, JSON.stringify(backup));
     expect(parsed.ok).toBe(true);

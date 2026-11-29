@@ -1,3 +1,4 @@
+import { lifePaletteV8 } from './categoryPalette.ts';
 import type { Budget } from './budget.ts';
 import { isIsoDate } from './dates.ts';
 import type { Category, Expense, Ledger, LedgerCategory, Subcategory } from './model.ts';
@@ -7,7 +8,7 @@ import type { Recurring } from './recurring.ts';
 export const BACKUP_FORMAT = 'tally-backup';
 
 /** The database schema version this app saves; must match the newest version in `data/db.ts`. */
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 /** Every saved table, in the order they're restored (parents before the rows that point at them). */
 export const BACKUP_TABLES = [
@@ -132,6 +133,14 @@ export function parseBackup(text: string, currentVersion: number): ParsedBackup 
   // Version 7 puts hidden ledgers under More; older ledgers all start shown.
   if ((version as number) < 7 && Array.isArray(tables['ledgers'])) {
     for (const row of tables['ledgers']) if (isObject(row) && row['hidden'] === undefined) row['hidden'] = false;
+  }
+  // v8 refreshes old Life defaults; newer backups retain any colour the user chooses.
+  if ((version as number) < 8 && currentVersion >= 8 && Array.isArray(tables['categories'])) {
+    for (const row of tables['categories']) {
+      if (!isObject(row)) continue;
+      const colour = lifePaletteV8(row);
+      if (colour) row['colour'] = colour;
+    }
   }
   for (const table of BACKUP_TABLES) {
     const rows = tables[table];

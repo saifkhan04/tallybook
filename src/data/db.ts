@@ -2,6 +2,7 @@ import { Dexie, type EntityTable } from 'dexie';
 import type { Category, Expense, Id, Ledger, LedgerCategory, Subcategory } from '../domain/model.ts';
 import type { Budget } from '../domain/budget.ts';
 import type { Recurring } from '../domain/recurring.ts';
+import { lifePaletteV8 } from '../domain/categoryPalette.ts';
 import { LEDGER_TEMPLATES } from '../domain/templates.ts';
 import { addMissingStarterLedgers } from './starter.ts';
 
@@ -78,6 +79,13 @@ export class TallyDatabase extends Dexie {
         .modify((ledger) => {
           ledger.hidden = false;
         }),
+    );
+    // v8: distinguish the original Life colours, preserving changed names, icons and colours.
+    this.version(8).upgrade((tx) =>
+      tx.table<Category>('categories').toCollection().modify((category) => {
+        const colour = lifePaletteV8(category);
+        if (colour) category.colour = colour;
+      }),
     );
   }
 }

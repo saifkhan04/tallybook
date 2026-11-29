@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CURRENT_SCHEMA_VERSION } from '../../src/domain/backup.ts';
 import { dueDates, recurringExpenseId } from '../../src/domain/recurring.ts';
 import { convertBudget, dateIn, toPence } from './convert.ts';
 import { mapCategory } from './mapping.ts';
@@ -76,7 +77,7 @@ describe('convertBudget', () => {
       ['Life', 'Gifts', 'Other', '2026-10-11', 2500, null],
     ]);
     expect(report.skippedIncome).toBe(1);
-    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 7 });
+    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: CURRENT_SCHEMA_VERSION });
     expect(tables.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
   });
 

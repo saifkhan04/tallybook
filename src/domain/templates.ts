@@ -82,7 +82,7 @@ export const STARTER_CATEGORIES: readonly CategoryTemplate[] = [
   {
     name: 'Self care',
     icon: 'sparkles',
-    colour: 'pink',
+    colour: 'sky',
     subcategories: ['Haircut', 'Skincare', 'Perfume', 'Dental', 'Pharmacy'],
   },
   {
@@ -104,7 +104,7 @@ export const STARTER_CATEGORIES: readonly CategoryTemplate[] = [
     subcategories: ['Cases and covers', 'Screen protectors', 'Power banks', 'Cables and chargers', 'Earphones'],
   },
   { name: 'Fitness', icon: 'dumbbell', colour: 'lime', subcategories: ['Equipment', 'Sportswear'] },
-  { name: 'Charity', icon: 'heart', colour: 'rose', subcategories: [] },
+  { name: 'Charity', icon: 'heart', colour: 'green', subcategories: [] },
   { name: 'Flights', icon: 'plane', colour: 'sky', subcategories: [] },
   { name: 'Accommodation', icon: 'bed', colour: 'indigo', subcategories: ['Hotel', 'Airbnb', 'Hostel'] },
   { name: 'Visa and documents', icon: 'id-card', colour: 'slate', subcategories: [] },
