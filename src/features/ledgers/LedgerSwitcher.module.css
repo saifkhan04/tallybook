@@ -193,6 +193,11 @@
   color: var(--danger-text);
 }
 
+.footerHint {
+  margin: 14px 4px 0;
+  text-align: center;
+}
+
 .tick {
   width: 24px;
   height: 24px;

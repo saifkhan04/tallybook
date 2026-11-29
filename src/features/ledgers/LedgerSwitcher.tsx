@@ -140,6 +140,10 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
               <span className={styles.newIcon} aria-hidden="true"><Icon name="plus" size={20} strokeWidth={2.5} /></span>
               New ledger
             </HapticButton>
+            <p className={`${styles.hint} ${styles.footerHint}`}>
+              Tap Edit to choose which ledgers show here.
+              {expanded && hidden.length > 0 && ' Ledgers under More work as usual.'}
+            </p>
           </>
         )}
         {problem && <p role="alert" className={styles.problem}>{problem}</p>}
