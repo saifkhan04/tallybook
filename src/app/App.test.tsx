@@ -508,6 +508,51 @@ it('shows category tiles and goes back to earlier months', async () => {
   expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
 });
 
+it('jumps straight to an earlier month with the month picker', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  const [everyday] = await db.ledgers.orderBy('sortOrder').toArray();
+  const dining = (await db.ledgerCategories.where('ledgerId').equals(everyday!.id).toArray()).find(
+    (lc) => lc.sortOrder === 1,
+  )!;
+  const today = new Date();
+  const earlier = new Date(today.getFullYear(), today.getMonth() - 6, 15);
+  const date = `${earlier.getFullYear()}-${String(earlier.getMonth() + 1).padStart(2, '0')}-15`;
+  await act(async () => {
+    await db.expenses.add({
+      id: 'six-months-ago',
+      ledgerCategoryId: dining.id,
+      subcategoryId: null,
+      amount: 4000,
+      date,
+      note: null,
+      recurringId: null,
+      ownerId: null,
+      updatedAt: today.toISOString(),
+      deletedAt: null,
+    });
+  });
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Previous month' }) as HTMLButtonElement).disabled).toBe(false));
+
+  const thisMonth = today.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
+  fireEvent.click(screen.getByRole('button', { name: thisMonth }));
+  const picker = within(await screen.findByRole('dialog', { name: 'Choose month' }));
+  // Months after this one can't be picked; this one is marked.
+  expect((picker.getByRole('button', { name: thisMonth }) as HTMLButtonElement).getAttribute('aria-current')).toBe('date');
+  if (today.getMonth() < 11) {
+    const next = new Date(today.getFullYear(), today.getMonth() + 1, 1).toLocaleString('en-GB', { month: 'long', year: 'numeric' });
+    expect((picker.getByRole('button', { name: next }) as HTMLButtonElement).disabled).toBe(true);
+  }
+  if (earlier.getFullYear() < today.getFullYear()) fireEvent.click(picker.getByRole('button', { name: 'Previous year' }));
+  const earlierMonth = earlier.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
+  fireEvent.click(picker.getByRole('button', { name: earlierMonth }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Choose month' })).toBeNull());
+  expect(await screen.findByRole('button', { name: earlierMonth })).toBeTruthy();
+  expect(within(screen.getByRole('list', { name: 'Categories' })).getByRole('button', { name: /Dining.*£40\.00/ })).toBeTruthy();
+});
+
 it('edits an expense from its row in Transactions, then deletes it with Undo', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
