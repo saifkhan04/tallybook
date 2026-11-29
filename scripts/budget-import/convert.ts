@@ -17,6 +17,7 @@ import { RENAMED_IN_V9 } from '../../src/domain/paymentsV9.ts';
 import type { RecurringKind } from '../../src/domain/model.ts';
 import { uuidV5 } from '../../src/domain/uuid.ts';
 import type { BudgetInput } from './budgetsFile.ts';
+import { renamed, sameName, type PaymentName } from './paymentNames.ts';
 import { mapCategory, type Target, type TallyLedger } from './mapping.ts';
 import type { CellValue, SheetRow } from './xlsx.ts';
 
@@ -110,6 +111,7 @@ export async function convertBudget(
   sheets: Map<string, SheetRow[]>,
   now: Date,
   budgetInputs: readonly BudgetInput[] = [],
+  paymentNames: readonly PaymentName[] = [],
 ): Promise<Conversion> {
   const problems: string[] = [];
   const sheet = (name: string) => {
@@ -279,9 +281,7 @@ export async function convertBudget(
    */
   const addSeries = (input: {
     id: Id;
-    /** For the report, such as "Utilities > Rent". */
-    label: string;
-    /** The payment's own name, such as Rent or Netflix. */
+    /** The payment's own name, such as Rent or Netflix, before any rename. */
     name: string;
     kind: RecurringKind;
     target: Target;
@@ -293,9 +293,13 @@ export async function convertBudget(
     const { ledgerCategoryId } = resolve({ ...input.target, subcategory: null });
     const payments = [...input.payments].sort((a, b) => a.date.localeCompare(b.date));
     const last = payments.at(-1);
+    const name = renamed(paymentNames, input.name, last?.amount ?? 0);
+    // Lists show the payment's name as the title, so a note that only repeats it is dropped.
+    const ownNote = (note: string | null) => (note !== null && [input.name, name].some((n) => sameName(n, note)) ? null : note);
+    const label = `${input.target.category} > ${name}`;
     const rule: Recurring = {
       id: input.id,
-      name: input.name,
+      name,
       note: null,
       kind: input.kind,
       ledgerCategoryId,
@@ -307,7 +311,7 @@ export async function convertBudget(
       ...sync,
     };
     if (rule.amount <= 0) {
-      problems.push(`${input.label}: no payments to take the amount from.`);
+      problems.push(`${label}: no payments to take the amount from.`);
       return;
     }
     recurring.push(rule);
@@ -330,7 +334,7 @@ export async function convertBudget(
         amount: payment.amount,
         date: payment.date,
         // Its own note only: the row's title is already the payment's name.
-        note: payment.note,
+        note: ownNote(payment.note),
         recurringId: rule.id,
         ...sync,
       });
@@ -350,7 +354,7 @@ export async function convertBudget(
       });
     }
     series.push({
-      name: input.label,
+      name: label,
       kind: input.kind,
       amount: rule.amount,
       every: rule.every,
@@ -371,7 +375,6 @@ export async function convertBudget(
     const ended = lastMonth < previousMonth(exportMonth);
     addSeries({
       id: importedId('booking', bookingId),
-      label: `${target.category}${target.subcategory ? ` > ${target.subcategory}` : ''}`,
       name: target.payment ?? target.subcategory ?? target.category,
       kind: 'bill',
       target,
@@ -421,7 +424,6 @@ export async function convertBudget(
     const end = text(row['end_date_utc']);
     addSeries({
       id: importedId('subscription', id),
-      label: `Subscriptions > ${name}`,
       name,
       kind: 'subscription',
       target,

@@ -1,10 +1,11 @@
 // Turns Budget's portable .xlsx export into a Tally backup file, which is then
 // restored on the phone (Settings > Backup and restore).
 //
-//   npm run budget-to-tally -- [export.xlsx] [backup.json] [budgets.md]
+//   npm run budget-to-tally -- [export.xlsx] [backup.json] [--budgets budgets.md] [--names names.md]
 //
 // Defaults: ~/Desktop/Budget.xlsx in, ~/Desktop/tally-backup-from-budget.json out,
-// and starting budgets from notes/budgets.md when that file exists.
+// no starting budgets (set them in the app, or pass --budgets), and payment
+// names from notes/payment-names.md when that file exists.
 // The output must be outside the repo, so real data is never committed.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBudgetsFile } from './budgetsFile.ts';
 import { convertBudget, type ConversionReport } from './convert.ts';
+import { parsePaymentNames } from './paymentNames.ts';
 import { readXlsx } from './xlsx.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -39,20 +41,28 @@ function printReport(report: ConversionReport): void {
 }
 
 async function main(): Promise<number> {
-  const [
-    input = resolve(homedir(), 'Desktop/Budget.xlsx'),
-    output = resolve(homedir(), 'Desktop/tally-backup-from-budget.json'),
-    budgetsPath = resolve(repoRoot, 'notes/budgets.md'),
-  ] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const option = (flag: string) => {
+    const at = args.indexOf(flag);
+    if (at === -1) return undefined;
+    const [, value] = args.splice(at, 2);
+    if (!value) throw new Error(`${flag} needs a file`);
+    return resolve(value);
+  };
+  const budgetsPath = option('--budgets');
+  const namesPath = option('--names') ?? resolve(repoRoot, 'notes/payment-names.md');
+  const [input = resolve(homedir(), 'Desktop/Budget.xlsx'), output = resolve(homedir(), 'Desktop/tally-backup-from-budget.json')] = args;
   const outputPath = resolve(output);
   if (!relative(repoRoot, outputPath).startsWith('..')) {
     console.error(`Write the backup outside the repo (real data must never be committed): ${outputPath}`);
     return 1;
   }
 
-  const budgets = existsSync(budgetsPath) ? parseBudgetsFile(readFileSync(budgetsPath, 'utf8')) : [];
-  if (budgets.length === 0) console.log(`No starting budgets (${budgetsPath} not found or empty).`);
-  const { backup, report } = await convertBudget(readXlsx(readFileSync(resolve(input))), new Date(), budgets);
+  const budgets = budgetsPath ? parseBudgetsFile(readFileSync(budgetsPath, 'utf8')) : [];
+  if (budgets.length === 0) console.log('No starting budgets: set them in the app (or pass --budgets).');
+  const names = existsSync(namesPath) ? parsePaymentNames(readFileSync(namesPath, 'utf8')) : [];
+  if (names.length > 0) console.log(`Payment names from ${relative(repoRoot, namesPath)} (${names.length}).`);
+  const { backup, report } = await convertBudget(readXlsx(readFileSync(resolve(input))), new Date(), budgets, names);
   printReport(report);
   if (report.problems.length > 0) {
     console.error(`\n${report.problems.length} problem(s), so no backup was written:`);

@@ -116,6 +116,20 @@ describe('convertBudget', () => {
     expect(report.ledgers.find((l) => l.ledger === 'Everyday')).toEqual({ ledger: 'Everyday', expenses: 7, total: 963 + 275000 + 5400 });
   });
 
+  it('renames payments from the names file and drops notes that only repeat the name', async () => {
+    const withNotes = SAMPLE.map((r) => (r.id === 'b2' ? { ...r, note: ' rent ' } : r.id === 'b3' ? { ...r, note: 'Flat rent' } : r));
+    const { backup, report } = await convertBudget(sampleExport(withNotes), now, [], [
+      { from: 'Rent', amount: 99999, to: 'Not this one' },
+      { from: 'rent', amount: 95000, to: 'Flat rent' },
+    ]);
+    const rent = backup.tables.recurring.find((r) => r.kind === 'bill')!;
+    expect(rent.name).toBe('Flat rent');
+    expect(report.series[0]!.name).toBe('Utilities > Flat rent');
+    // "rent" repeated the old name and "Flat rent" the new one, so neither stays as a note.
+    const notes = backup.tables.expenses.filter((e) => e.recurringId === rent.id && e.deletedAt === null).map((e) => e.note);
+    expect(notes).toEqual([null, null, null]);
+  });
+
   it('ends a bill series that stopped before last month', async () => {
     const stopped = SAMPLE.filter((r) => r.booking === 'b-rent').map((r) => ({ ...r, at: r.at.replace('2026-11-02T09', '2026-09-02T09').replace('-08-', '-07-') }));
     const { backup } = await convertBudget(sampleExport(stopped.slice(0, 2)), now);
