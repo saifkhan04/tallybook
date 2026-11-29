@@ -292,12 +292,12 @@ it('switches ledger from the home title and adds to that ledger by default', asy
   fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
   const ledger = (await sheet.findByLabelText('Ledger')) as HTMLSelectElement;
-  expect(ledger.selectedOptions[0]!.textContent).toBe('Life');
+  expect(ledger.selectedOptions[0]!.textContent).toBe('Life · Yearly');
 
   expect(await sheet.findByRole('button', { name: /Gifts/ })).toBeTruthy();
 
   // Switching ledger in quick add starts the category choice again.
-  const everydayOption = [...ledger.options].find((o) => o.textContent === 'Everyday')!;
+  const everydayOption = within(ledger).getByRole('option', { name: 'Everyday · Monthly' }) as HTMLOptionElement;
   fireEvent.change(ledger, { target: { value: everydayOption.value } });
   expect(await sheet.findByRole('button', { name: /Food on the go/ })).toBeTruthy();
   expect(sheet.queryByRole('button', { name: /Gifts/ })).toBeNull();
@@ -947,14 +947,16 @@ it('saves switcher ticks immediately, opens hidden ledgers under More, and keeps
   const switcher = within(await screen.findByRole('dialog', { name: 'Ledgers' }));
   const edit = switcher.getByRole('button', { name: 'Edit' });
   await waitFor(() => expect((edit as HTMLButtonElement).disabled).toBe(false));
+  expect(switcher.getByRole('button', { name: /^Everyday\s*Monthly/ })).toBeTruthy();
+  expect(switcher.getByRole('button', { name: /^Life\s*Yearly/ })).toBeTruthy();
   fireEvent.click(edit);
   for (const name of ['Life', 'Shopping', 'Travel']) {
-    const tick = await switcher.findByRole('checkbox', { name });
+    const tick = await switcher.findByRole('checkbox', { name: `${name}, Yearly` });
     await waitFor(() => expect((tick as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(tick);
     await waitFor(() => expect(tick.getAttribute('aria-checked')).toBe('false'));
   }
-  expect((switcher.getByRole('checkbox', { name: 'Everyday' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((switcher.getByRole('checkbox', { name: 'Everyday, Monthly' }) as HTMLButtonElement).disabled).toBe(true);
   expect((await getDatabase().ledgers.toArray()).filter((l) => l.hidden)).toHaveLength(3);
   fireEvent.click(switcher.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -966,14 +968,14 @@ it('saves switcher ticks immediately, opens hidden ledgers under More, and keeps
   expect(more.getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(more);
   expect(more.getAttribute('aria-expanded')).toBe('true');
-  fireEvent.click(reopened.getByRole('button', { name: /^Life/ }));
+  fireEvent.click(reopened.getByRole('button', { name: /^Life\s*Yearly/ }));
   expect(await screen.findByRole('heading', { name: 'Life', level: 1 })).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   // Hiding changes only the switcher: quick add and the budget sheet still open.
   fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
   const add = within(await screen.findByRole('dialog', { name: 'Add expense' }));
   const ledger = (await add.findByLabelText('Ledger')) as HTMLSelectElement;
-  expect(ledger.selectedOptions[0]!.textContent).toBe('Life');
+  expect(ledger.selectedOptions[0]!.textContent).toBe('Life · Yearly');
   fireEvent.click(add.getByRole('button', { name: 'Cancel' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Set budget' }));

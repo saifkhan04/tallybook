@@ -60,6 +60,7 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
 
   const row = (ledger: Ledger) => {
     const current = ledger.id === currentLedgerId;
+    const type = ledger.period === 'month' ? 'Monthly' : 'Yearly';
     const total = data?.spent.get(ledger.id);
     const lastShown = !ledger.hidden && shown.length === 1;
     return (
@@ -69,7 +70,7 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
           className={styles.row}
           role={editing ? 'checkbox' : undefined}
           aria-checked={editing ? !ledger.hidden : undefined}
-          aria-label={editing ? ledger.name : undefined}
+          aria-label={editing ? `${ledger.name}, ${type}` : undefined}
           aria-current={!editing && current ? 'true' : undefined}
           aria-describedby={editing && lastShown ? 'ledger-visibility-hint' : undefined}
           disabled={editing && (saving || lastShown)}
@@ -83,7 +84,7 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
           <CategoryIcon icon={ledger.icon} colour={ledger.colour} />
           <span className={styles.text}>
             <span className={styles.name}>{ledger.name}</span>
-            <span className={styles.period}>{periodContaining(ledger.period, today).label}</span>
+            <span className={styles.period}>{type} · {periodContaining(ledger.period, today).label}</span>
           </span>
           {!editing && <span className={styles.spent}>{total === undefined ? '' : `${formatPence(total)} spent`}</span>}
           {!editing && (

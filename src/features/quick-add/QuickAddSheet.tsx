@@ -259,7 +259,9 @@ export function QuickAddSheet({
         }}
       >
         {ledgers?.map((ledger) => (
-          <option key={ledger.id} value={ledger.id}>{ledger.name}</option>
+          <option key={ledger.id} value={ledger.id}>
+            {ledger.name} · {ledger.period === 'month' ? 'Monthly' : 'Yearly'}
+          </option>
         ))}
       </select>
     </label>
