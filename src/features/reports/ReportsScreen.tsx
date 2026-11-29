@@ -9,7 +9,16 @@ import { ledgerTotal, progress, type Budget, type LedgerBudget, type Pace } from
 import { formatMonth, monthOf, type IsoDate } from '../../domain/dates.ts';
 import type { Category, Expense, Id, Ledger, LedgerCategory } from '../../domain/model.ts';
 import { formatPence, formatPounds, sumPence, type Pence } from '../../domain/money.ts';
-import { categoryRows, monthlyYear, monthsSoFar, shortMonthName, spentByMonth, yearlyYear } from '../../domain/reports.ts';
+import {
+  budgetStanding,
+  categoryRows,
+  monthlyYear,
+  monthsSoFar,
+  shortMonthName,
+  spentByMonth,
+  yearlyYear,
+  type BudgetStanding,
+} from '../../domain/reports.ts';
 import { BarChart, ChartLegend, type ChartLegendItem } from '../../ui/BarChart.tsx';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
@@ -438,6 +447,8 @@ function AllLedgers({ data, onChooseLedger }: { data: ReportData; onChooseLedger
 
   return (
     <>
+      <BudgetOverview data={data} ledgers={shownLedgers} byLedger={byLedger} onChooseLedger={onChooseLedger} />
+
       <section className={styles.card} aria-label="The year so far">
         <p className={styles.label}>{isThisYear ? `Spent in ${year} so far, all ledgers` : `Spent in ${year}, all ledgers`}</p>
         <p className={styles.amount}>{formatPence(total)}</p>
@@ -472,10 +483,6 @@ function AllLedgers({ data, onChooseLedger }: { data: ReportData; onChooseLedger
             </li>
           ))}
         </ul>
-        <p className={styles.note}>
-          <Icon name="alert" size={14} />
-          Budgets are compared inside each ledger. Open one to see it.
-        </p>
       </section>
 
       <Section title="Month by month">
@@ -544,6 +551,132 @@ function Section({ title, note, children }: { title: string; note?: string; chil
         {note && <span className={styles.sectionNote}>{note}</span>}
       </div>
       <div className={styles.card}>{children}</div>
+    </section>
+  );
+}
+
+/** Whole pounds, for the overview's short lines. */
+const whole = (amount: Pence) => formatPounds(Math.round(amount / 100) * 100);
+
+const STANDING_LABEL: Record<Pace, string> = { 'on-track': 'On track', 'above-pace': 'Watch', over: 'Over' };
+
+/**
+ * Every ledger against its budget at once: on track, ahead of where it would
+ * be by today (Watch), or over, with the categories past their own budgets.
+ */
+function BudgetOverview({
+  data,
+  ledgers,
+  byLedger,
+  onChooseLedger,
+}: {
+  data: ReportData;
+  ledgers: readonly Ledger[];
+  byLedger: ReadonlyMap<Id, Expense[]>;
+  onChooseLedger: (id: Id) => void;
+}) {
+  const { year, today } = data;
+  const isThisYear = year === today.slice(0, 4);
+  const rows: { ledger: Ledger; standing: BudgetStanding }[] = [];
+  const unbudgeted: Ledger[] = [];
+  for (const ledger of ledgers) {
+    const ids = data.ledgerCategories.filter((lc) => lc.ledgerId === ledger.id).map((lc) => lc.id);
+    const standing = budgetStanding(
+      ledger.period,
+      byLedger.get(ledger.id) ?? [],
+      (key) => ledgerTotal(data.totals, data.budgets, ledger.id, ids, key).amount,
+      data.budgets,
+      ids,
+      year,
+      today,
+    );
+    if (standing) rows.push({ ledger, standing });
+    else if (!ledger.archived) unbudgeted.push(ledger);
+  }
+  if (rows.length === 0) return null;
+
+  const counts = (['on-track', 'above-pace', 'over'] as const)
+    .map((pace) => [pace, rows.filter((r) => r.standing.pace === pace).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([pace, n]) => `${n} ${pace === 'on-track' ? 'on track' : pace === 'above-pace' ? 'to watch' : 'over'}`);
+  const categoryName = (lcId: Id) => {
+    const lc = data.ledgerCategories.find((l) => l.id === lcId);
+    return (lc && data.categoryById.get(lc.categoryId)?.name) ?? '';
+  };
+
+  return (
+    <section className={styles.card} aria-label="Your budgets">
+      <div className={styles.cardTop}>
+        <p className={styles.label}>{isThisYear ? `Your budgets in ${year} so far` : `Your budgets in ${year}`}</p>
+      </div>
+      <p className={styles.goalSummary}>{counts.join(' · ')}</p>
+      <ul className={styles.goalRows}>
+        {rows.map(({ ledger, standing }) => {
+          const share = standing.spent / standing.budget;
+          const over = standing.pace === 'over';
+          const overNames = standing.overCaps.map(categoryName).filter(Boolean);
+          const soFar = ledger.period === 'month' && isThisYear ? ' so far' : '';
+          return (
+            <li key={ledger.id}>
+              <HapticButton
+                wrapClassName={styles.rowWrap}
+                className={styles.goalRow}
+                aria-label={`${ledger.name}, ${STANDING_LABEL[standing.pace]}, ${formatPence(standing.spent)} of ${formatPence(
+                  standing.budget,
+                )}${soFar}${overNames.length > 0 ? `, over budget: ${overNames.join(', ')}` : ''}. Open`}
+                onClick={() => onChooseLedger(ledger.id)}
+              >
+                <span className={styles.goalTop}>
+                  <span className={styles.swatch} style={{ background: ledgerInk(ledger) }} />
+                  <span className={styles.ledgerName}>{ledger.name}</span>
+                  <Pill tone={standing.pace}>{STANDING_LABEL[standing.pace]}</Pill>
+                  <Icon name="chevron-right" size={16} strokeWidth={2.5} className={styles.chevron} />
+                </span>
+                <span className={styles.bar} aria-hidden="true">
+                  <span className={styles.track}>
+                    <span
+                      className={`${styles.fill} ${over ? styles.fillOver : ''}`}
+                      style={{ width: `${Math.min(share, 1) * 100}%`, background: over ? undefined : ledgerInk(ledger) }}
+                    />
+                  </span>
+                  {isThisYear && (
+                    <span className={styles.marker} style={{ left: `${(standing.expected / standing.budget) * 100}%` }} />
+                  )}
+                </span>
+                <span className={styles.cardFoot}>
+                  <span>
+                    {whole(standing.spent)} of {whole(standing.budget)}
+                    {soFar}
+                  </span>
+                  <span>{Math.round(share * 100)}%</span>
+                </span>
+                {standing.month && isThisYear && (
+                  <span className={styles.goalMonth}>
+                    This month: {whole(standing.month.spent)} of {whole(standing.month.budget)}
+                  </span>
+                )}
+                {overNames.length > 0 && (
+                  <span className={styles.goalOver}>
+                    Over budget{standing.month ? (isThisYear ? ' this month' : ` in ${fullMonthName(standing.month.key)}`) : ''}:{' '}
+                    {overNames.join(', ')}
+                  </span>
+                )}
+              </HapticButton>
+            </li>
+          );
+        })}
+      </ul>
+      {(isThisYear || unbudgeted.length > 0) && (
+        <p className={styles.note}>
+          <Icon name="alert" size={14} />
+          {[
+            isThisYear ? 'The line marks where spending would be by today.' : '',
+            unbudgeted.length > 0 ? `No budget: ${unbudgeted.map((l) => l.name).join(', ')}.` : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </p>
+      )}
     </section>
   );
 }

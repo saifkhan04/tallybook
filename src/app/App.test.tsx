@@ -804,6 +804,10 @@ it('shows Reports for the home ledger, all ledgers, a yearly ledger, and opens a
   fireEvent.change(screen.getByLabelText('Ledger'), { target: { value: '' } });
   expect(await screen.findByText(`Spent in ${year} so far, all ledgers`)).toBeTruthy();
   expect(summary().getByText('£84.00')).toBeTruthy();
+  // Your budgets lists each ledger with a total; Everyday has category budgets but no total.
+  const overview = within(screen.getByRole('region', { name: 'Your budgets' }));
+  expect(overview.getByRole('button', { name: /^Shopping, (On track|Watch), £64\.00 of £800\.00\. Open$/ })).toBeTruthy();
+  expect(overview.getByText(/No budget: Everyday, Giving, Travel\./)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^Shopping, £64\.00/ }));
   expect(await screen.findByText(`Used of the ${year} budget`)).toBeTruthy();
   expect(summary().getByText(`£736.00 left for ${year}`)).toBeTruthy();

@@ -1,7 +1,7 @@
-import { budgetInForce, type Budget, type PeriodKey } from './budget.ts';
+import { budgetInForce, progress, type Budget, type Pace, type PeriodKey } from './budget.ts';
 import { monthsOfYear } from './categoryStats.ts';
 import { formatMonth, monthOf, type IsoDate } from './dates.ts';
-import type { Id } from './model.ts';
+import type { Id, Period } from './model.ts';
 import type { Pence } from './money.ts';
 
 interface Spend {
@@ -172,4 +172,75 @@ export function categoryRows(
       };
     })
     .sort((a, b) => b.spent - a.spent);
+}
+
+/**
+ * How a ledger stands against its budget in a year, for Reports' overview of
+ * every ledger. A monthly ledger is measured over the months so far; a yearly
+ * one against its year's total.
+ */
+export interface BudgetStanding {
+  /** The budget measured against: the year's total, or the monthly totals of the months so far. */
+  budget: Pence;
+  spent: Pence;
+  /** Where spending would be by today if spread evenly; the whole budget for a past year. */
+  expected: Pence;
+  /** Over when past the budget; above pace when past where it would be by today. */
+  pace: Pace;
+  /** For a monthly ledger, the current month (or December of a past year). */
+  month: { key: PeriodKey; budget: Pence; spent: Pence } | null;
+  /** Categories past their own budget: in that month for a monthly ledger, in the year for a yearly one. */
+  overCaps: Id[];
+}
+
+/** A ledger's standing in `year`, or null when it has no budget to measure against. */
+export function budgetStanding(
+  period: Period,
+  expenses: readonly Spend[],
+  /** The ledger's total budget in a month or year (see `ledgerTotal`); 0 with none. */
+  totalFor: (key: PeriodKey) => Pence,
+  budgets: readonly Budget[],
+  ledgerCategoryIds: readonly Id[],
+  year: string,
+  today: IsoDate,
+): BudgetStanding | null {
+  const spent = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const overCaps = (key: PeriodKey, inPeriod: readonly Spend[]) =>
+    categoryRows(inPeriod, budgets, ledgerCategoryIds, key)
+      .filter((r) => r.budget > 0 && r.spent > r.budget)
+      .map((r) => r.ledgerCategoryId);
+
+  if (period === 'year') {
+    const budget = totalFor(year);
+    if (budget <= 0) return null;
+    const state = progress('year', year, budget, spent, today);
+    return {
+      budget,
+      spent,
+      expected: Math.round(budget * state.elapsedShare),
+      pace: state.pace,
+      month: null,
+      overCaps: overCaps(year, expenses),
+    };
+  }
+
+  const months = monthsSoFar(year, today);
+  const last = months.at(-1);
+  if (!last) return null;
+  const budget = months.reduce((sum, m) => sum + totalFor(m), 0);
+  if (budget <= 0) return null;
+  const monthExpenses = expenses.filter((e) => monthOf(e.date) === last);
+  const monthSpent = monthExpenses.reduce((sum, e) => sum + e.amount, 0);
+  const monthBudget = totalFor(last);
+  const elapsed = progress('month', last, monthBudget, monthSpent, today).elapsedShare;
+  const expected = budget - monthBudget + Math.round(monthBudget * elapsed);
+  const pace: Pace = spent > budget ? 'over' : spent > expected ? 'above-pace' : 'on-track';
+  return {
+    budget,
+    spent,
+    expected,
+    pace,
+    month: { key: last, budget: monthBudget, spent: monthSpent },
+    overCaps: overCaps(last, monthExpenses),
+  };
 }
