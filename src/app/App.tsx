@@ -17,7 +17,7 @@ import { NEW_CATEGORY_TITLE_ID, NewCategorySheet } from '../features/categories/
 import { getDatabase, requestPersistentStorage } from '../data/db.ts';
 import { listLedgers } from '../data/ledgers.ts';
 import { deleteExpense, restoreExpense } from '../data/expenses.ts';
-import { restoreCategory } from '../data/categories.ts';
+import { restoreCategory, undoDeleteCategory } from '../data/categories.ts';
 import { catchUpRecurring, deleteRecurring, restoreRecurring, setRecurringEndDate } from '../data/recurring.ts';
 import type { IsoDate } from '../domain/dates.ts';
 import type { Expense, Id } from '../domain/model.ts';
@@ -200,6 +200,10 @@ export default function App() {
           onArchived={(categoryId, name) => {
             navigate(paths.categories);
             showUndo(`${name} archived`, () => restoreCategory(db, categoryId, new Date()));
+          }}
+          onDeleted={(categoryId, name, stamp) => {
+            navigate(paths.categories);
+            showUndo(`${name} deleted`, () => undoDeleteCategory(db, categoryId, stamp, new Date()));
           }}
         />
       )}

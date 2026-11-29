@@ -5,6 +5,7 @@ import {
   addSubcategory,
   archiveCategory,
   CategoryChangeError,
+  deleteCategory,
   getCategoryEditView,
   removeSubcategory,
   renameSubcategory,
@@ -34,6 +35,8 @@ export interface CategoryEditScreenProps {
   onUndoable: (message: string, undo: () => Promise<void>) => void;
   /** After archiving, so the app can go back to the list with Undo. */
   onArchived: (categoryId: Id, name: string) => void;
+  /** After deleting one never used; `stamp` undoes it. */
+  onDeleted: (categoryId: Id, name: string, stamp: string) => void;
 }
 
 /** Why a change was refused, in words. */
@@ -44,6 +47,7 @@ function describe(error: unknown, what: 'category' | 'subcategory'): string {
     return `It still has ${payments}. End or delete ${error.count === 1 ? 'it' : 'them'} first, in Settings › Recurring payments.`;
   }
   if (error.problem === 'not-found') return 'This category no longer exists.';
+  if (error.problem === 'in-use') return 'It has expenses now, so it can be archived but not deleted.';
   return describeNameProblem(error.problem, what);
 }
 
@@ -55,7 +59,14 @@ const blurOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
  * One category of the shared list. Every change saves at once: name (when
  * the field is left), icon, colour and its subcategories.
  */
-export function CategoryEditScreen({ categoryId, today, onBack, onUndoable, onArchived }: CategoryEditScreenProps) {
+export function CategoryEditScreen({
+  categoryId,
+  today,
+  onBack,
+  onUndoable,
+  onArchived,
+  onDeleted,
+}: CategoryEditScreenProps) {
   const db = getDatabase();
   const view = useLiveQuery(() => getCategoryEditView(db, categoryId, today), [db, categoryId, today]);
   const [name, setName] = useState<string | null>(null);
@@ -74,7 +85,18 @@ export function CategoryEditScreen({ categoryId, today, onBack, onUndoable, onAr
     );
   }
 
-  const { category, subcategories, ledgers, otherLedgers } = view;
+  const { category, subcategories, ledgers, otherLedgers, usage } = view;
+  // A category never used can be deleted; one with spending can only be archived, to keep its history.
+  const unused = usage.expenses + usage.recurring === 0;
+  const uses = [
+    ...(usage.expenses > 0 ? [usage.expenses === 1 ? '1 expense' : `${usage.expenses.toLocaleString('en-GB')} expenses`] : []),
+    ...(usage.recurring > 0 ? [usage.recurring === 1 ? '1 recurring payment' : `${usage.recurring} recurring payments`] : []),
+  ].join(' and ');
+  const footnote = unused
+    ? 'It has never been used, so it can be deleted for good.'
+    : category.archived
+      ? `Brings it back to quick add and its ledgers. It has ${uses}, so it can't be deleted.`
+      : `${category.name} has ${uses}, so it can be archived but not deleted. Archiving hides it from quick add and the home tiles; its history stays.`;
   const shownName = name ?? category.name;
   const problemAt = (where: NonNullable<typeof problem>['where']) =>
     problem?.where === where && (
@@ -123,6 +145,15 @@ export function CategoryEditScreen({ categoryId, today, onBack, onUndoable, onAr
       setProblem(null);
     } catch (error) {
       setProblem({ where: 'subs', text: describe(error, 'subcategory') });
+    }
+  };
+
+  const remove = async () => {
+    try {
+      const stamp = await deleteCategory(db, categoryId, new Date());
+      onDeleted(categoryId, category.name, stamp);
+    } catch (error) {
+      setProblem({ where: 'archive', text: describe(error, 'category') });
     }
   };
 
@@ -275,27 +306,32 @@ export function CategoryEditScreen({ categoryId, today, onBack, onUndoable, onAr
       </p>
 
       <div className={styles.card}>
-        {category.archived ? (
+        {category.archived && (
           <HapticButton
+            wrapClassName={styles.rowWrap}
             className={`${styles.dangerRow} ${styles.restoreRow}`}
             onClick={() => void restoreCategory(db, categoryId, new Date())}
           >
             <Icon name="archive" size={20} />
             Bring back {category.name}
           </HapticButton>
-        ) : (
-          <HapticButton className={styles.dangerRow} onClick={() => void archive()}>
-            <Icon name="archive" size={20} />
-            Archive {category.name}
+        )}
+        {unused ? (
+          <HapticButton wrapClassName={styles.rowWrap} className={styles.dangerRow} onClick={() => void remove()}>
+            <Icon name="trash" size={20} />
+            Delete {category.name}
           </HapticButton>
+        ) : (
+          !category.archived && (
+            <HapticButton wrapClassName={styles.rowWrap} className={styles.dangerRow} onClick={() => void archive()}>
+              <Icon name="archive" size={20} />
+              Archive {category.name}
+            </HapticButton>
+          )
         )}
       </div>
       {problemAt('archive')}
-      <p className={styles.hint}>
-        {category.archived
-          ? 'Brings it back to quick add and its ledgers.'
-          : "Hides it from quick add and the home tiles. Past expenses keep it, so Reports don't change."}
-      </p>
+      <p className={styles.hint}>{footnote}</p>
     </main>
   );
 }

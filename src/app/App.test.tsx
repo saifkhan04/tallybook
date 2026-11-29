@@ -691,6 +691,24 @@ it('edits the shared categories from Settings: rename, subcategories with Undo, 
   const db = getDatabase();
   render(<App />);
   expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  const [everyday] = await db.ledgers.orderBy('sortOrder').toArray();
+  const dining = (await db.ledgerCategories.where('ledgerId').equals(everyday!.id).toArray()).find((lc) => lc.sortOrder === 2)!;
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  await act(async () => {
+    await db.expenses.add({
+      id: 'd1',
+      ledgerCategoryId: dining.id,
+      subcategoryId: null,
+      amount: 1200,
+      date,
+      note: null,
+      recurringId: null,
+      ownerId: null,
+      updatedAt: now.toISOString(),
+      deletedAt: null,
+    });
+  });
   fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
   fireEvent.click(await screen.findByRole('button', { name: /^Categories/ }));
   expect(await screen.findByRole('heading', { name: 'Categories', level: 1 })).toBeTruthy();
@@ -746,4 +764,15 @@ it('edits the shared categories from Settings: rename, subcategories with Undo, 
   // It went into the ledger on home, chosen to start with.
   expect(await screen.findByText('Everyday', { selector: 'span' })).toBeTruthy();
   expect(window.location.pathname).toMatch(/^\/settings\/categories\/.+/);
+
+  // Never used, so it can be deleted, with Undo; Dining (with spending) offered only Archive.
+  await act(async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Pets' }));
+  });
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Pets deleted'));
+  await waitFor(() => expect(screen.queryByText('Pets')).toBeNull());
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+  });
+  expect(await screen.findByText('Pets')).toBeTruthy();
 });

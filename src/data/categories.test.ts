@@ -6,20 +6,23 @@ import { budgetInForce } from '../domain/budget.ts';
 import { listLedgerBudgets, saveBudgets } from './budgets.ts';
 import {
   addCategoryToLedger,
+  deleteCategory,
+  undoDeleteCategory,
   addSubcategory,
   archiveCategory,
   CategoryChangeError,
   createCategory,
   getCategoryEditView,
   listCategories,
-  listCategoryGroups,
   removeSubcategory,
   renameSubcategory,
   reorderSubcategories,
+  restoreSubcategory,
   restoreCategory,
   updateCategory,
 } from './categories.ts';
 import { TallyDatabase } from './db.ts';
+import { addExpense } from './expenses.ts';
 import { newId } from './ids.ts';
 import { getLedgerView, listLedgers } from './ledgers.ts';
 import { addRecurring, setRecurringEndDate } from './recurring.ts';
@@ -137,33 +140,11 @@ describe('subcategories', () => {
     let view = (await getCategoryEditView(db, charity.id, today))!;
     expect(view.subcategories.map((s) => s.name)).toEqual(['Health', 'Animal welfare']);
 
-    // Removing keeps the row; adding the same name again brings it back.
+    // Never used, so removing deletes it; the same name again is a new one.
     await removeSubcategory(db, health.id, now);
     view = (await getCategoryEditView(db, charity.id, today))!;
     expect(view.subcategories.map((s) => s.name)).toEqual(['Animal welfare']);
-    const back = await addSubcategory(db, charity.id, 'health', now);
-    expect(back.id).toBe(health.id);
-    expect(back.name).toBe('health');
-  });
-});
-
-describe('listCategoryGroups', () => {
-  it('groups categories by ledger in each ledger’s order, with shared ones in each and new ones apart', async () => {
-    await createCategory(db, { name: 'Pets', icon: 'paw', colour: 'brown' }, [], now);
-    const { groups, archived } = await listCategoryGroups(db);
-    expect(groups.map((g) => g.ledger?.name ?? null)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel', null]);
-    expect(groups[0]!.items.map((i) => i.category.name)).toEqual([
-      'Bills',
-      'Subscriptions',
-      'Dining',
-      'Food on the go',
-      'Groceries',
-      'Transport',
-      'Entertainment',
-    ]);
-    expect(groups[3]!.items.some((i) => i.category.name === 'Transport')).toBe(true);
-    expect(groups[4]!.items.map((i) => i.category.name)).toEqual(['Pets']);
-    expect(archived).toEqual([]);
+    expect((await addSubcategory(db, charity.id, 'health', now)).id).not.toBe(health.id);
   });
 });
 
@@ -181,16 +162,45 @@ describe('ledgers of a category', () => {
     expect((await getCategoryEditView(db, pets.id, today))!.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life']);
   });
 
-  it('moves a category only in an archived ledger to "In no ledger", and drops an archived ledger from the groups', async () => {
-    const ledgers = await listLedgers(db);
-    const travel = ledgers.find((l) => l.name === 'Travel')!;
+  it('leaves out an archived ledger, so a category only in it is in no ledger', async () => {
+    const travel = (await listLedgers(db)).find((l) => l.name === 'Travel')!;
     await db.ledgers.update(travel.id, { archived: true });
-    const { groups } = await listCategoryGroups(db);
-    expect(groups.map((g) => g.ledger?.name ?? null)).toEqual(['Everyday', 'Life', 'Shopping', null]);
-    // Flights was only in Travel; Transport is still in Everyday.
-    expect(groups.at(-1)!.items.map((i) => i.category.name)).toEqual(
-      expect.arrayContaining(['Flights', 'Accommodation', 'Visa and documents', 'Food and drink', 'Shopping']),
-    );
-    expect(groups.at(-1)!.items.some((i) => i.category.name === 'Transport')).toBe(false);
+    const list = await listCategories(db);
+    const ledgersOf = (name: string) => list.find((c) => c.category.name === name)!.ledgers.map((l) => l.name);
+    expect(ledgersOf('Flights')).toEqual([]);
+    expect(ledgersOf('Transport')).toEqual(['Everyday']);
+  });
+});
+
+describe('deleting', () => {
+  it('deletes a category never used, with Undo, and refuses one with spending', async () => {
+    const [everyday] = await listLedgers(db);
+    const pets = await createCategory(db, { name: 'Pets', icon: 'paw', colour: 'brown' }, [everyday!.id], now);
+    await addSubcategory(db, pets.id, 'Vet', now);
+    const stamp = await deleteCategory(db, pets.id, now);
+    expect((await listCategories(db)).some((c) => c.category.id === pets.id)).toBe(false);
+    expect((await getLedgerView(db, everyday!.id))!.categories.some((c) => c.category.id === pets.id)).toBe(false);
+
+    await undoDeleteCategory(db, pets.id, stamp, now);
+    const back = (await getCategoryEditView(db, pets.id, today))!;
+    expect(back.subcategories.map((s) => s.name)).toEqual(['Vet']);
+    expect(back.ledgers.map((l) => l.name)).toEqual(['Everyday']);
+
+    const dining = await everydayCategory('Dining');
+    await addExpense(db, { ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: null, amount: 500, date: today, note: null }, now);
+    expect(await refusal(deleteCategory(db, dining.category.id, now))).toEqual({ problem: 'in-use', count: 1 });
+  });
+
+  it('deletes an unused subcategory, but keeps one with expenses out of sight', async () => {
+    const dining = await everydayCategory('Dining');
+    const [cafes, restaurants] = dining.subcategories;
+    await addExpense(db, { ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: cafes!.id, amount: 450, date: today, note: null }, now);
+    expect(await removeSubcategory(db, cafes!.id, now)).toBe('archived');
+    // Kept for its expenses, so adding the name again brings it back.
+    expect((await addSubcategory(db, dining.category.id, 'cafés', now)).id).toBe(cafes!.id);
+    expect(await removeSubcategory(db, restaurants!.id, now)).toBe('deleted');
+    expect((await db.subcategories.get(restaurants!.id))!.deletedAt).not.toBeNull();
+    await restoreSubcategory(db, restaurants!.id, now);
+    expect((await db.subcategories.get(restaurants!.id))!.deletedAt).toBeNull();
   });
 });
