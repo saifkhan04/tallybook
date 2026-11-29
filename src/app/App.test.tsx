@@ -95,12 +95,20 @@ it('uses the phone keyboard for payment names, keeps category tiles visible and 
   fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
   fireEvent.click(await screen.findByRole('button', { name: /Recurring payments/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Add recurring payment' }));
-  const sheet = within(await screen.findByRole('dialog', { name: 'New payment' }));
+  const dialog = await screen.findByRole('dialog', { name: 'New payment' });
+  const sheet = within(dialog);
   const name = sheet.getByLabelText('Name') as HTMLInputElement;
   expect(name.readOnly).toBe(false);
   expect(name.inputMode).not.toBe('none');
   expect(sheet.getByRole('radiogroup', { name: 'Type' }).compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // Focusing Name shrinks the sheet. The tap can finish on its backdrop.
+  fireEvent.pointerDown(name, { pointerId: 1, button: 0 });
   act(() => name.focus());
+  fireEvent.pointerUp(dialog, { pointerId: 1, button: 0 });
+  fireEvent.click(dialog);
+  fireEvent.animationEnd(dialog);
+  expect(screen.getByRole('dialog', { name: 'New payment' })).toBe(dialog);
+  expect(document.activeElement).toBe(name);
   expect(sheet.queryByRole('button', { name: 'Decimal point' })).toBeNull();
   fireEvent.change(name, { target: { value: 'Gym' } });
   fireEvent.keyDown(name, { key: 'Enter' });
@@ -113,6 +121,12 @@ it('uses the phone keyboard for payment names, keeps category tiles visible and 
   fireEvent.change(sheet.getByLabelText('Ledger'), { target: { value: life.id } });
   await waitFor(() => expect((sheet.getByRole('button', { name: 'Add Gym · £5.00 yearly' }) as HTMLButtonElement).disabled).toBe(true));
   expect(sheet.getByRole('group', { name: 'Category' }).querySelector('[aria-pressed="true"]')).toBeNull();
+
+  // A deliberate backdrop tap still dismisses the sheet.
+  fireEvent.pointerDown(dialog, { pointerId: 2, button: 0 });
+  fireEvent.pointerUp(dialog, { pointerId: 2, button: 0 });
+  fireEvent.click(dialog);
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New payment' })).toBeNull());
 });
 
 it('shows payments and removed subcategories in Breakdown, drills into expenses and keeps the chosen view for the session', async () => {

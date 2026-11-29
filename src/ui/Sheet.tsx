@@ -33,6 +33,7 @@ interface Drag {
 export function Sheet({ open, onClose, labelledBy, children }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useRef<Drag | null>(null);
+  const backdropPointer = useRef<number | null>(null);
   // While closing, the content stays on screen until the slide-down ends.
   const [closing, setClosing] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
@@ -82,6 +83,7 @@ export function Sheet({ open, onClose, labelledBy, children }: SheetProps) {
   }, [open]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDialogElement>) => {
+    backdropPointer.current = event.button === 0 && event.target === event.currentTarget ? event.pointerId : null;
     if (!(event.target instanceof Element) || !event.target.closest(`[${SHEET_GRAB_ATTRIBUTE}]`)) return;
     drag.current = {
       pointerId: event.pointerId,
@@ -115,6 +117,9 @@ export function Sheet({ open, onClose, labelledBy, children }: SheetProps) {
   };
 
   const endDrag = (event: ReactPointerEvent<HTMLDialogElement>, cancelled: boolean) => {
+    if (cancelled || event.target !== event.currentTarget || backdropPointer.current !== event.pointerId) {
+      backdropPointer.current = null;
+    }
     const current = drag.current;
     const dialog = ref.current;
     drag.current = null;
@@ -152,7 +157,11 @@ export function Sheet({ open, onClose, labelledBy, children }: SheetProps) {
         onClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        // Focusing a field can move the sheet before the tap finishes. Only a
+        // tap that started and ended on the backdrop should dismiss it.
+        const dismiss = backdropPointer.current !== null && event.target === event.currentTarget;
+        backdropPointer.current = null;
+        if (dismiss) onClose();
       }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
