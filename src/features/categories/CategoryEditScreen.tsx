@@ -279,6 +279,8 @@ export function CategoryEditScreen({
       </div>
       {problemAt('subs')}
       <p className={styles.hint}>
+        {category.recurring &&
+          `Each ${category.recurring} is a subcategory here. New ones can also be added as you go: tap New when adding a payment. `}
         Renaming a subcategory renames it on past expenses too. Removing one keeps its expenses; they show as No
         subcategory.
       </p>
