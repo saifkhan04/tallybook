@@ -434,6 +434,11 @@
   opacity: 0.55;
 }
 
+.dangerRow:disabled {
+  color: var(--text-2);
+  opacity: 0.6;
+}
+
 /* The New category sheet */
 
 .sheet {

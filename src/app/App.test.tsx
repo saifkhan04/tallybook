@@ -739,6 +739,9 @@ it('edits the shared categories from Settings: rename, subcategories with Undo, 
   });
   expect(await screen.findByLabelText('Name of Cafés')).toBeTruthy();
 
+  // With spending, Delete is there but greyed out.
+  expect((screen.getByRole('button', { name: 'Delete Eating out' }) as HTMLButtonElement).disabled).toBe(true);
+
   // Archive: back to the list, under Archived, with Undo.
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Archive Eating out' }));

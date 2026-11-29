@@ -92,11 +92,14 @@ export function CategoryEditScreen({
     ...(usage.expenses > 0 ? [usage.expenses === 1 ? '1 expense' : `${usage.expenses.toLocaleString('en-GB')} expenses`] : []),
     ...(usage.recurring > 0 ? [usage.recurring === 1 ? '1 recurring payment' : `${usage.recurring} recurring payments`] : []),
   ].join(' and ');
-  const footnote = unused
-    ? 'It has never been used, so it can be deleted for good.'
-    : category.archived
-      ? `Brings it back to quick add and its ledgers. It has ${uses}, so it can't be deleted.`
-      : `${category.name} has ${uses}, so it can be archived but not deleted. Archiving hides it from quick add and the home tiles; its history stays.`;
+  const footnote = [
+    category.archived
+      ? 'Bringing it back returns it to quick add and its ledgers.'
+      : 'Archiving hides it from quick add and the home tiles; its history stays.',
+    unused
+      ? 'It has never been used, so it can also be deleted for good.'
+      : `It has ${uses}, so it can't be deleted.`,
+  ].join(' ');
   const shownName = name ?? category.name;
   const problemAt = (where: NonNullable<typeof problem>['where']) =>
     problem?.where === where && (
@@ -316,19 +319,23 @@ export function CategoryEditScreen({
             Bring back {category.name}
           </HapticButton>
         )}
-        {unused ? (
-          <HapticButton wrapClassName={styles.rowWrap} className={styles.dangerRow} onClick={() => void remove()}>
-            <Icon name="trash" size={20} />
-            Delete {category.name}
+        {!category.archived && (
+          <HapticButton wrapClassName={styles.rowWrap} className={styles.dangerRow} onClick={() => void archive()}>
+            <Icon name="archive" size={20} />
+            Archive {category.name}
           </HapticButton>
-        ) : (
-          !category.archived && (
-            <HapticButton wrapClassName={styles.rowWrap} className={styles.dangerRow} onClick={() => void archive()}>
-              <Icon name="archive" size={20} />
-              Archive {category.name}
-            </HapticButton>
-          )
         )}
+        {/* Delete is always there, greyed out once the category has spending. */}
+        <HapticButton
+          wrapClassName={styles.rowWrap}
+          className={styles.dangerRow}
+          disabled={!unused}
+          aria-description={unused ? undefined : `It has ${uses}, so it can't be deleted`}
+          onClick={() => void remove()}
+        >
+          <Icon name="trash" size={20} />
+          Delete {category.name}
+        </HapticButton>
       </div>
       {problemAt('archive')}
       <p className={styles.hint}>{footnote}</p>
