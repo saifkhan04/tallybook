@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ledgerBudget, type Budget } from './budget.ts';
 import {
+  budgetStanding,
   categoryRows,
   categoryTotals,
   monthlyYear,
@@ -122,5 +123,50 @@ describe('budget steps', () => {
       '£140 from Jun, then none from Sep, then £200 from Nov',
     );
     expect(monthlyYear([], sum([], ['dining']), '2026', '2026-12-01', pounds).budgetSteps).toBeNull();
+  });
+});
+
+describe('budgetStanding', () => {
+  const yearly = (amount: number) => () => amount;
+
+  it('measures a yearly ledger against its total and the share of the year gone', () => {
+    const caps = [budget('partner', '2026', 70000), budget('family', '2026', 30000)];
+    // 1 July 2026 is day 182 of 365, so about half the year has gone.
+    const expenses = [spend('partner', 40000, '2026-03-01'), spend('family', 35000, '2026-05-01')];
+    const standing = budgetStanding('year', expenses, yearly(100000), caps, ['partner', 'family'], '2026', '2026-07-01')!;
+    expect(standing).toMatchObject({ budget: 100000, spent: 75000, pace: 'above-pace', month: null, overCaps: ['family'] });
+    expect(standing.expected).toBe(Math.round((100000 * 182) / 365));
+    // Under pace later in the year, and over once past the total.
+    expect(budgetStanding('year', expenses, yearly(100000), caps, ['partner', 'family'], '2026', '2026-11-01')!.pace).toBe('on-track');
+    expect(budgetStanding('year', expenses, yearly(70000), caps, ['partner', 'family'], '2026', '2026-11-01')!.pace).toBe('over');
+  });
+
+  it('measures a monthly ledger over the months so far, with this month and its categories over their caps', () => {
+    const caps = [budget('dining', '2026-01', 30000), budget('groceries', '2026-01', 25000)];
+    const totalFor = (key: string) => (key < '2026-03' ? 50000 : 60000);
+    const expenses = [
+      spend('dining', 40000, '2026-01-10'),
+      spend('groceries', 20000, '2026-02-10'),
+      spend('dining', 35000, '2026-03-05'),
+      spend('groceries', 5000, '2026-03-06'),
+    ];
+    // 10 March: January and February in full plus 10 of March's 31 days.
+    const standing = budgetStanding('month', expenses, totalFor, caps, ['dining', 'groceries'], '2026', '2026-03-10')!;
+    expect(standing.budget).toBe(160000);
+    expect(standing.spent).toBe(100000);
+    expect(standing.expected).toBe(100000 + Math.round((60000 * 10) / 31));
+    expect(standing.pace).toBe('on-track');
+    expect(standing.month).toEqual({ key: '2026-03', budget: 60000, spent: 40000 });
+    // Dining went over in January too, but only this month counts.
+    expect(standing.overCaps).toEqual(['dining']);
+  });
+
+  it('measures a past year in full, and gives nothing without a budget', () => {
+    const totalFor = () => 50000;
+    const expenses = [spend('dining', 700000, '2025-06-01')];
+    const standing = budgetStanding('month', expenses, totalFor, [], ['dining'], '2025', '2026-03-10')!;
+    expect(standing).toMatchObject({ budget: 600000, expected: 600000, pace: 'over', month: { key: '2025-12', spent: 0 } });
+    expect(budgetStanding('month', expenses, () => 0, [], ['dining'], '2025', '2026-03-10')).toBeNull();
+    expect(budgetStanding('year', expenses, () => 0, [], ['dining'], '2025', '2026-03-10')).toBeNull();
   });
 });

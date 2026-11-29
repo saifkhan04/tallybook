@@ -455,6 +455,71 @@
   flex: none;
 }
 
+/* Your budgets: every ledger against its budget, on All ledgers. */
+.goalSummary {
+  margin: -4px 0 0;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.goalRows {
+  margin: 0 -16px;
+  padding: 0;
+  list-style: none;
+}
+
+.goalRows > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.goalRow {
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.goalRow:active,
+.goalRow[data-pressed] {
+  background: var(--control);
+}
+
+.goalRow .bar,
+.goalRow .track,
+.goalRow .fill {
+  display: block;
+}
+
+.goalTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+
+.goalTop .ledgerName {
+  flex: 1;
+  font-weight: 700;
+}
+
+.goalMonth {
+  margin-top: -4px;
+  font-size: 0.8125rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.goalOver {
+  font-size: 0.8125rem;
+  color: var(--danger-text);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .screen {
     animation: none;
