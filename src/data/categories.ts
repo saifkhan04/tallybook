@@ -30,6 +30,8 @@ export interface CategoryListItem {
 
 /** What the category editor shows. */
 export interface CategoryEditView extends CategoryListItem {
+  /** Active placement IDs by ledger, for removing a category from one ledger. */
+  ledgerCategoryIds: ReadonlyMap<Id, Id>;
   /** The ledgers it isn't in yet, that it can be added to. */
   otherLedgers: Ledger[];
   subcategories: Subcategory[];
@@ -111,18 +113,20 @@ export async function getCategoryEditView(
 ): Promise<CategoryEditView | undefined> {
   const category = await db.categories.get(categoryId);
   if (!category || !live(category)) return undefined;
-  const [subcategories, ledgers, allLedgers, runningRecurring, usage] = await Promise.all([
+  const [subcategories, ledgers, allLedgers, runningRecurring, usage, placements] = await Promise.all([
     db.subcategories.where('categoryId').equals(categoryId).toArray(),
     ledgersByCategory(db),
     db.ledgers.orderBy('sortOrder').toArray(),
     countRunningRecurring(db, categoryId, today),
     categoryUsage(db, categoryId),
+    db.ledgerCategories.where('categoryId').equals(categoryId).toArray(),
   ]);
   const shown = subcategories.filter((s) => live(s) && !s.archived).sort(bySortOrder);
   const inLedgers = ledgers.get(categoryId) ?? [];
   return {
     category,
     ledgers: inLedgers,
+    ledgerCategoryIds: new Map(placements.filter((lc) => live(lc) && !lc.archived).map((lc) => [lc.ledgerId, lc.id])),
     otherLedgers: allLedgers.filter((l) => live(l) && !l.archived && !inLedgers.some((i) => i.id === l.id)),
     subcategoryCount: shown.length,
     subcategories: shown,

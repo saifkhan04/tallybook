@@ -17,9 +17,10 @@ import {
 } from '../../data/categories.ts';
 import type { BudgetSnapshot } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
+import { LedgerChangeError, removeCategoryFromLedger, restoreCategoryToLedger } from '../../data/ledgerSettings.ts';
 import { describeNameProblem } from '../../domain/category.ts';
 import type { IsoDate } from '../../domain/dates.ts';
-import { CATEGORY_COLOURS, type Id, type Subcategory } from '../../domain/model.ts';
+import { CATEGORY_COLOURS, type Id, type Ledger, type Subcategory } from '../../domain/model.ts';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
@@ -32,7 +33,7 @@ export interface CategoryEditScreenProps {
   categoryId: Id;
   today: IsoDate;
   onBack: () => void;
-  /** Shows a message with Undo, after removing a subcategory. */
+  /** Shows a message with Undo, after removing a subcategory or ledger membership. */
   onUndoable: (message: string, undo: () => Promise<void>) => void;
   /** After archiving, so the app can go back to the list with Undo; `snapshots` are the budgets it replaced. */
   onArchived: (categoryId: Id, name: string, snapshots: BudgetSnapshot[]) => void;
@@ -72,7 +73,8 @@ export function CategoryEditScreen({
   const view = useLiveQuery(() => getCategoryEditView(db, categoryId, today), [db, categoryId, today]);
   const [name, setName] = useState<string | null>(null);
   const [newSub, setNewSub] = useState('');
-  const [problem, setProblem] = useState<{ where: 'name' | 'subs' | 'archive'; text: string } | null>(null);
+  const [problem, setProblem] = useState<{ where: 'name' | 'subs' | 'ledgers' | 'archive'; text: string } | null>(null);
+  const [removingLedger, setRemovingLedger] = useState<Id | null>(null);
   if (view === undefined) {
     return (
       <main className={styles.screen}>
@@ -149,6 +151,35 @@ export function CategoryEditScreen({
       setProblem(null);
     } catch (error) {
       setProblem({ where: 'subs', text: describe(error, 'subcategory') });
+    }
+  };
+
+  const takeOut = async (ledger: Ledger) => {
+    const placementId = view.ledgerCategoryIds.get(ledger.id);
+    if (!placementId || removingLedger !== null) return;
+    setRemovingLedger(ledger.id);
+    setProblem(null);
+    try {
+      const { snapshots } = await removeCategoryFromLedger(db, placementId, today, new Date());
+      onUndoable(`${category.name} taken out of ${ledger.name}`, () =>
+        restoreCategoryToLedger(db, placementId, snapshots, new Date()),
+      );
+    } catch (error) {
+      const text = error instanceof LedgerChangeError && error.problem === 'recurring-running'
+        ? `${ledger.name} still has ${error.count === 1 ? 'a recurring payment' : `${error.count} recurring payments`} in this category. End or move ${error.count === 1 ? 'it' : 'them'} first.`
+        : "Couldn't remove it from this ledger. Please try again.";
+      setProblem({ where: 'ledgers', text });
+    } finally {
+      setRemovingLedger(null);
+    }
+  };
+
+  const addToLedger = async (ledgerId: Id) => {
+    try {
+      await addCategoryToLedger(db, categoryId, ledgerId, new Date());
+      setProblem(null);
+    } catch (error) {
+      setProblem({ where: 'ledgers', text: describe(error, 'category') });
     }
   };
 
@@ -290,25 +321,35 @@ export function CategoryEditScreen({
         {ledgers.map((ledger) => (
           <span key={ledger.id} className={styles.chip} style={categoryStyle(ledger.colour)}>
             <span className={styles.chipDot} />
-            {ledger.name}
+            <span className={styles.chipLabel}>{ledger.name}</span>
+            <HapticButton
+              wrapClassName={styles.chipRemoveWrap}
+              className={styles.chipRemove}
+              aria-label={`Remove ${category.name} from ${ledger.name}`}
+              disabled={removingLedger !== null}
+              onClick={() => void takeOut(ledger)}
+            >
+              <span className={styles.removeDot}><Icon name="minus" size={14} strokeWidth={3.5} /></span>
+            </HapticButton>
           </span>
         ))}
-        {otherLedgers.length > 0 && !category.archived && (
+        {otherLedgers.length > 0 && !category.archived && removingLedger === null && (
           <MenuChip
             label="Add to a ledger"
             value=""
             shown={ledgers.length === 0 ? 'Add to a ledger' : 'Add to another'}
             options={[{ value: '', label: 'Choose a ledger' }, ...otherLedgers.map((l) => ({ value: l.id, label: l.name }))]}
             onChange={(ledgerId) => {
-              if (ledgerId) void addCategoryToLedger(db, categoryId, ledgerId, new Date());
+              if (ledgerId) void addToLedger(ledgerId);
             }}
           />
         )}
       </div>
+      {problemAt('ledgers')}
       <p className={styles.hint}>
         {ledgers.length === 0
           ? 'In no ledger yet, so it isn’t in quick add. Add it to one to use it.'
-          : `Each ledger keeps its own ${category.name} spending. Set its budget on the ledger’s home.`}
+          : `Each ledger keeps its own ${category.name} spending. Tap − to remove it from a ledger; its past spending stays in Reports and Transactions.`}
       </p>
 
       <div className={styles.card}>
