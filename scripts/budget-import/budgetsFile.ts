@@ -10,6 +10,20 @@ export interface BudgetInput {
   amount: number;
 }
 
+/** A ledger's own total from a month or year, from the table's **Total** row. */
+export interface TotalInput {
+  ledger: string;
+  /** `YYYY-MM` for a monthly ledger, `YYYY` for a yearly one. */
+  startsFrom: string;
+  /** In pence. */
+  amount: number;
+}
+
+export interface BudgetsFile {
+  budgets: BudgetInput[];
+  totals: TotalInput[];
+}
+
 const cells = (line: string) =>
   line
     .trim()
@@ -21,10 +35,13 @@ const cells = (line: string) =>
  * Reads starting budgets from a Markdown file: a `## Ledger` heading per
  * ledger, then a table whose first column is the category and whose other
  * columns are headed `From 2026-01` (or `From 2026`) with amounts in pounds.
- * Bold rows (such as a **Total**) are skipped. Blank amounts mean 0.
+ * Blank amounts mean 0. A **Total** row sets the ledger's own total for each
+ * column that has one, so it can be less than its categories add up to; other
+ * bold rows are skipped.
  */
-export function parseBudgetsFile(markdown: string): BudgetInput[] {
+export function parseBudgetsFile(markdown: string): BudgetsFile {
   const budgets: BudgetInput[] = [];
+  const totals: TotalInput[] = [];
   let ledger: string | null = null;
   let columns: (string | null)[] | null = null;
 
@@ -47,15 +64,19 @@ export function parseBudgetsFile(markdown: string): BudgetInput[] {
     }
     if (!ledger) throw new Error(`Line ${index + 1}: a table before any "## Ledger" heading`);
     const [category = '', ...amounts] = row;
-    if (category.startsWith('**') || category === '') continue;
+    const isTotal = /^\*\*\s*total\s*\*\*$/i.test(category);
+    if ((category.startsWith('**') && !isTotal) || category === '') continue;
     amounts.forEach((text, i) => {
       const startsFrom = columns?.[i];
       if (!startsFrom) return;
-      const cleaned = text.replace(/[£,\s]/g, '');
+      const cleaned = text.replace(/[£,*\s]/g, '');
+      // A blank total leaves that column's total as it was.
+      if (isTotal && cleaned === '') return;
       const amount = cleaned === '' ? 0 : parseAmount(cleaned);
       if (amount === null) throw new Error(`Line ${index + 1}: "${text}" isn't an amount`);
-      budgets.push({ ledger: ledger!, category, startsFrom, amount });
+      if (isTotal) totals.push({ ledger: ledger!, startsFrom, amount });
+      else budgets.push({ ledger: ledger!, category, startsFrom, amount });
     });
   }
-  return budgets;
+  return { budgets, totals };
 }

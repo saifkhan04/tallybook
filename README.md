@@ -55,7 +55,7 @@ VS Code users will be offered the recommended extensions (oxlint and Vitest) whe
 | `npm run lint:layers` | Run only the layer import check |
 | `npm test` | Run the tests once |
 | `npm run test:watch` | Run the tests on every change |
-| `npm run budget-to-tally -- [export.xlsx] [backup.json] [--budgets budgets.md] [--names names.md]` | One-off: turn the Budget app's `.xlsx` export into a Tally backup file to restore on the phone (defaults: `~/Desktop/Budget.xlsx` in, `~/Desktop/tally-backup-from-budget.json` out; the output must be outside the repo). Starting budgets only come from `--budgets`, a Markdown file of tables; each ledger with budgets gets a total that adds up its category budgets. `--names` (default `notes/payment-names.md` if it exists) renames payments from a `\| Payment \| Amount \| Name \|` table, for example to tell two bills called Phone apart |
+| `npm run budget-to-tally -- [export.xlsx] [backup.json] [--budgets budgets.md] [--names names.md]` | One-off: turn the Budget app's `.xlsx` export into a Tally backup file to restore on the phone (defaults: `~/Desktop/Budget.xlsx` in, `~/Desktop/tally-backup-from-budget.json` out; the output must be outside the repo). Starting budgets only come from `--budgets`, a Markdown file of tables; a table's **Total** row sets that ledger's own total (category budgets are then limits that can add up to more), and a ledger without one gets a total that adds up its category budgets. `--names` (default `notes/payment-names.md` if it exists) renames payments from a `\| Payment \| Amount \| Name \|` table, for example to tell two bills called Phone apart |
 
 ## Testing on a phone
 

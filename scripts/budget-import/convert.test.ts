@@ -192,6 +192,50 @@ describe('convertBudget', () => {
     expect(none.backup.tables.ledgerBudgets).toEqual([]);
   });
 
+  it('uses a ledger total from the budgets file, below what its categories add up to', async () => {
+    const { backup, report } = await convertBudget(
+      sampleExport(SAMPLE),
+      now,
+      [
+        { ledger: 'Shopping', category: 'Clothes', startsFrom: '2027', amount: 120000 },
+        { ledger: 'Shopping', category: 'Electronics', startsFrom: '2027', amount: 100000 },
+        { ledger: 'Giving', category: 'Partner', startsFrom: '2026', amount: 70000 },
+      ],
+      [],
+      [
+        { ledger: 'Shopping', startsFrom: '2026', amount: 580000 },
+        { ledger: 'Shopping', startsFrom: '2027', amount: 150000 },
+      ],
+    );
+    expect(report.problems).toEqual([]);
+    const ledgerName = new Map(backup.tables.ledgers.map((l) => [l.id, l.name]));
+    const totals = backup.tables.ledgerBudgets.map((t) => [ledgerName.get(t.ledgerId), t.startsFrom, t.amount, t.auto]);
+    // Shopping keeps its own totals; Giving, with none given, adds up its categories.
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        ['Shopping', '2026', 580000, false],
+        ['Shopping', '2027', 150000, false],
+        ['Giving', '2026', 70000, true],
+      ]),
+    );
+    expect(totals).toHaveLength(3);
+    expect(report.budgets).toContainEqual({ ledger: 'Shopping', startsFrom: '2027', total: 220000, own: 150000 });
+  });
+
+  it('reports totals for unknown ledgers, the wrong kind of period or given twice', async () => {
+    const { report } = await convertBudget(sampleExport([]), now, [], [], [
+      { ledger: 'Holidays', startsFrom: '2026', amount: 100 },
+      { ledger: 'Travel', startsFrom: '2026-01', amount: 100 },
+      { ledger: 'Travel', startsFrom: '2026', amount: 100 },
+      { ledger: 'Travel', startsFrom: '2026', amount: 200 },
+    ]);
+    expect(report.problems).toEqual([
+      'Total for Holidays: no such ledger.',
+      'Total for Travel: "2026-01" isn\'t a year.',
+      'Total for Travel from 2026 is given twice.',
+    ]);
+  });
+
   it('reports budgets for unknown categories or the wrong kind of period', async () => {
     const { report } = await convertBudget(sampleExport([]), now, [
       { ledger: 'Giving', category: 'Dining', startsFrom: '2026', amount: 100 },
