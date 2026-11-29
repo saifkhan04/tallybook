@@ -102,7 +102,7 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
       <header className={styles.header} {...{ [SHEET_GRAB_ATTRIBUTE]: '' }}>
         <h1 id={LEDGER_SWITCHER_TITLE_ID} className={styles.title}>Ledgers</h1>
         <div className={styles.actions}>
-          <HapticButton className={styles.edit} disabled={!data || saving} onClick={() => editing ? onClose() : setEditing(true)}>
+          <HapticButton className={styles.edit} disabled={!data || saving} onClick={() => setEditing(!editing)}>
             {editing ? 'Done' : 'Edit'}
           </HapticButton>
           {!editing && (

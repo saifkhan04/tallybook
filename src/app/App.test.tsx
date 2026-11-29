@@ -941,7 +941,7 @@ it('manages ledgers from Settings: rename, categories with Undo, archive and del
   expect(await screen.findByRole('button', { name: /^Travel/ })).toBeTruthy();
 });
 
-it('saves switcher ticks immediately, opens hidden ledgers under More, and keeps them usable', async () => {
+it('saves switcher ticks immediately and returns to the ledger list on Done', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Everyday' }));
   const switcher = within(await screen.findByRole('dialog', { name: 'Ledgers' }));
@@ -959,16 +959,14 @@ it('saves switcher ticks immediately, opens hidden ledgers under More, and keeps
   expect((switcher.getByRole('checkbox', { name: 'Everyday, Monthly' }) as HTMLButtonElement).disabled).toBe(true);
   expect((await getDatabase().ledgers.toArray()).filter((l) => l.hidden)).toHaveLength(3);
   fireEvent.click(switcher.getByRole('button', { name: 'Done' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-  fireEvent.click(screen.getByRole('button', { name: 'Everyday' }));
-  const reopened = within(await screen.findByRole('dialog', { name: 'Ledgers' }));
-  const more = await reopened.findByRole('button', { name: /^More ledgers/ });
-  expect(reopened.queryByRole('button', { name: /^Life/ })).toBeNull();
+  expect(switcher.getByRole('button', { name: 'Edit' })).toBeTruthy();
+  const more = switcher.getByRole('button', { name: /^More ledgers/ });
+  expect(switcher.queryByRole('button', { name: /^Life/ })).toBeNull();
   expect(more.getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(more);
   expect(more.getAttribute('aria-expanded')).toBe('true');
-  fireEvent.click(reopened.getByRole('button', { name: /^Life\s*Yearly/ }));
+  fireEvent.click(switcher.getByRole('button', { name: /^Life\s*Yearly/ }));
   expect(await screen.findByRole('heading', { name: 'Life', level: 1 })).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   // Hiding changes only the switcher: quick add and the budget sheet still open.
