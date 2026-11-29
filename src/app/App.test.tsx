@@ -104,7 +104,7 @@ it('uses the phone keyboard for payment names, keeps category tiles visible and 
   expect(name.readOnly).toBe(false);
   expect(name.inputMode).not.toBe('none');
   expect(sheet.getByRole('radiogroup', { name: 'Type' }).compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  // Focusing Name shrinks the sheet. The tap can finish on its backdrop.
+  // Focusing Name hides the pad (keeping its space). The tap can finish on its backdrop.
   fireEvent.pointerDown(name, { pointerId: 1, button: 0 });
   act(() => name.focus());
   fireEvent.pointerUp(dialog, { pointerId: 1, button: 0 });

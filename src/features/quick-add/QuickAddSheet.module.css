@@ -28,6 +28,15 @@
   min-height: 168px;
 }
 
+/* The pad and Delete expense, laid out as children of the bottom area. */
+.padArea {
+  display: contents;
+}
+
+.padAway {
+  visibility: hidden;
+}
+
 .deleteWrap {
   flex: none;
   align-self: center;
