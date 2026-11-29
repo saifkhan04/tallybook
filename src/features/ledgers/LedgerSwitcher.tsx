@@ -19,10 +19,12 @@ export interface LedgerSwitcherProps {
   today: IsoDate;
   onChoose: (ledgerId: Id) => void;
   onClose: () => void;
+  /** Opens the New ledger sheet in place of this one. */
+  onNewLedger: () => void;
 }
 
 /** The ledger switcher sheet: every ledger with what it has spent this month or year. */
-export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose }: LedgerSwitcherProps) {
+export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNewLedger }: LedgerSwitcherProps) {
   const db = getDatabase();
   const ledgers = useLiveQuery(() => listLedgers(db), [db]);
   const spent = useLiveQuery(() => (ledgers ? spentThisPeriod(db, ledgers, today) : undefined), [db, ledgers, today]);
@@ -66,6 +68,12 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose }: Le
           );
         })}
       </ul>
+      <HapticButton wrapClassName={styles.rowWrap} className={styles.newLedger} onClick={onNewLedger}>
+        <span className={styles.newIcon} aria-hidden="true">
+          <Icon name="plus" size={20} strokeWidth={2.5} />
+        </span>
+        New ledger
+      </HapticButton>
     </div>
   );
 }

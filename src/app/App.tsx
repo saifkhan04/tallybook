@@ -87,6 +87,7 @@ export default function App() {
   // The New ledger sheet; its key starts each opening afresh.
   const [newLedger, setNewLedger] = useState({ open: false, key: 0 });
   const closeNewLedger = () => setNewLedger((current) => ({ ...current, open: false }));
+  const openNewLedger = () => setNewLedger((current) => ({ open: true, key: current.key + 1 }));
   const [undoMessage, setUndoMessage] = useState<UndoMessage | null>(null);
   const hideToast = useCallback(() => setUndoMessage(null), []);
   const openQuickAdd = (
@@ -204,7 +205,7 @@ export default function App() {
           today={today}
           onBack={() => navigate(paths.settings)}
           onOpen={(id) => navigate(paths.ledgerEdit(id))}
-          onNew={() => setNewLedger((current) => ({ open: true, key: current.key + 1 }))}
+          onNew={openNewLedger}
         />
       )}
       {screen.name === 'ledgerEdit' && (
@@ -361,6 +362,10 @@ export default function App() {
             window.scrollTo({ top: 0 });
           }}
           onClose={() => setSwitching(false)}
+          onNewLedger={() => {
+            setSwitching(false);
+            openNewLedger();
+          }}
         />
       </Sheet>
     </>
