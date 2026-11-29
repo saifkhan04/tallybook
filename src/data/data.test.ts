@@ -88,6 +88,7 @@ describe('seedIfEmpty', () => {
     const names = async (index: number) =>
       (await getLedgerView(db, ledgers[index]!.id))!.categories.map((c) => c.category.name);
     expect(await names(1)).toEqual(['Gifts', 'Self care', 'Charity', 'Subscriptions']);
+    expect((await getLedgerView(db, ledgers[1]!.id))!.categories.map((c) => c.category.colour)).toEqual(['rose', 'sky', 'green', 'violet']);
     expect(await names(2)).toEqual(['Clothes', 'Electronics', 'Tech accessories', 'Home', 'Fitness']);
     expect(await names(3)).toEqual([
       'Flights',
