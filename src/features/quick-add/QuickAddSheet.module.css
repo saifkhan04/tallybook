@@ -362,13 +362,13 @@
   border: 2px solid var(--ink);
 }
 
-/* The last tile adds a category without leaving quick add. */
-.newTile {
+/* The last tile leaves for Settings › Categories, where categories are added and changed. */
+.manageTile {
   border: 2px dashed var(--border);
   color: var(--text-2);
 }
 
-.newIcon {
+.manageIcon {
   width: 30px;
   height: 30px;
   flex: none;

@@ -70,33 +70,20 @@ it('closes quick add on Cancel without saving', async () => {
   expect(await getDatabase().expenses.count()).toBe(0);
 });
 
-it('adds a new category from quick add, picks it there and keeps the amount', async () => {
-  const db = getDatabase();
+it('goes from quick add to Settings › Categories without saving', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
   const quickAdd = within(await screen.findByRole('dialog', { name: 'Add expense' }));
-  for (const key of ['1', '2']) fireEvent.click(quickAdd.getByRole('button', { name: key }));
-  fireEvent.click(await quickAdd.findByRole('button', { name: 'New category' }));
+  fireEvent.click(quickAdd.getByRole('button', { name: '5' }));
+  const choices = within(await quickAdd.findByRole('group', { name: 'Category' }));
+  // It comes after the categories.
+  expect((await choices.findAllByRole('button')).at(-1)!.getAttribute('aria-label')).toBe('Manage categories in Settings');
+  fireEvent.click(choices.getByRole('button', { name: 'Manage categories in Settings' }));
 
-  const sheet = within(await screen.findByRole('dialog', { name: 'New category' }));
-  fireEvent.change(sheet.getByLabelText('Name'), { target: { value: 'Pets' } });
-  expect((await sheet.findByRole('button', { name: /Everyday/ })).getAttribute('aria-pressed')).toBe('true');
-  await act(async () => {
-    fireEvent.click(sheet.getByRole('button', { name: 'Add category' }));
-  });
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New category' })).toBeNull());
-
-  // Still in quick add, with Pets picked and the amount kept.
-  expect(window.location.pathname).toBe('/');
-  await waitFor(() => expect(quickAdd.getByRole('button', { name: /Pets/ }).getAttribute('aria-pressed')).toBe('true'));
-  const save = quickAdd.getByRole('button', { name: 'Add £12.00' });
-  await act(async () => {
-    fireEvent.click(save);
-  });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  const pets = (await db.categories.toArray()).find((c) => c.name === 'Pets')!;
-  const [expense] = await db.expenses.toArray();
-  expect((await db.ledgerCategories.get(expense!.ledgerCategoryId))?.categoryId).toBe(pets.id);
+  expect(await screen.findByRole('heading', { name: 'Categories', level: 1 })).toBeTruthy();
+  expect(window.location.pathname).toBe('/settings/categories');
+  expect(await getDatabase().expenses.count()).toBe(0);
 });
 
 it('uses the phone keyboard for notes and returns to the amount keypad when Amount is tapped', async () => {
