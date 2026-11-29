@@ -75,17 +75,22 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
           disabled={editing && (saving || lastShown)}
           onClick={() => editing ? void toggle(ledger) : onChoose(ledger.id)}
         >
+          {editing && (
+            <span aria-hidden="true" className={`${styles.tick} ${!ledger.hidden ? styles.tickOn : ''}`}>
+              <Icon name="check" size={16} strokeWidth={3} />
+            </span>
+          )}
           <CategoryIcon icon={ledger.icon} colour={ledger.colour} />
           <span className={styles.text}>
             <span className={styles.name}>{ledger.name}</span>
             <span className={styles.period}>{periodContaining(ledger.period, today).label}</span>
           </span>
           {!editing && <span className={styles.spent}>{total === undefined ? '' : `${formatPence(total)} spent`}</span>}
-          <span aria-hidden="true" className={editing
-            ? `${styles.tick} ${!ledger.hidden ? styles.tickOn : ''}`
-            : `${styles.check} ${current ? styles.checkOn : ''}`}>
-            <Icon name="check" size={editing ? 16 : 20} strokeWidth={3} />
-          </span>
+          {!editing && (
+            <span aria-hidden="true" className={`${styles.check} ${current ? styles.checkOn : ''}`}>
+              <Icon name="check" size={20} strokeWidth={3} />
+            </span>
+          )}
         </HapticButton>
       </li>
     );
@@ -99,11 +104,13 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
           <HapticButton className={styles.edit} disabled={!data || saving} onClick={() => editing ? onClose() : setEditing(true)}>
             {editing ? 'Done' : 'Edit'}
           </HapticButton>
-          <HapticButton aria-label="Close" className={styles.close} onClick={onClose}>
-            <span className={styles.closeCircle}>
-              <Icon name="x" size={16} strokeWidth={2.5} />
-            </span>
-          </HapticButton>
+          {!editing && (
+            <HapticButton aria-label="Close" className={styles.close} onClick={onClose}>
+              <span className={styles.closeCircle}>
+                <Icon name="x" size={16} strokeWidth={2.5} />
+              </span>
+            </HapticButton>
+          )}
         </div>
       </header>
       <AutoHeight>
