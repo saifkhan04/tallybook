@@ -273,3 +273,7 @@
     width: auto;
   }
 }
+
+.pastBadges {
+  align-self: center;
+}
