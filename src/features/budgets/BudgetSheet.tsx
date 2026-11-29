@@ -22,8 +22,6 @@ export interface BudgetSheetProps {
   onClose: () => void;
 }
 
-/** £5, in pence: the slider step. */
-const STEP = 500;
 
 /** Whole pounds with no pence when there are none: "£1,850" or "£2.99". */
 const shortPounds = (amount: Pence) => (amount % 100 === 0 ? `£${(amount / 100).toLocaleString('en-GB')}` : formatPence(amount));
@@ -72,12 +70,6 @@ function BudgetForm({ view, budgets, totals, recurring, today, onClose }: FormPr
   const [startsFrom, setStartsFrom] = useState(thisKey);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Slider ranges are fixed when the sheet opens, so a slider doesn't rescale under the finger.
-  const [sliderMax] = useState(() => {
-    const floor = period === 'month' ? 100_000 : 500_000;
-    return new Map(ids.map((id) => [id, Math.max(floor, Math.ceil(((initial.get(id) ?? 0) * 2) / 10_000) * 10_000)]));
-  });
 
   const categoriesTotal = [...amounts.values()].reduce((sum, amount) => sum + amount, 0);
   const withBudget = ids.filter((id) => (amounts.get(id) ?? 0) > 0).length;
@@ -217,16 +209,6 @@ function BudgetForm({ view, budgets, totals, recurring, today, onClose }: FormPr
                   onChange={(value) => setAmount(id, value)}
                 />
               </div>
-              <input
-                type="range"
-                className={styles.slider}
-                aria-label={`${category.name} budget slider`}
-                min={0}
-                max={Math.max(sliderMax.get(id) ?? 0, amount)}
-                step={STEP}
-                value={amount}
-                onChange={(event) => setAmount(id, Number(event.target.value))}
-              />
             </li>
           );
         })}
@@ -242,7 +224,7 @@ function BudgetForm({ view, budgets, totals, recurring, today, onClose }: FormPr
         {withBudget > 0 && ` Set: ${shortPounds(categoriesTotal)} across ${withBudget} of ${ids.length}.`}
         {!auto && total > 0 && categoriesTotal > total && ' That\u2019s more than the total, which is fine.'}
       </p>
-      <p className={styles.footer}>Sliders move in £5 steps. Tap an amount to type it exactly. 0 means no budget.</p>
+      <p className={styles.footer}>Tap an amount to type it. Clear it, or type 0, for no budget.</p>
     </div>
   );
 }

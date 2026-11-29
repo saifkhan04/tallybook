@@ -115,7 +115,7 @@
 }
 
 .category {
-  padding: 10px 0 4px;
+  padding: 10px 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -167,13 +167,6 @@
 .amount:focus {
   outline: 2px solid var(--link);
   outline-offset: 0;
-}
-
-.slider {
-  width: 100%;
-  height: 32px;
-  margin: 0;
-  accent-color: var(--ink);
 }
 
 .error {

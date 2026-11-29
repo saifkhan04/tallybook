@@ -364,7 +364,10 @@ it('sets a budget from home and shows what is left to spend', async () => {
   fireEvent.focus(dining);
   fireEvent.change(dining, { target: { value: '250' } });
   fireEvent.blur(dining);
-  fireEvent.change(sheet.getByLabelText('Groceries budget slider'), { target: { value: '15000' } });
+  const groceries = sheet.getByLabelText('Groceries budget') as HTMLInputElement;
+  fireEvent.focus(groceries);
+  fireEvent.change(groceries, { target: { value: '150' } });
+  fireEvent.blur(groceries);
   expect(dining.value).toBe('£250');
   expect(save.disabled).toBe(false);
 
