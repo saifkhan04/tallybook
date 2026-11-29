@@ -270,15 +270,17 @@ interface SplitRingProps {
 function SplitRing({ segments, total }: SplitRingProps) {
   const sum = segments.reduce((s, x) => s + x.amount, 0);
   const scale = Math.max(total, sum);
-  let at = 0;
-  const stops = segments
+  // Each slice starts where the ones before it end.
+  const { stops, end } = segments
     .filter((s) => s.amount > 0)
-    .map((s) => {
-      const from = at;
-      at += (s.amount / scale) * 360;
-      return `var(--cat-${s.colour}-ink) ${from}deg ${at}deg`;
-    });
-  const background = scale > 0 ? `conic-gradient(${[...stops, `var(--control) ${at}deg 360deg`].join(', ')})` : 'var(--control)';
+    .reduce<{ stops: string[]; end: number }>(
+      (acc, s) => {
+        const to = acc.end + (s.amount / scale) * 360;
+        return { stops: [...acc.stops, `var(--cat-${s.colour}-ink) ${acc.end}deg ${to}deg`], end: to };
+      },
+      { stops: [], end: 0 },
+    );
+  const background = scale > 0 ? `conic-gradient(${[...stops, `var(--control) ${end}deg 360deg`].join(', ')})` : 'var(--control)';
   const percent = total > 0 ? Math.round((sum / total) * 100) : null;
   const over = total > 0 && sum > total;
   const label =
