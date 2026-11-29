@@ -4,7 +4,7 @@
  * A subcategory of '' means "no subcategory"; '*' matches any subcategory.
  */
 
-export type TallyLedger = 'Everyday' | 'Life' | 'Shopping' | 'Travel';
+export type TallyLedger = 'Everyday' | 'Giving' | 'Shopping' | 'Travel';
 
 export interface Target {
   ledger: TallyLedger;
@@ -66,32 +66,33 @@ const RULES: Rules = {
       '': to('Everyday', 'Entertainment'),
     },
   },
-  // Budget's Shopping ledger is split by category between Life and Shopping.
+  // Budget's Shopping ledger is split by category between Giving and Shopping.
+  // Budget doesn't say who a gift was for, so past gifts go to Partner.
   Shopping: {
     Gifts: {
-      Bags: to('Life', 'Gifts', 'Bags and accessories'),
-      'Skincare & Makeup': to('Life', 'Gifts', 'Beauty and perfume'),
-      Perfumes: to('Life', 'Gifts', 'Beauty and perfume'),
-      Flowers: to('Life', 'Gifts', 'Flowers'),
-      Chocolates: to('Life', 'Gifts', 'Chocolates'),
-      Clothes: to('Life', 'Gifts', 'Clothes'),
-      General: to('Life', 'Gifts', 'Other'),
-      '': to('Life', 'Gifts'),
+      Bags: to('Giving', 'Partner', 'Bags and accessories'),
+      'Skincare & Makeup': to('Giving', 'Partner', 'Beauty and perfume'),
+      Perfumes: to('Giving', 'Partner', 'Beauty and perfume'),
+      Flowers: to('Giving', 'Partner', 'Flowers'),
+      Chocolates: to('Giving', 'Partner', 'Chocolates'),
+      Clothes: to('Giving', 'Partner', 'Clothes'),
+      General: to('Giving', 'Partner', 'Other'),
+      '': to('Giving', 'Partner'),
     },
     'Self Care': {
-      Perfumes: to('Life', 'Self care', 'Perfume'),
-      'Skin care': to('Life', 'Self care', 'Skincare'),
-      'Hair care': to('Life', 'Self care', 'Haircut'),
-      Dental: to('Life', 'Self care', 'Dental'),
+      Perfumes: to('Shopping', 'Self care', 'Perfume'),
+      'Skin care': to('Shopping', 'Self care', 'Skincare'),
+      'Hair care': to('Shopping', 'Self care', 'Haircut'),
+      Dental: to('Shopping', 'Self care', 'Dental'),
       Cleaning: to('Shopping', 'Home', 'Cleaning and laundry'),
       Laundry: to('Shopping', 'Home', 'Cleaning and laundry'),
-      '': to('Life', 'Self care'),
+      '': to('Shopping', 'Self care'),
     },
     Health: {
-      Drugs: to('Life', 'Self care', 'Pharmacy'),
-      '': to('Life', 'Self care', 'Pharmacy'),
+      Drugs: to('Shopping', 'Self care', 'Pharmacy'),
+      '': to('Shopping', 'Self care', 'Pharmacy'),
     },
-    Charity: { '': to('Life', 'Charity') },
+    Charity: { '': to('Giving', 'Charity') },
     Furniture: {
       Tables: to('Shopping', 'Home', 'Furniture'),
       Storage: to('Shopping', 'Home', 'Furniture'),

@@ -96,7 +96,7 @@ const CHOICES = [
   {
     value: 'starters',
     name: 'Use starter ledgers',
-    detail: 'Everyday, Life, Shopping and Travel with their usual categories, ready to change.',
+    detail: 'Everyday, Giving, Shopping and Travel with their usual categories, ready to change.',
     icon: 'layers',
     iconClass: 'startersIcon',
   },

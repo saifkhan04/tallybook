@@ -200,7 +200,7 @@ describe('ledgers of a category', () => {
     await addCategoryToLedger(db, pets.id, life!.id, now); // already there: nothing changes
     view = (await getLedgerView(db, life!.id))!;
     expect(view.categories.filter((c) => c.category.name === 'Pets')).toHaveLength(1);
-    expect((await getCategoryEditView(db, pets.id, today))!.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life']);
+    expect((await getCategoryEditView(db, pets.id, today))!.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Giving']);
   });
 
   it('leaves out an archived ledger, so a category only in it is in no ledger', async () => {

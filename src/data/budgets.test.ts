@@ -58,7 +58,7 @@ describe('budgets', () => {
 
 it.each([
   ['Everyday', '2026-01', '2026-11', '2026-12'],
-  ['Life', '2025', '2026', '2027'],
+  ['Giving', '2025', '2026', '2027'],
 ])('restores inherited and planned budgets exactly after zeroing %s', async (name, past, current, future) => {
   const ledger = (await listLedgers(db)).find((l) => l.name === name)!;
   const view = (await getLedgerView(db, ledger.id))!;
@@ -91,7 +91,7 @@ describe('ledger totals', () => {
     // Next month the total adds up the categories instead.
     await saveLedgerBudgets(db, everyday!.id, { total: { amount: 140000, auto: true }, categories: new Map() }, '2026-12', now);
     const summaries = await listBudgetSummaries(db, '2026-11-28');
-    expect(summaries.map((s) => s.ledger.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
+    expect(summaries.map((s) => s.ledger.name)).toEqual(['Everyday', 'Giving', 'Shopping', 'Travel']);
     expect(summaries[0]).toMatchObject({
       total: { amount: 250000, auto: false },
       spent: 0,
