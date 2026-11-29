@@ -118,3 +118,39 @@
 .checkOn {
   color: var(--link);
 }
+
+/* The last row: a new ledger, under the ledgers. */
+.newLedger {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: opacity 120ms ease;
+}
+
+.newLedger:active,
+.newLedger[data-pressed] {
+  opacity: 0.55;
+}
+
+.newIcon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--accent);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
