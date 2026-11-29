@@ -1264,8 +1264,10 @@ it('shows a ledger’s Subscriptions page with what’s paid, its subscriptions,
   expect(screen.getByText('Paid this month')).toBeTruthy();
   const yours = within(screen.getByRole('region', { name: 'Your subscriptions' }));
   expect(yours.getByRole('button', { name: /^Netflix.*Family plan.*£10\.99.*Paid/ })).toBeTruthy();
-  // No breakdown: everything here is a subscription.
-  expect(screen.queryByRole('region', { name: 'Breakdown' })).toBeNull();
+  // The breakdown is by each subscription, with no Items/Type switch.
+  const breakdown = within(screen.getByRole('region', { name: 'Breakdown' }));
+  expect(breakdown.queryByRole('radiogroup', { name: 'Breakdown by' })).toBeNull();
+  expect(breakdown.getByRole('button', { name: /^Netflix.*£10\.99.*100%/ })).toBeTruthy();
   // Its payment is in Recent under its own name, with its note.
   expect(screen.getByText('Family plan · Repeats monthly')).toBeTruthy();
 

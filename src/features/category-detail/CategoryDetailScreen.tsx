@@ -128,8 +128,11 @@ export function CategoryDetailScreen({
   const spent = sumPence(inPeriod.map((e) => e.amount));
   const budget = budgetInForce(budgets, ledgerCategoryId, key);
   const state = budget > 0 ? progress(ledgerPeriod, key, budget, spent, today) : null;
-  const split = categoryBreakdown(inPeriod, allSubcategories, recurring)[breakdownMode];
-  const context = `${ledgerCategoryId}/${key}/${breakdownMode}`;
+  const forSubscriptions = isSubscriptions(category);
+  // Subscriptions holds only subscriptions, so its breakdown is always by each one.
+  const mode: BreakdownMode = forSubscriptions ? 'items' : breakdownMode;
+  const split = categoryBreakdown(inPeriod, allSubcategories, recurring)[mode];
+  const context = `${ledgerCategoryId}/${key}/${mode}`;
   const pickedShare = picked?.context === context ? split.find((share) => share.id === picked.id) : undefined;
   const shownExpenses = pickedShare ? inPeriod.filter((e) => pickedShare.expenseIds.includes(e.id)) : inPeriod;
   const bars = monthBars(
@@ -140,8 +143,7 @@ export function CategoryDetailScreen({
       : { initials: true },
   );
   const recurringById = new Map(recurring.map((r) => [r.id, r]));
-  // The built-in Subscriptions page lists its subscriptions instead of a breakdown.
-  const forSubscriptions = isSubscriptions(category);
+  // The built-in Subscriptions page also lists its subscriptions, paid or due.
   const subscriptions = forSubscriptions
     ? recurring
         .filter((r) => r.deletedAt === null && r.ledgerCategoryId === ledgerCategoryId && recurringStatus(r, today) !== 'ended')
@@ -275,10 +277,10 @@ export function CategoryDetailScreen({
           </section>
         )}
 
-        {!forSubscriptions && <section className={styles.section} aria-labelledby="breakdown">
+        <section className={styles.section} aria-labelledby="breakdown">
           <div className={styles.sectionHead}>
             <h2 id="breakdown" className={styles.sectionTitle}>Breakdown</h2>
-            <div role="radiogroup" aria-label="Breakdown by" className={styles.modes}>
+            {!forSubscriptions && <div role="radiogroup" aria-label="Breakdown by" className={styles.modes}>
               {(['items', 'type'] as const).map((mode) => (
                 <HapticButton key={mode} role="radio" aria-checked={breakdownMode === mode}
                   className={`${styles.mode} ${breakdownMode === mode ? styles.modeOn : ''}`}
@@ -286,11 +288,11 @@ export function CategoryDetailScreen({
                   {mode === 'items' ? 'Items' : 'Type'}
                 </HapticButton>
               ))}
-            </div>
+            </div>}
           </div>
           <div className={styles.card}>
             {split.length === 0 ? <p className={styles.nothing}>Nothing spent in {range.label}.</p> : <>
-              <div className={styles.split} role="img" aria-label={`Split of ${formatPence(spent)} by ${breakdownMode}, listed below`}>
+              <div className={styles.split} role="img" aria-label={`Split of ${formatPence(spent)} by ${mode}, listed below`}>
                 {split.map((share, index) => (
                   <span key={share.id} style={{ flexGrow: share.spent, background: shareColour(share, index) }} />
                 ))}
@@ -320,10 +322,12 @@ export function CategoryDetailScreen({
               </ul>
             </>}
           </div>
-          <p className={styles.hint}>{breakdownMode === 'items'
-            ? 'Subcategories and each bill or subscription, biggest first. Tap one to see its expenses below.'
-            : 'Bills and subscriptions are what their payments added this period; everything else is Other spending.'}</p>
-        </section>}
+          <p className={styles.hint}>{forSubscriptions
+            ? 'Each subscription, biggest first. Tap one to see its payments below.'
+            : mode === 'items'
+              ? 'Subcategories and each bill or subscription, biggest first. Tap one to see its expenses below.'
+              : 'Bills and subscriptions are what their payments added this period; everything else is Other spending.'}</p>
+        </section>
 
         <section className={styles.section} aria-labelledby="by-month">
           <h2 id="by-month" className={styles.sectionTitle}>
