@@ -61,13 +61,14 @@ export function ReportsScreen({ today, homeLedgerId, choice, onChoose, onOpenCat
   // Everything comes from one query, so changing ledger or year swaps the screen in one step.
   const data = useLiveQuery(async () => {
     const [ledgers, ledgerCategories, categories, budgets, firstDate] = await Promise.all([
-      listLedgers(db),
+      // Archived ledgers too: their history stays in Reports.
+      listLedgers(db, { includeArchived: true }),
       db.ledgerCategories.toArray(),
       db.categories.toArray(),
       listBudgets(db),
       firstExpenseDateAnywhere(db),
     ]);
-    const home = ledgers.find((l) => l.id === homeLedgerId) ?? ledgers[0] ?? null;
+    const home = ledgers.find((l) => l.id === homeLedgerId) ?? ledgers.find((l) => !l.archived) ?? null;
     const chosenLedger = choice?.ledgerId === null ? null : (ledgers.find((l) => l.id === choice?.ledgerId) ?? home);
     const earliestYear = firstDate && firstDate.slice(0, 4) < thisYear ? firstDate.slice(0, 4) : thisYear;
     const wanted = choice?.year ?? thisYear;
@@ -111,7 +112,10 @@ export function ReportsScreen({ today, homeLedgerId, choice, onChoose, onOpenCat
           label="Ledger"
           value={ledger?.id ?? ''}
           shown={ledger?.name ?? 'All ledgers'}
-          options={[...ledgers.map((l) => ({ value: l.id, label: l.name })), { value: '', label: 'All ledgers' }]}
+          options={[
+            ...ledgers.map((l) => ({ value: l.id, label: l.name, ...(l.archived ? { group: 'Archived' } : {}) })),
+            { value: '', label: 'All ledgers' },
+          ]}
           onChange={(value) => choose({ ledgerId: value === '' ? null : value })}
         />
         <div className={styles.years}>
@@ -155,7 +159,7 @@ function withoutIdle<T extends { ledgerCategoryId: Id; spent: Pence; budget: Pen
   rows: T[],
   cats: ReturnType<typeof ledgerCategoriesOf>,
 ): T[] {
-  const archived = new Set(cats.filter((c) => c.category.archived).map((c) => c.lc.id));
+  const archived = new Set(cats.filter((c) => c.category.archived || c.lc.archived).map((c) => c.lc.id));
   return rows.filter((r) => !archived.has(r.ledgerCategoryId) || r.spent > 0 || r.budget > 0);
 }
 
@@ -404,10 +408,12 @@ function AllLedgers({ data, onChooseLedger }: { data: ReportData; onChooseLedger
     const ledgerId = lcById.get(e.ledgerCategoryId)?.ledgerId;
     if (ledgerId !== undefined) byLedger.get(ledgerId)?.push(e);
   }
-  const totals = ledgers.map((ledger) => ({ ledger, spent: sumPence(byLedger.get(ledger.id)!.map((e) => e.amount)) }));
+  // An archived ledger shows only in years where it has spending.
+  const shownLedgers = ledgers.filter((l) => !l.archived || byLedger.get(l.id)!.length > 0);
+  const totals = shownLedgers.map((ledger) => ({ ledger, spent: sumPence(byLedger.get(ledger.id)!.map((e) => e.amount)) }));
   const total = sumPence(totals.map((t) => t.spent));
   const percent = (amount: Pence) => (total > 0 ? Math.round((amount / total) * 100) : 0);
-  const monthly = ledgers.map((ledger) => ({ ledger, byMonth: spentByMonth(byLedger.get(ledger.id)!, year) }));
+  const monthly = shownLedgers.map((ledger) => ({ ledger, byMonth: spentByMonth(byLedger.get(ledger.id)!, year) }));
   const started = new Set(monthsSoFar(year, today));
   const current = monthOf(today);
   const months = [...monthly[0]?.byMonth.keys() ?? []];
@@ -484,7 +490,7 @@ function AllLedgers({ data, onChooseLedger }: { data: ReportData; onChooseLedger
           }))}
           legend={
             <ChartLegend
-              items={ledgers.map((l) => ({ mark: 'swatch' as const, colour: ledgerInk(l), label: l.name }))}
+              items={shownLedgers.map((l) => ({ mark: 'swatch' as const, colour: ledgerInk(l), label: l.name }))}
             />
           }
         />

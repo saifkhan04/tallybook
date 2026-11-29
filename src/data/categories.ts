@@ -3,7 +3,7 @@ import { checkName, cleanName, type NameProblem } from '../domain/category.ts';
 import type { IsoDate } from '../domain/dates.ts';
 import type { Category, CategoryColour, Id, Ledger, Subcategory } from '../domain/model.ts';
 import { recurringStatus } from '../domain/recurring.ts';
-import { saveBudgets } from './budgets.ts';
+import { dropZeroBudgets, restoreBudgets, zeroBudgets, type BudgetSnapshot } from './budgets.ts';
 import type { TallyDatabase } from './db.ts';
 import { newId } from './ids.ts';
 import { live, syncFields } from './rows.ts';
@@ -55,7 +55,7 @@ async function ledgersByCategory(db: TallyDatabase): Promise<Map<Id, Ledger[]>> 
   const [ledgers, ledgerCategories] = await Promise.all([db.ledgers.toArray(), db.ledgerCategories.toArray()]);
   const shown = new Map(ledgers.filter((l) => live(l) && !l.archived).map((l) => [l.id, l]));
   const result = new Map<Id, Ledger[]>();
-  for (const lc of ledgerCategories.filter(live)) {
+  for (const lc of ledgerCategories.filter((lc) => live(lc) && !lc.archived)) {
     const ledger = shown.get(lc.ledgerId);
     if (!ledger) continue;
     const list = result.get(lc.categoryId) ?? [];
@@ -142,7 +142,7 @@ export async function createCategory(
   ledgerIds: readonly Id[],
   now: Date,
 ): Promise<Category> {
-  return db.transaction('rw', db.categories, db.ledgerCategories, async () => {
+  return db.transaction('rw', db.categories, db.ledgerCategories, db.budgets, async () => {
     const problem = checkName(fields.name, await otherCategoryNames(db, null));
     if (problem) throw new CategoryChangeError(problem);
     const all = await db.categories.toArray();
@@ -163,18 +163,27 @@ export async function createCategory(
 }
 
 /**
- * Puts a category at the end of a ledger's categories. Nothing happens if
- * it's already there. Its budget in that ledger starts at none.
+ * Puts a category at the end of a ledger's categories, with no budget there
+ * yet. Nothing happens if it's already there. If it was taken out of the
+ * ledger before, it comes back with its past expenses and its budget.
  */
 export async function addCategoryToLedger(db: TallyDatabase, categoryId: Id, ledgerId: Id, now: Date): Promise<void> {
-  await db.transaction('rw', db.ledgerCategories, async () => {
+  await db.transaction('rw', db.ledgerCategories, db.budgets, async () => {
     const inLedger = (await db.ledgerCategories.where('ledgerId').equals(ledgerId).toArray()).filter(live);
-    if (inLedger.some((lc) => lc.categoryId === categoryId)) return;
+    const existing = inLedger.find((lc) => lc.categoryId === categoryId);
+    if (existing?.archived) {
+      const sortOrder = Math.max(-1, ...inLedger.filter((lc) => !lc.archived).map((lc) => lc.sortOrder)) + 1;
+      await db.ledgerCategories.update(existing.id, { archived: false, sortOrder, updatedAt: now.toISOString() });
+      await dropZeroBudgets(db, [existing.id], now);
+      return;
+    }
+    if (existing) return;
     await db.ledgerCategories.add({
       id: newId(),
       ledgerId,
       categoryId,
       sortOrder: Math.max(-1, ...inLedger.map((lc) => lc.sortOrder)) + 1,
+      archived: false,
       ...syncFields(now),
     });
   });
@@ -205,36 +214,53 @@ export async function updateCategory(
 /**
  * Archives a category: it leaves quick add and every ledger's tiles, and its
  * budget is 0 from this month (or year) on, so earlier periods keep theirs.
- * Refused while it has recurring payments that haven't ended.
+ * Refused while it has recurring payments that haven't ended. Returns the
+ * budgets it replaced, so Undo can put them back exactly.
  */
-export async function archiveCategory(db: TallyDatabase, categoryId: Id, today: IsoDate, now: Date): Promise<void> {
-  await db.transaction('rw', [db.categories, db.ledgerCategories, db.ledgers, db.recurring, db.budgets], async () => {
+export async function archiveCategory(
+  db: TallyDatabase,
+  categoryId: Id,
+  today: IsoDate,
+  now: Date,
+): Promise<BudgetSnapshot[]> {
+  return db.transaction('rw', [db.categories, db.ledgerCategories, db.ledgers, db.recurring, db.budgets], async () => {
     const running = await countRunningRecurring(db, categoryId, today);
     if (running > 0) throw new CategoryChangeError('recurring-running', running);
-    const ledgerCategories = (await db.ledgerCategories.where('categoryId').equals(categoryId).toArray()).filter(live);
+    const ledgerCategories = (await db.ledgerCategories.where('categoryId').equals(categoryId).toArray()).filter(
+      (lc) => live(lc) && !lc.archived,
+    );
+    const items = [];
     for (const lc of ledgerCategories) {
       const ledger = await db.ledgers.get(lc.ledgerId);
-      if (!ledger) continue;
-      await saveBudgets(db, new Map([[lc.id, 0]]), periodKey(ledger.period, today), now);
+      if (ledger) items.push({ ledgerCategoryId: lc.id, key: periodKey(ledger.period, today) });
     }
+    const snapshots = await zeroBudgets(db, items, now);
     await db.categories.update(categoryId, { archived: true, updatedAt: now.toISOString() });
+    return snapshots;
   });
 }
 
 /**
- * Brings back an archived category. A budget set to 0 by archiving (its
- * latest budget) is removed, so the budget before archiving applies again.
+ * Brings back an archived category. With the budgets archiving replaced (for
+ * Undo) they're put back exactly; otherwise the 0 budget archiving set is
+ * removed, so the budget before it applies again.
  */
-export async function restoreCategory(db: TallyDatabase, categoryId: Id, now: Date): Promise<void> {
+export async function restoreCategory(
+  db: TallyDatabase,
+  categoryId: Id,
+  now: Date,
+  snapshots?: readonly BudgetSnapshot[],
+): Promise<void> {
   const stamp = now.toISOString();
   await db.transaction('rw', [db.categories, db.ledgerCategories, db.budgets], async () => {
-    const ids = (await db.ledgerCategories.where('categoryId').equals(categoryId).toArray()).map((lc) => lc.id);
-    const budgets = (await db.budgets.where('ledgerCategoryId').anyOf(ids).toArray()).filter(live);
-    for (const id of ids) {
-      const latest = budgets
-        .filter((b) => b.ledgerCategoryId === id)
-        .sort((a, b) => b.startsFrom.localeCompare(a.startsFrom))[0];
-      if (latest && latest.amount === 0) await db.budgets.update(latest.id, { deletedAt: stamp, updatedAt: stamp });
+    if (snapshots) {
+      await restoreBudgets(db, snapshots, now);
+    } else {
+      // Not where it was taken out of a ledger on its own: that stays out.
+      const ids = (await db.ledgerCategories.where('categoryId').equals(categoryId).toArray())
+        .filter((lc) => live(lc) && !lc.archived)
+        .map((lc) => lc.id);
+      await dropZeroBudgets(db, ids, now);
     }
     await db.categories.update(categoryId, { archived: false, updatedAt: stamp });
   });

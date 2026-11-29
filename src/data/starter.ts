@@ -74,7 +74,14 @@ export async function addMissingStarterLedgers(tables: StarterTables, now: Date)
     template.categories.forEach((name, index) => {
       const category = byName.get(name);
       if (!category) throw new Error(`Template uses unknown category ${name}`);
-      newLedgerCategories.push({ id: newId(), ledgerId: ledger.id, categoryId: category.id, sortOrder: index, ...sync });
+      newLedgerCategories.push({
+        id: newId(),
+        ledgerId: ledger.id,
+        categoryId: category.id,
+        sortOrder: index,
+        archived: false,
+        ...sync,
+      });
     });
   }
 

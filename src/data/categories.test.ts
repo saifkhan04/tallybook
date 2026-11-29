@@ -124,6 +124,14 @@ describe('categories', () => {
     await restoreCategory(db, dining.category.id, now);
     budgets = await listLedgerBudgets(db, ledgerId);
     expect(budgetInForce(budgets, dining.ledgerCategory.id, '2026-11')).toBe(20000);
+
+    // A budget set this very month comes back exactly with Undo.
+    await saveBudgets(db, new Map([[dining.ledgerCategory.id, 25000]]), '2026-11', now);
+    const snapshots = await archiveCategory(db, dining.category.id, today, now);
+    await restoreCategory(db, dining.category.id, now, snapshots);
+    budgets = await listLedgerBudgets(db, ledgerId);
+    expect(budgetInForce(budgets, dining.ledgerCategory.id, '2026-11')).toBe(25000);
+    expect(budgetInForce(budgets, dining.ledgerCategory.id, '2026-10')).toBe(20000);
     expect((await db.categories.get(dining.category.id))!.archived).toBe(false);
   });
 });

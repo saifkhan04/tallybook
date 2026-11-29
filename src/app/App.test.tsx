@@ -779,3 +779,64 @@ it('edits the shared categories from Settings: rename, subcategories with Undo, 
   });
   expect(await screen.findByText('Pets')).toBeTruthy();
 });
+
+it('manages ledgers from Settings: rename, categories with Undo, archive and delete', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Ledgers/ }));
+  expect(await screen.findByRole('heading', { name: 'Ledgers', level: 1 })).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: /^Life/ }));
+
+  // Rename, saved when the field is left.
+  const name = (await screen.findByLabelText('Name')) as HTMLInputElement;
+  await waitFor(() => expect(name.value).toBe('Life'));
+  fireEvent.change(name, { target: { value: 'Life admin' } });
+  await act(async () => {
+    fireEvent.blur(name);
+  });
+  await waitFor(async () => expect((await db.ledgers.toArray()).some((l) => l.name === 'Life admin')).toBe(true));
+
+  // Take Charity out, with Undo; add Dining from the shared list.
+  const takeOutCharity = await screen.findByRole('button', { name: 'Take Charity out of Life admin' });
+  await act(async () => {
+    fireEvent.click(takeOutCharity);
+  });
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Charity taken out of Life admin'));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Take Charity out of Life admin' })).toBeNull());
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+  });
+  expect(await screen.findByRole('button', { name: 'Take Charity out of Life admin' })).toBeTruthy();
+  const dining = (await db.categories.toArray()).find((c) => c.name === 'Dining')!;
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText('Add a category'), { target: { value: dining.id } });
+  });
+  expect(await screen.findByRole('button', { name: 'Take Dining out of Life admin' })).toBeTruthy();
+
+  // Never used, so both Archive and Delete work; Archive goes back to the list with Undo.
+  expect((screen.getByRole('button', { name: 'Delete Life admin' }) as HTMLButtonElement).disabled).toBe(false);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Life admin' }));
+  });
+  expect(await screen.findByRole('heading', { name: 'Archived' })).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Life admin archived'));
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Archived' })).toBeNull());
+
+  // Delete Travel (never used), then Undo brings it back.
+  fireEvent.click(screen.getByRole('button', { name: /^Travel/ }));
+  const deleteTravel = await screen.findByRole('button', { name: 'Delete Travel' });
+  await act(async () => {
+    fireEvent.click(deleteTravel);
+  });
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Travel deleted'));
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^Travel/ })).toBeNull());
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+  });
+  expect(await screen.findByRole('button', { name: /^Travel/ })).toBeTruthy();
+});

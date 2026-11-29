@@ -45,14 +45,15 @@ export function TransactionsScreen({
   // Everything comes from one query, so changing a filter swaps the list in one step.
   const data = useLiveQuery(async () => {
     const [ledgers, ledgerCategories, categories, subcategories, recurring, firstDate] = await Promise.all([
-      listLedgers(db),
+      // Archived ledgers too: their history stays in Transactions.
+      listLedgers(db, { includeArchived: true }),
       db.ledgerCategories.toArray(),
       db.categories.toArray(),
       db.subcategories.toArray(),
       listRecurring(db),
       firstExpenseDateAnywhere(db),
     ]);
-    const home = ledgers.find((l) => l.id === homeLedgerId) ?? ledgers[0];
+    const home = ledgers.find((l) => l.id === homeLedgerId) ?? ledgers.find((l) => !l.archived);
     const current: TransactionsChoice = choice ?? {
       ledgerId: home?.id ?? null,
       period: home ? periodKey(home.period, today) : today.slice(0, 7),
@@ -104,7 +105,10 @@ export function TransactionsScreen({
           label="Ledger"
           value={current.ledgerId ?? ''}
           shown={current.ledgerId === null ? 'All ledgers' : (ledgerById.get(current.ledgerId)?.name ?? 'Ledger')}
-          options={[{ value: '', label: 'All ledgers' }, ...ledgers.map((l) => ({ value: l.id, label: l.name }))]}
+          options={[
+            { value: '', label: 'All ledgers' },
+            ...ledgers.map((l) => ({ value: l.id, label: l.name, ...(l.archived ? { group: 'Archived' } : {}) })),
+          ]}
           onChange={(value) => {
             const ledgerId = value === '' ? null : value;
             // Keep the category only if the new ledger has it.

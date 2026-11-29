@@ -1,4 +1,4 @@
-import { planBudgetSave, type Budget, type PeriodKey } from '../domain/budget.ts';
+import { budgetInForce, planBudgetSave, type Budget, type PeriodKey } from '../domain/budget.ts';
 import type { Id } from '../domain/model.ts';
 import type { Pence } from '../domain/money.ts';
 import type { TallyDatabase } from './db.ts';
@@ -39,6 +39,56 @@ export async function saveBudgets(
       else await db.budgets.update(change.id, { deletedAt: sync.updatedAt, updatedAt: sync.updatedAt });
     }
   });
+}
+
+/** A budget for one period, kept so Undo can put it back exactly. */
+export interface BudgetSnapshot {
+  ledgerCategoryId: Id;
+  key: PeriodKey;
+  amount: Pence;
+}
+
+/**
+ * Sets each ledger category's budget to 0 from its period onwards, and
+ * returns the budgets that were in force, for Undo.
+ */
+export async function zeroBudgets(
+  db: TallyDatabase,
+  items: readonly { ledgerCategoryId: Id; key: PeriodKey }[],
+  now: Date,
+): Promise<BudgetSnapshot[]> {
+  const ids = items.map((i) => i.ledgerCategoryId);
+  const existing = (await db.budgets.where('ledgerCategoryId').anyOf(ids).toArray()).filter(live);
+  const snapshots = items.map(({ ledgerCategoryId, key }) => ({
+    ledgerCategoryId,
+    key,
+    amount: budgetInForce(existing, ledgerCategoryId, key),
+  }));
+  for (const { ledgerCategoryId, key } of items) await saveBudgets(db, new Map([[ledgerCategoryId, 0]]), key, now);
+  return snapshots;
+}
+
+/** Puts back budgets saved by `zeroBudgets`. */
+export async function restoreBudgets(db: TallyDatabase, snapshots: readonly BudgetSnapshot[], now: Date): Promise<void> {
+  for (const { ledgerCategoryId, key, amount } of snapshots) {
+    await saveBudgets(db, new Map([[ledgerCategoryId, amount]]), key, now);
+  }
+}
+
+/**
+ * Undoes the 0 budget set when a category was archived or taken out of a
+ * ledger: for each ledger category whose latest budget is 0, that row is
+ * deleted, so the budget before it applies again.
+ */
+export async function dropZeroBudgets(db: TallyDatabase, ledgerCategoryIds: readonly Id[], now: Date): Promise<void> {
+  const stamp = now.toISOString();
+  const budgets = (await db.budgets.where('ledgerCategoryId').anyOf([...ledgerCategoryIds]).toArray()).filter(live);
+  for (const id of ledgerCategoryIds) {
+    const latest = budgets
+      .filter((b) => b.ledgerCategoryId === id)
+      .sort((a, b) => b.startsFrom.localeCompare(a.startsFrom))[0];
+    if (latest && latest.amount === 0) await db.budgets.update(latest.id, { deletedAt: stamp, updatedAt: stamp });
+  }
 }
 
 /** Every budget row in every ledger, all periods, leaving out deleted ones. */

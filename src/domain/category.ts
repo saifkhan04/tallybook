@@ -20,7 +20,7 @@ export function checkName(name: string, others: readonly string[]): NameProblem 
   return null;
 }
 
-export function describeNameProblem(problem: NameProblem, what: 'category' | 'subcategory'): string {
+export function describeNameProblem(problem: NameProblem, what: 'category' | 'subcategory' | 'ledger'): string {
   if (problem === 'name-missing') return 'Enter a name.';
   if (problem === 'name-too-long') return `Keep it to ${MAX_NAME_LENGTH} characters or fewer.`;
   return `There's already a ${what} with this name.`;
