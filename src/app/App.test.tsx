@@ -248,7 +248,7 @@ it('sets a budget from home and shows what is left to spend', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const summary = await screen.findByRole('region', { name: /^Budget for/ });
   expect(within(summary).getByRole('img', { name: /0% of the budget spent; £400.00 left/ })).toBeTruthy();
-  expect(within(summary).getByText('0% spent')).toBeTruthy();
+  expect(within(summary).getByText('0%')).toBeTruthy();
   expect(within(summary).getByText('Spent')).toBeTruthy();
   expect(within(summary).getByText('Budget')).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
