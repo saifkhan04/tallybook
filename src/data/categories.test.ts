@@ -69,7 +69,7 @@ describe('checkName', () => {
 describe('categories', () => {
   it('lists the shared list with the ledgers each category is in', async () => {
     const list = await listCategories(db);
-    const subscriptions = list.find((c) => c.category.name === 'Apps & services')!;
+    const subscriptions = list.find((c) => c.category.name === 'Subscriptions')!;
     expect(subscriptions.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life']);
     expect(list.find((c) => c.category.name === 'Charity')!.subcategoryCount).toBe(0);
   });
@@ -86,14 +86,14 @@ describe('categories', () => {
   });
 
   it('renames a category, refusing a name already used', async () => {
-    const bills = await everydayCategory('Home & utilities');
+    const bills = await everydayCategory('Utilities');
     await updateCategory(db, bills.category.id, { name: 'Household bills', icon: 'zap' }, now);
     expect(await db.categories.get(bills.category.id)).toMatchObject({ name: 'Household bills', icon: 'zap' });
     expect(await refusal(updateCategory(db, bills.category.id, { name: 'dining' }, now))).toMatchObject({ problem: 'name-taken' });
   });
 
   it('archiving ends the payments still running in it, and Undo starts them again', async () => {
-    const bills = await everydayCategory('Home & utilities');
+    const bills = await everydayCategory('Utilities');
     const input = {
       ledgerCategoryId: bills.ledgerCategory.id,
       amount: 5000,
@@ -122,7 +122,7 @@ describe('categories', () => {
   });
 
   it('refuses Bill and Subscription as names: they are payment types', async () => {
-    for (const name of ['Bills', 'subscription', ' Subscriptions ']) {
+    for (const name of ['Bills', 'subscription']) {
       expect(await refusal(createCategory(db, { name, icon: 'heart', colour: 'lime' }, [], now))).toMatchObject({
         problem: 'name-reserved',
       });
@@ -130,6 +130,17 @@ describe('categories', () => {
     const dining = await everydayCategory('Dining');
     expect(await refusal(addSubcategory(db, dining.category.id, 'Bill', now))).toMatchObject({ problem: 'name-reserved' });
     expect(checkName('Billing', [])).toBeNull();
+  });
+
+  it('allows Subscriptions as a category name and still checks for duplicates', async () => {
+    const subscriptions = await everydayCategory('Subscriptions');
+    await updateCategory(db, subscriptions.category.id, { name: 'Plans' }, now);
+    await updateCategory(db, subscriptions.category.id, { name: 'Subscriptions' }, now);
+    expect((await db.categories.get(subscriptions.category.id))!.name).toBe('Subscriptions');
+    expect(checkName(' Subscriptions ', [], 'category')).toBeNull();
+    expect(checkName('Subscriptions', ['subscriptions'], 'category')).toBe('name-taken');
+    expect(checkName('Subscriptions', [], 'subcategory')).toBe('name-reserved');
+    expect(checkName('Subscriptions', [], 'ledger')).toBe('name-reserved');
   });
 
   it('archives a category with its budget at 0 from this month, and Undo brings the budget back', async () => {
@@ -238,7 +249,7 @@ describe('deleting', () => {
 
 describe('removing a subcategory alongside a payment', () => {
   it('leaves the payment and its expenses unchanged, and Undo restores only the subcategory', async () => {
-    const apps = await everydayCategory('Apps & services');
+    const apps = await everydayCategory('Subscriptions');
     const streaming = apps.subcategories.find((s) => s.name === 'Streaming')!;
     const netflix = await addRecurring(db, {
       ledgerCategoryId: apps.ledgerCategory.id, amount: 1099, name: 'Netflix',

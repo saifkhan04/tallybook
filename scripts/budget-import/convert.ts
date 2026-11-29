@@ -131,8 +131,13 @@ export async function convertBudget(
 
   const ledgerByName = new Map(tables.ledgers.rows.map((l) => [l.name, l]));
   const byName = new Map(tables.categories.rows.map((c) => [c.name, c]));
-  // Bills and Subscriptions are Home & utilities and Apps & services now; older names still work (budgets file).
-  const categoryByName = { get: (name: string) => byName.get(RENAMED_IN_V9[name] ?? name) };
+  // Accept older budgets files while reports and the backup use today's names.
+  const budgetAliases: Readonly<Record<string, string>> = {
+    ...RENAMED_IN_V9,
+    'Home & utilities': 'Utilities',
+    'Apps & services': 'Subscriptions',
+  };
+  const categoryByName = { get: (name: string) => byName.get(budgetAliases[name] ?? name) };
   const resolve = (target: Target) => {
     const ledger = ledgerByName.get(target.ledger);
     const category = categoryByName.get(target.category);
@@ -238,7 +243,7 @@ export async function convertBudget(
    */
   const addSeries = (input: {
     id: Id;
-    /** For the report, such as "Home & utilities > Rent". */
+    /** For the report, such as "Utilities > Rent". */
     label: string;
     /** The payment's own name, such as Rent or Netflix. */
     name: string;
@@ -371,14 +376,14 @@ export async function convertBudget(
       continue;
     }
     // Monthly subscriptions go to Everyday; yearly ones (annual plans) to Life. Each is named after itself.
-    const target: Target = { ledger: every === 'month' ? 'Everyday' : 'Life', category: 'Apps & services', subcategory: null };
+    const target: Target = { ledger: every === 'month' ? 'Everyday' : 'Life', category: 'Subscriptions', subcategory: null };
     const payments = subscriptionPayments.get(id) ?? [];
     const firstDate = dateIn(firstBill, timeZone);
     const earliest = payments.reduce((min, p) => (p.date < min ? p.date : min), firstDate);
     const end = text(row['end_date_utc']);
     addSeries({
       id: importedId('subscription', id),
-      label: `Apps & services > ${name}`,
+      label: `Subscriptions > ${name}`,
       name,
       kind: 'subscription',
       target,

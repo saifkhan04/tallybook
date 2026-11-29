@@ -22,13 +22,13 @@ export interface LedgerTemplate {
 /** The shared starter category list. Everything here can be changed in the app later. */
 export const STARTER_CATEGORIES: readonly CategoryTemplate[] = [
   {
-    name: 'Home & utilities',
+    name: 'Utilities',
     icon: 'receipt',
     colour: 'indigo',
     subcategories: ['Rent', 'Council tax', 'Energy', 'Water', 'Internet', 'Phone'],
   },
   {
-    name: 'Apps & services',
+    name: 'Subscriptions',
     icon: 'repeat',
     colour: 'violet',
     subcategories: ['Streaming', 'Software', 'Cloud storage', 'Memberships'],
@@ -120,7 +120,7 @@ export const LEDGER_TEMPLATES: readonly LedgerTemplate[] = [
     icon: 'wallet',
     colour: 'indigo',
     period: 'month',
-    categories: ['Home & utilities', 'Apps & services', 'Dining', 'Food on the go', 'Groceries', 'Transport', 'Entertainment'],
+    categories: ['Utilities', 'Subscriptions', 'Dining', 'Food on the go', 'Groceries', 'Transport', 'Entertainment'],
   },
   {
     key: 'life',
@@ -128,7 +128,7 @@ export const LEDGER_TEMPLATES: readonly LedgerTemplate[] = [
     icon: 'heart',
     colour: 'violet',
     period: 'year',
-    categories: ['Gifts', 'Self care', 'Charity', 'Apps & services'],
+    categories: ['Gifts', 'Self care', 'Charity', 'Subscriptions'],
   },
   {
     key: 'shopping',

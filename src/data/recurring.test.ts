@@ -38,7 +38,7 @@ afterEach(async () => {
 async function subscriptions() {
   const [ledger] = await listLedgers(db);
   const view = (await getLedgerView(db, ledger!.id))!;
-  const subs = view.categories.find((c) => c.category.name === 'Apps & services')!;
+  const subs = view.categories.find((c) => c.category.name === 'Subscriptions')!;
   return { ledgerId: ledger!.id, subs, chatGpt: subs.subcategories.find((s) => s.name === 'Software')! };
 }
 
@@ -233,7 +233,7 @@ describe('schema upgrades', () => {
       (await upgraded.categories.bulkGet(['c1', 'c2', 'c3'])).map((c) => [c!.name, 'recurring' in c!]),
     );
     // Version 3 gave them a type; version 9 moved the type to payments and renamed the two.
-    expect(rules).toEqual({ 'Home & utilities': false, 'Apps & services': false, Dining: false });
+    expect(rules).toEqual({ 'Utilities': false, 'Subscriptions': false, Dining: false });
     await upgraded.delete();
   });
 
@@ -259,7 +259,7 @@ describe('schema upgrades', () => {
     const rules = Object.fromEntries(
       (await upgraded.categories.bulkGet(['c1', 'c2', 'c3'])).map((c) => [c!.name, 'recurring' in c!]),
     );
-    expect(rules).toEqual({ 'Home & utilities': false, 'Apps & services': false, Groceries: false });
+    expect(rules).toEqual({ 'Utilities': false, 'Subscriptions': false, Groceries: false });
     await upgraded.delete();
   });
 
@@ -279,8 +279,8 @@ describe('schema upgrades', () => {
     await v3.table('categories').bulkAdd(
       STARTER_CATEGORIES.map((c, index) => ({
         id: `c${index}`,
-        // The names of the time: version 9 renamed these two.
-        name: ({ 'Home & utilities': 'Bills', 'Apps & services': 'Subscriptions' } as Record<string, string>)[c.name] ?? c.name,
+        // The names of the time: version 9 renames Bills to Utilities.
+        name: ({ 'Utilities': 'Bills', 'Subscriptions': 'Subscriptions' } as Record<string, string>)[c.name] ?? c.name,
         icon: c.icon,
         colour: c.colour,
         sortOrder: index,
@@ -311,9 +311,9 @@ describe('schema upgrades', () => {
     expect(await upgraded.categories.count()).toBe(STARTER_CATEGORIES.length);
     expect(await upgraded.expenses.get('e1')).toMatchObject({ ledgerCategoryId: 'lc0', amount: 100 });
     const life = await getLedgerView(upgraded, ledgers[1]!.id);
-    const subscriptionsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Apps & services');
-    // The Subscriptions that version 3 saved, renamed by version 9.
-    expect(life!.categories.find((c) => c.category.name === 'Apps & services')!.category.id).toBe(`c${subscriptionsId}`);
+    const subscriptionsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Subscriptions');
+    // Reuses the Subscriptions category that version 3 saved.
+    expect(life!.categories.find((c) => c.category.name === 'Subscriptions')!.category.id).toBe(`c${subscriptionsId}`);
     expect((await upgraded.ledgerCategories.get('lc0'))!.archived).toBe(false);
     await upgraded.delete();
   });

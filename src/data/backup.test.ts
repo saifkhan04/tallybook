@@ -36,7 +36,7 @@ async function addSampleData(db: TallyDatabase) {
   await db.expenses.update(gone.id, { deletedAt: now.toISOString() });
   await addRecurring(
     db,
-    { ...base, name: 'Rent', kind: 'bill', ledgerCategoryId: byName('Home & utilities').ledgerCategory.id, amount: 5000, every: 'month', startDate: '2026-11-01', endDate: null },
+    { ...base, name: 'Rent', kind: 'bill', ledgerCategoryId: byName('Utilities').ledgerCategory.id, amount: 5000, every: 'month', startDate: '2026-11-01', endDate: null },
     '2026-11-28',
     now,
   );

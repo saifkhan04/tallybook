@@ -95,8 +95,8 @@ it('upgrades v7 Life defaults once, preserving customisations, visibility and fi
       expect(await upgraded.categories.get(row.id)).toEqual({
         ...row,
         colour: row.id === 'self' ? 'sky' : row.id === 'charity' ? 'green' : row.colour,
-        // v9: categories lose their type, and Subscriptions is now Apps & services.
-        name: row.id === 'subs' ? 'Apps & services' : row.name,
+        // v9: categories lose their type; Subscriptions keeps its name.
+        name: row.id === 'subs' ? 'Subscriptions' : row.name,
       });
     }
     expect(await upgraded.ledgers.get('life')).toEqual(ledger);
@@ -164,8 +164,8 @@ it('upgrades version 8 so each payment has its own name and Bills and Subscripti
     expect(upgraded.verno).toBe(9);
 
     const categories = Object.fromEntries((await upgraded.categories.toArray()).map((c) => [c.id, c]));
-    expect(categories['bills']!.name).toBe('Home & utilities');
-    expect(categories['subs']!.name).toBe('Apps & services');
+    expect(categories['bills']!.name).toBe('Utilities');
+    expect(categories['subs']!.name).toBe('Subscriptions');
     expect(categories['dining']!.name).toBe('Dining');
     // A deleted one keeps its old name, so it never clashes with the live one.
     expect(categories['old-subs']!.name).toBe('Subscriptions');
@@ -202,12 +202,12 @@ it("doesn't rename Bills when a category already has the new name", async () => 
   try {
     await old.table('categories').bulkAdd([
       { ...category, id: 'bills', name: 'Bills', recurring: 'bill' },
-      { ...category, id: 'mine', name: 'home & Utilities' },
+      { ...category, id: 'mine', name: 'uTiLiTiEs' },
     ]);
     old.close();
     await upgraded.open();
     expect((await upgraded.categories.get('bills'))!.name).toBe('Bills');
-    expect((await upgraded.categories.get('mine'))!.name).toBe('home & Utilities');
+    expect((await upgraded.categories.get('mine'))!.name).toBe('uTiLiTiEs');
   } finally {
     old.close();
     await upgraded.delete();

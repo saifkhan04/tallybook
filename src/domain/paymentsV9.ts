@@ -5,10 +5,9 @@
  *   subcategory's name (each was a subcategory such as Netflix), else its
  *   category's. The note and subcategoryId go; expenses keep their own subcategory.
  * - Categories lose their `recurring` type.
- * - The starter categories Bills and Subscriptions are renamed Home & utilities
- *   and Apps & services, since Bill and Subscription are now payment types. Only
- *   live categories still named exactly that are renamed, and only when no other
- *   category has the new name already.
+ * - The starter category Bills is renamed Utilities. Subscriptions keeps its
+ *   name. Only live categories still named exactly Bills are renamed, and only
+ *   when no other category has the new name already.
  *
  * Shared by the database upgrade and older backups, so both end up the same.
  * Never change it once version 9 has shipped.
@@ -17,8 +16,7 @@
 type Row = Record<string, unknown>;
 
 export const RENAMED_IN_V9: Readonly<Record<string, string>> = {
-  Bills: 'Home & utilities',
-  Subscriptions: 'Apps & services',
+  Bills: 'Utilities',
 };
 
 export interface RowsBeforeV9 {

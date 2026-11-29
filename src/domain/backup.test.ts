@@ -180,8 +180,8 @@ it('upgrades a version 8 backup: payments get names, and Bills and Subscriptions
   expect(result.ok).toBe(true);
   if (!result.ok) return;
   expect(result.backup.tables.categories.map((c) => [c.name, 'recurring' in c])).toEqual([
-    ['Apps & services', false],
-    ['Home & utilities', false],
+    ['Subscriptions', false],
+    ['Utilities', false],
   ]);
   expect(result.backup.tables.recurring[0]).toMatchObject({ name: 'iCloud', kind: 'subscription' });
   expect('note' in result.backup.tables.recurring[0]!).toBe(false);

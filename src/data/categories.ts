@@ -132,7 +132,7 @@ export async function createCategory(
   now: Date,
 ): Promise<Category> {
   return db.transaction('rw', db.categories, db.ledgerCategories, db.budgets, async () => {
-    const problem = checkName(fields.name, await otherCategoryNames(db, null));
+    const problem = checkName(fields.name, await otherCategoryNames(db, null), 'category');
     if (problem) throw new CategoryChangeError(problem);
     const all = await db.categories.toArray();
     const category: Category = {
@@ -189,7 +189,7 @@ export async function updateCategory(
     if (!category || !live(category)) throw new CategoryChangeError('not-found');
     const update: Partial<Category> = { updatedAt: now.toISOString() };
     if (changes.name !== undefined) {
-      const problem = checkName(changes.name, await otherCategoryNames(db, categoryId));
+      const problem = checkName(changes.name, await otherCategoryNames(db, categoryId), 'category');
       if (problem) throw new CategoryChangeError(problem);
       update.name = cleanName(changes.name);
     }

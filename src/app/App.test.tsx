@@ -106,7 +106,7 @@ it('uses the phone keyboard for payment names, keeps category tiles visible and 
   fireEvent.keyDown(name, { key: 'Enter' });
   expect(document.activeElement).not.toBe(name);
   fireEvent.click(sheet.getByRole('button', { name: '5' }));
-  fireEvent.click(await sheet.findByRole('button', { name: 'Home & utilities' }));
+  fireEvent.click(await sheet.findByRole('button', { name: 'Utilities' }));
   expect(sheet.getByRole('group', { name: 'Category' })).toBeTruthy();
   expect(sheet.queryByRole('group', { name: /Subcategory/ })).toBeNull();
   const life = (await getDatabase().ledgers.toArray()).find((l) => l.name === 'Life')!;
@@ -209,7 +209,7 @@ it('has no Repeat in quick add, for any category', async () => {
   // Dining's subcategories now fill the picker; the back chip shows the grid again.
   expect(sheet.getByRole('button', { name: 'Restaurants' })).toBeTruthy();
   fireEvent.click(sheet.getByRole('button', { name: 'Change category (now Dining)' }));
-  fireEvent.click(sheet.getByRole('button', { name: /Apps & services/ }));
+  fireEvent.click(sheet.getByRole('button', { name: /Subscriptions/ }));
   expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
   expect(sheet.queryByLabelText('How often')).toBeNull();
   expect(save.getAttribute('aria-label')).toBe('Add £9.00');
@@ -529,7 +529,7 @@ it('manages a recurring payment from Settings: pause, resume, edit and delete', 
   let sheet = within(await screen.findByRole('dialog', { name: 'New payment' }));
   fireEvent.click(sheet.getByRole('radio', { name: 'Bill' }));
   for (const key of ['5', '0']) fireEvent.click(sheet.getByRole('button', { name: key }));
-  fireEvent.click(await sheet.findByRole('button', { name: /Home & utilities/ }));
+  fireEvent.click(await sheet.findByRole('button', { name: /Utilities/ }));
   fireEvent.change(sheet.getByLabelText('Name'), { target: { value: 'Internet' } });
   await act(async () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Add Internet · £50.00 monthly' }));
@@ -1076,13 +1076,13 @@ it('saves Home layout order and uses it in quick add', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Edit layout' }));
   const list = within(screen.getByRole('list', { name: 'Categories' }));
   const before = list.getAllByRole('listitem').map((item) => item.textContent);
-  await act(async () => { fireEvent.keyDown(list.getByRole('button', { name: 'Move Home & utilities' }), { key: 'ArrowRight' }); });
+  await act(async () => { fireEvent.keyDown(list.getByRole('button', { name: 'Move Utilities' }), { key: 'ArrowRight' }); });
   await waitFor(() => expect(list.getAllByRole('listitem')[1]!.textContent).toBe(before[0]));
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
   const choices = await sheet.findByRole('group', { name: 'Category' });
-  expect((await within(choices).findAllByRole('button')).map((button) => button.textContent).slice(0, 2)).toEqual(['Apps & services', 'Home & utilities']);
+  expect((await within(choices).findAllByRole('button')).map((button) => button.textContent).slice(0, 2)).toEqual(['Subscriptions', 'Utilities']);
 });
 
 it('shows Welcome on a new device and sets up the starter ledgers only when chosen', async () => {
@@ -1159,13 +1159,13 @@ it("manages a category's bills and subscriptions from its page, and links an exp
   expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
   fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
   fireEvent.click(await screen.findByRole('button', { name: /^Categories/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /^Apps & services/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Subscriptions/ }));
   expect(await screen.findByRole('heading', { name: 'Bills and subscriptions' })).toBeTruthy();
 
   // Add one here: the editor starts in this category.
   fireEvent.click(screen.getByRole('button', { name: 'Add bill or subscription' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'New payment' }));
-  expect((await sheet.findByRole('button', { name: 'Apps & services' })).getAttribute('aria-pressed')).toBe('true');
+  expect((await sheet.findByRole('button', { name: 'Subscriptions' })).getAttribute('aria-pressed')).toBe('true');
   expect(sheet.queryByRole('group', { name: /Subcategory/ })).toBeNull();
   expect(sheet.queryByRole('button', { name: 'Streaming' })).toBeNull();
   for (const key of ['8', 'Decimal point', '9', '9']) fireEvent.click(sheet.getByRole('button', { name: key }));

@@ -138,7 +138,7 @@ it('reactivates an archived destination placement without reviving its stopped b
 });
 
 it('catches up only the source before moving recurring rules, preserving schedules and preventing duplicate payments', async () => {
-  const source = await placement('Life', 'Apps & services');
+  const source = await placement('Life', 'Subscriptions');
   const target = await ledger('Everyday');
   const input = { ledgerCategoryId: source.ledgerCategory.id, amount: 700, name: 'Sample plan', kind: 'subscription' as const, every: 'month' as const, startDate: '2026-10-01', endDate: null };
   const rule = await addRecurring(db, input, '2026-10-01', now);
@@ -148,7 +148,7 @@ it('catches up only the source before moving recurring rules, preserving schedul
   const ended = await addRecurring(db, { ...input, endDate: '2026-10-01' }, '2026-10-01', now);
   const removed = await addRecurring(db, { ...input, startDate: '2026-12-03' }, today, now);
   await removeRecurring(db, removed.id, now);
-  const unrelated = await placement('Everyday', 'Home & utilities');
+  const unrelated = await placement('Everyday', 'Utilities');
   const otherRule = await addRecurring(db, { ...input, ledgerCategoryId: unrelated.ledgerCategory.id }, '2026-10-01', now);
   const result = await moveCategory(db, source.ledgerCategory.id, target.id, false, today, now);
   const destinationId = result.snapshot.destination.id;

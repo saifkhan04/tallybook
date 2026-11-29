@@ -25,7 +25,7 @@ it('exports every live expense with its names, oldest first, and counts them', a
   const [everyday] = await listLedgers(db);
   const view = (await getLedgerView(db, everyday!.id))!;
   const dining = view.categories.find((c) => c.category.name === 'Dining')!;
-  const bills = view.categories.find((c) => c.category.name === 'Home & utilities')!;
+  const bills = view.categories.find((c) => c.category.name === 'Utilities')!;
   const cafes = dining.subcategories.find((s) => s.name === 'Cafés')!;
 
   await addExpense(db, { ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: cafes.id, amount: 450, date: '2026-11-20', note: 'Flat white' }, now);
@@ -36,7 +36,7 @@ it('exports every live expense with its names, oldest first, and counts them', a
   const lines = (await exportExpensesCsv(db)).slice(1).split('\r\n');
   expect(lines).toEqual([
     'Date,Ledger,Category,Subcategory,Amount,Note,Repeats',
-    '2026-11-01,Everyday,Home & utilities,,1300.00,Rent,Monthly',
+    '2026-11-01,Everyday,Utilities,,1300.00,Rent,Monthly',
     '2026-11-20,Everyday,Dining,Cafés,4.50,Flat white,',
     '',
   ]);

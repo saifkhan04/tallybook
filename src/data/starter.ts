@@ -36,7 +36,7 @@ export async function addMissingStarterLedgers(
   now: Date,
   options: { namesBeforeV9?: boolean } = {},
 ): Promise<void> {
-  // Schema upgrades before v9 used the names of the time (Bills, Subscriptions), which v9 then renames.
+  // Schema upgrades before v9 used Bills rather than Utilities.
   const nameOf = (name: string) => (options.namesBeforeV9 ? (NAMES_BEFORE_V9[name] ?? name) : name);
   const sync = syncFields(now);
 

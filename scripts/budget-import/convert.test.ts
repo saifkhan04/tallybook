@@ -88,9 +88,9 @@ describe('convertBudget', () => {
       ['bill', 95000, 'month', '2026-08-01', null],
       ['subscription', 1800, 'month', '2026-09-01', null],
     ]);
-    // Each payment has its own name; subscriptions go to Apps & services with no subcategory.
+    // Each payment has its own name; subscriptions go to Subscriptions with no subcategory.
     expect(recurring.map((r) => r.name)).toEqual(['Rent', expect.any(String)]);
-    const apps = backup.tables.categories.find((c) => c.name === 'Apps & services')!;
+    const apps = backup.tables.categories.find((c) => c.name === 'Subscriptions')!;
     const appsPlacements = new Set(backup.tables.ledgerCategories.filter((lc) => lc.categoryId === apps.id).map((lc) => lc.id));
     expect(appsPlacements.has(recurring[1]!.ledgerCategoryId)).toBe(true);
     expect(recurring.every((r) => !('subcategoryId' in r))).toBe(true);
@@ -107,7 +107,7 @@ describe('convertBudget', () => {
     expect(expenses.find((e) => e.id === recurringExpenseId(rent.id, '2026-11-01'))).toMatchObject({ date: '2026-11-02', amount: 95000 });
     // October had no payment: kept as a deleted placeholder, not counted.
     expect(expenses.find((e) => e.id === recurringExpenseId(rent.id, '2026-10-01'))?.deletedAt).not.toBeNull();
-    expect(report.series[0]).toMatchObject({ name: 'Home & utilities > Rent', payments: 3, missedMonths: ['2026-10-01'] });
+    expect(report.series[0]).toMatchObject({ name: 'Utilities > Rent', payments: 3, missedMonths: ['2026-10-01'] });
     expect(report.ledgers.find((l) => l.ledger === 'Everyday')).toEqual({ ledger: 'Everyday', expenses: 7, total: 963 + 275000 + 5400 });
   });
 

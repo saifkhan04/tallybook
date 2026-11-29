@@ -26,14 +26,14 @@ const to = (ledger: TallyLedger, category: string, subcategory: string | null = 
 const RULES: Rules = {
   Everyday: {
     'Home Bills': {
-      Rent: to('Everyday', 'Home & utilities', 'Rent'),
-      'Council Tax': to('Everyday', 'Home & utilities', 'Council tax'),
-      Water: to('Everyday', 'Home & utilities', 'Water'),
-      Internet: to('Everyday', 'Home & utilities', 'Internet'),
-      Phone: to('Everyday', 'Home & utilities', 'Phone'),
-      Electric: to('Everyday', 'Home & utilities', 'Energy'),
-      Fitness: to('Everyday', 'Home & utilities', null, 'Gym'),
-      '': to('Everyday', 'Home & utilities'),
+      Rent: to('Everyday', 'Utilities', 'Rent'),
+      'Council Tax': to('Everyday', 'Utilities', 'Council tax'),
+      Water: to('Everyday', 'Utilities', 'Water'),
+      Internet: to('Everyday', 'Utilities', 'Internet'),
+      Phone: to('Everyday', 'Utilities', 'Phone'),
+      Electric: to('Everyday', 'Utilities', 'Energy'),
+      Fitness: to('Everyday', 'Utilities', null, 'Gym'),
+      '': to('Everyday', 'Utilities'),
     },
     'Eating Out': {
       Restaurants: to('Everyday', 'Dining', 'Restaurants'),

@@ -124,7 +124,7 @@ export async function createLedger(
       }
       if (choice.kind === 'saved') return undefined;
       const name = cleanName(choiceName(choice));
-      if (checkName(name, []) !== null) return undefined;
+      if (checkName(name, [], 'category') !== null) return undefined;
       const template = choice.kind === 'starter' ? choice.template : null;
       const colour: CategoryColour = template?.colour ?? CATEGORY_COLOURS[categoryOrder % CATEGORY_COLOURS.length]!;
       const category: Category = {

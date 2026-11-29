@@ -91,12 +91,12 @@ describe('ledgers list and details', () => {
   it('reorders a ledger’s categories and offers the shared ones it doesn’t have', async () => {
     const life = await ledger('Life');
     const view = (await getLedgerEditView(db, life.id))!;
-    expect(view.categories.map((c) => c.category.name)).toEqual(['Gifts', 'Self care', 'Charity', 'Apps & services']);
+    expect(view.categories.map((c) => c.category.name)).toEqual(['Gifts', 'Self care', 'Charity', 'Subscriptions']);
     expect(view.otherCategories.map((c) => c.name)).toContain('Dining');
     expect(view.otherCategories.map((c) => c.name)).not.toContain('Gifts');
     await reorderLedgerCategories(db, [...view.categories].reverse().map((c) => c.ledgerCategory.id), now);
     expect((await getLedgerEditView(db, life.id))!.categories.map((c) => c.category.name)).toEqual([
-      'Apps & services',
+      'Subscriptions',
       'Charity',
       'Self care',
       'Gifts',
@@ -117,7 +117,7 @@ describe('taking a category out of a ledger', () => {
     expect(giftsOut.outcome).toBe('archived');
 
     const lifeId = gifts.ledgerCategory.ledgerId;
-    expect((await getLedgerView(db, lifeId))!.categories.map((c) => c.category.name)).toEqual(['Self care', 'Apps & services']);
+    expect((await getLedgerView(db, lifeId))!.categories.map((c) => c.category.name)).toEqual(['Self care', 'Subscriptions']);
     expect((await getLedgerView(db, lifeId, { includeArchived: true }))!.categories.map((c) => c.category.name)).toContain('Gifts');
     // This year's budget is 0 now; Undo brings it back.
     expect(budgetInForce(await listLedgerBudgets(db, lifeId), gifts.ledgerCategory.id, '2026')).toBe(0);
@@ -137,7 +137,7 @@ describe('taking a category out of a ledger', () => {
   });
 
   it('ends the payments still running in it there, and Undo starts them again', async () => {
-    const subs = await inLedger('Everyday', 'Apps & services');
+    const subs = await inLedger('Everyday', 'Subscriptions');
     const rule = await addRecurring(
       db,
       { ledgerCategoryId: subs.ledgerCategory.id, amount: 999, name: 'Sample', kind: 'subscription', every: 'month', startDate: '2026-12-01', endDate: null },
@@ -257,7 +257,7 @@ describe('switcher visibility', () => {
   it('does not promote on a refused archive or delete, or while another visible ledger exists', async () => {
     const [everyday, life, shopping, travel] = await listLedgers(db);
     for (const l of [life!, shopping!, travel!]) await setLedgerHidden(db, l.id, true, now);
-    const bills = await inLedger('Everyday', 'Home & utilities');
+    const bills = await inLedger('Everyday', 'Utilities');
     await addRecurring(db, { ledgerCategoryId: bills.ledgerCategory.id, amount: 999, name: 'Sample', kind: 'subscription', every: 'month', startDate: '2026-12-01', endDate: null }, today, now);
     expect(await refusal(archiveLedger(db, everyday!.id, today, changed))).toMatchObject({ problem: 'recurring-running' });
     expect(await refusal(deleteLedger(db, everyday!.id, changed))).toMatchObject({ problem: 'in-use' });
