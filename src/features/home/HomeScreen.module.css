@@ -118,11 +118,30 @@
   justify-content: center;
 }
 
+/* The month (or year) is the button that opens the period picker. */
+.monthWrap {
+  border-radius: 10px;
+}
+
 .month {
-  margin: 0;
+  min-height: 44px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
   font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.month:active,
+.month[data-pressed] {
+  background: var(--control);
 }
 
 .hero {

@@ -24,9 +24,11 @@ import { formatPence, sumPence } from '../../domain/money.ts';
 import { periodOfKey } from '../../domain/period.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
+import { Sheet } from '../../ui/Sheet.tsx';
 import { BudgetCard, NoBudgetCard } from './BudgetCard.tsx';
 import { CategoryTiles } from './CategoryTiles.tsx';
 import styles from './HomeScreen.module.css';
+import { PERIOD_PICKER_TITLE_ID, PeriodPicker } from './PeriodPicker.tsx';
 
 export interface HomeScreenProps {
   ledgerId: Id;
@@ -95,6 +97,7 @@ export function HomeScreen({
   const [editingLedger, setEditingLedger] = useState<Id | null>(null);
   const [reorderError, setReorderError] = useState<string | null>(null);
   const [promptHidden, setPromptHidden] = useState(() => new Set<Id>());
+  const [choosingPeriod, setChoosingPeriod] = useState(false);
   if (!data) return null;
 
   const { view, period, expenses, budgets, totals, key, currentKey, earliestKey, running } = data;
@@ -169,7 +172,16 @@ export function HomeScreen({
           </HapticButton>
         </div>
         <div className={styles.periodRow}>
-          <p className={styles.month}>{period.label}</p>
+          <HapticButton
+            wrapClassName={styles.monthWrap}
+            className={styles.month}
+            aria-haspopup="dialog"
+            aria-description={`Choose ${unit}`}
+            onClick={() => setChoosingPeriod(true)}
+          >
+            {period.label}
+            <Icon name="chevron-down" size={14} strokeWidth={2.5} />
+          </HapticButton>
           {isCurrent && !showPrompt && (
             <HapticButton className={styles.setBudget} onClick={onSetBudget}>
               <Icon name="pencil" size={15} />Edit budget
@@ -177,6 +189,22 @@ export function HomeScreen({
           )}
         </div>
       </header>
+
+      <Sheet open={choosingPeriod} onClose={() => setChoosingPeriod(false)} labelledBy={PERIOD_PICKER_TITLE_ID}>
+        {choosingPeriod && (
+          <PeriodPicker
+            period={ledgerPeriod}
+            selectedKey={key}
+            currentKey={currentKey}
+            earliestKey={earliestKey}
+            onPick={(to) => {
+              setChoosingPeriod(false);
+              if (to !== key) go(to);
+            }}
+            onClose={() => setChoosingPeriod(false)}
+          />
+        )}
+      </Sheet>
 
       {/* Only what's below the header is rebuilt for another ledger or period, at once: the header stays still. */}
       <Fragment key={`${shownLedgerId}/${key}`}>

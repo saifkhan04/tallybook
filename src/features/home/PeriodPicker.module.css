@@ -1,0 +1,133 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+.header {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.close {
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.closeCircle {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.close:active .closeCircle,
+.close[data-pressed] .closeCircle {
+  opacity: 0.6;
+}
+
+/* ‹ 2026 › above the months. */
+.yearRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.year {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrow {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arrow:active,
+.arrow[data-pressed] {
+  background: var(--control);
+}
+
+.arrow:disabled {
+  color: var(--text-2);
+  opacity: 0.45;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.cellWrap {
+  display: block;
+}
+
+.cell {
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  box-sizing: border-box;
+  transition: transform 160ms ease;
+}
+
+.cell:active,
+.cell[data-pressed] {
+  transform: scale(0.94);
+  transition-duration: 40ms;
+}
+
+/* This month: a ring in the accent colour. */
+.current {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+}
+
+/* The month Home shows. */
+.selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.cell:disabled {
+  color: var(--text-2);
+  opacity: 0.4;
+}
