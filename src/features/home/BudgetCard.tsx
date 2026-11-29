@@ -17,7 +17,7 @@ const PACE_CLASS: Record<Pace, string | undefined> = {
   over: styles.overPill,
 };
 
-/** Spending and the amount left, with the percentage at the end of the filled arc. */
+/** Spending and the amount left, with the percentage inside the ring. */
 export function BudgetCard({ progress, periodName }: BudgetCardProps) {
   const over = progress.left < 0;
   const past = progress.daysLeft === 0;
@@ -40,9 +40,7 @@ export function BudgetCard({ progress, periodName }: BudgetCardProps) {
           <span className={styles.centre} aria-hidden="true">
             <strong>{formatPence(Math.abs(progress.left))}</strong>
             <span>{over ? 'over budget' : 'left'}</span>
-          </span>
-          <span className={styles.endpoint} aria-hidden="true">
-            <span className={styles.percentage}>{percentage}%</span>
+            <small className={styles.percentage}>{percentage}% spent</small>
           </span>
         </div>
         <div className={styles.details}>
