@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Fragment, useState } from 'react';
-import { listLedgerBudgets } from '../../data/budgets.ts';
+import { listLedgerBudgets, listLedgerTotals } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { hideBudgetPrompt, isBudgetPromptHidden } from '../../data/deviceSettings.ts';
 import { firstExpenseDate, listExpensesBetween } from '../../data/expenses.ts';
@@ -9,6 +9,7 @@ import { reorderLedgerCategories } from '../../data/ledgerSettings.ts';
 import { listRecurring } from '../../data/recurring.ts';
 import {
   ledgerBudget,
+  ledgerTotal,
   nextPeriodKey,
   periodKey,
   previousPeriodKey,
@@ -75,19 +76,20 @@ export function HomeScreen({
     const currentKey = periodKey(ledgerPeriod, today);
     const key = pickedKey ?? currentKey;
     const period = periodOfKey(ledgerPeriod, key);
-    const [expenses, budgets, firstDate, recurring] = await Promise.all([
+    const [expenses, budgets, totals, firstDate, recurring] = await Promise.all([
       listExpensesBetween(db, ledgerId, period.first, period.last),
       listLedgerBudgets(db, ledgerId),
+      listLedgerTotals(db, ledgerId),
       firstExpenseDate(db, ledgerId),
       listRecurring(db),
     ]);
     // Where payments still run, so Subscriptions shows while it has any.
     const running = new Set(recurring.filter((r) => recurringStatus(r, today) !== 'ended').map((r) => r.ledgerCategoryId));
     // The arrows go back as far as the first expense or budget.
-    const starts = [currentKey, ...budgets.map((b) => b.startsFrom)];
+    const starts = [currentKey, ...budgets.map((b) => b.startsFrom), ...totals.map((t) => t.startsFrom)];
     if (firstDate) starts.push(periodKey(ledgerPeriod, firstDate));
     const earliestKey = starts.reduce((min, k) => (k < min ? k : min));
-    return { ledgerId, key, currentKey, earliestKey, view, period, expenses, budgets, running };
+    return { ledgerId, key, currentKey, earliestKey, view, period, expenses, budgets, totals, running };
   }, [db, ledgerId, today, pickedKey]);
 
   const [editingLedger, setEditingLedger] = useState<Id | null>(null);
@@ -95,7 +97,7 @@ export function HomeScreen({
   const [promptHidden, setPromptHidden] = useState(() => new Set<Id>());
   if (!data) return null;
 
-  const { view, period, expenses, budgets, key, currentKey, earliestKey, running } = data;
+  const { view, period, expenses, budgets, totals, key, currentKey, earliestKey, running } = data;
   const shownLedgerId = data.ledgerId;
   const ledgerPeriod = view.ledger.period;
   const isCurrent = key === currentKey;
@@ -105,11 +107,10 @@ export function HomeScreen({
   const spentIn = period.label.split(' ')[0];
   const total = sumPence(expenses.map((e) => e.amount));
   const count = expenses.length;
-  const { total: budget, byCategory } = ledgerBudget(
-    budgets,
-    view.categories.map((c) => c.ledgerCategory.id),
-    key,
-  );
+  const ledgerCategoryIds = view.categories.map((c) => c.ledgerCategory.id);
+  const { byCategory } = ledgerBudget(budgets, ledgerCategoryIds, key);
+  // The ring measures the ledger's own total; the tiles their categories' budgets.
+  const budget = ledgerTotal(totals, budgets, shownLedgerId, ledgerCategoryIds, key).amount;
   const spent = spentByCategory(expenses);
   // An archived category, or one taken out of the ledger, shows only in periods where it has spending or a budget.
   // Subscriptions shows while it has subscriptions running, and in periods with spending or a budget.

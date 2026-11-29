@@ -2,7 +2,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ledgerBudget } from '../domain/budget.ts';
-import { listLedgerBudgets, saveBudgets, zeroBudgets, restoreBudgets } from './budgets.ts';
+import { listBudgetSummaries, listLedgerBudgets, listLedgerTotals, restoreBudgets, saveBudgets, saveLedgerBudgets, zeroBudgets } from './budgets.ts';
+import { deleteLedger, undoDeleteLedger } from './ledgerSettings.ts';
 import { TallyDatabase } from './db.ts';
 import { newId } from './ids.ts';
 import { getLedgerView, listLedgers } from './ledgers.ts';
@@ -70,4 +71,43 @@ it.each([
   expect(ledgerBudget(await listLedgerBudgets(db, ledger.id), [id], future).total).toBe(0);
   await restoreBudgets(db, snapshots, now);
   expect((await listLedgerBudgets(db, ledger.id)).sort((a, b) => a.id.localeCompare(b.id))).toEqual(before.sort((a, b) => a.id.localeCompare(b.id)));
+});
+
+describe('ledger totals', () => {
+  it('saves the total and the category budgets together, and lists each ledger', async () => {
+    const [everyday, life] = await listLedgers(db);
+    const ids = (await getLedgerView(db, everyday!.id))!.categories.map((c) => c.ledgerCategory.id);
+    const [utilities, dining] = ids as [string, string];
+    await saveLedgerBudgets(
+      db,
+      everyday!.id,
+      { total: { amount: 250000, auto: false }, categories: new Map([[utilities, 120000], [dining, 20000]]) },
+      '2026-11',
+      now,
+    );
+    expect(await listLedgerTotals(db, everyday!.id)).toMatchObject([{ startsFrom: '2026-11', amount: 250000, auto: false }]);
+    expect(ledgerBudget(await listLedgerBudgets(db, everyday!.id), ids, '2026-11').total).toBe(140000);
+
+    // Next month the total adds up the categories instead.
+    await saveLedgerBudgets(db, everyday!.id, { total: { amount: 140000, auto: true }, categories: new Map() }, '2026-12', now);
+    const summaries = await listBudgetSummaries(db, '2026-11-28');
+    expect(summaries.map((s) => s.ledger.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
+    expect(summaries[0]).toMatchObject({
+      total: { amount: 250000, auto: false },
+      spent: 0,
+      categoryCount: 6,
+      withBudget: 2,
+      nextChange: { startsFrom: '2026-12', total: { amount: 140000, auto: true } },
+    });
+    expect(summaries[1]).toMatchObject({ ledger: { id: life!.id }, total: { amount: 0, auto: false }, withBudget: 0, nextChange: null });
+  });
+
+  it('deletes a ledger with its totals, and Undo brings them back', async () => {
+    const [, life] = await listLedgers(db);
+    await saveLedgerBudgets(db, life!.id, { total: { amount: 300000, auto: false }, categories: new Map() }, '2026', now);
+    const stamp = await deleteLedger(db, life!.id, now);
+    expect(await listLedgerTotals(db, life!.id)).toEqual([]);
+    await undoDeleteLedger(db, life!.id, stamp, now);
+    expect(await listLedgerTotals(db, life!.id)).toMatchObject([{ amount: 300000 }]);
+  });
 });

@@ -1,7 +1,7 @@
 import { lifePaletteV8 } from './categoryPalette.ts';
 import { upgradeRowsToV9 } from './paymentsV9.ts';
 import { upgradeRowsToV10 } from './paymentsV10.ts';
-import type { Budget } from './budget.ts';
+import type { Budget, LedgerBudget } from './budget.ts';
 import { isIsoDate } from './dates.ts';
 import type { Category, Expense, Ledger, LedgerCategory, Subcategory } from './model.ts';
 import type { Recurring } from './recurring.ts';
@@ -10,7 +10,7 @@ import type { Recurring } from './recurring.ts';
 export const BACKUP_FORMAT = 'tally-backup';
 
 /** The database schema version this app saves; must match the newest version in `data/db.ts`. */
-export const CURRENT_SCHEMA_VERSION = 10;
+export const CURRENT_SCHEMA_VERSION = 11;
 
 /** Every saved table, in the order they're restored (parents before the rows that point at them). */
 export const BACKUP_TABLES = [
@@ -19,6 +19,7 @@ export const BACKUP_TABLES = [
   'ledgers',
   'ledgerCategories',
   'budgets',
+  'ledgerBudgets',
   'recurring',
   'expenses',
 ] as const;
@@ -30,6 +31,7 @@ export interface BackupRows {
   ledgers: Ledger[];
   ledgerCategories: LedgerCategory[];
   budgets: Budget[];
+  ledgerBudgets: LedgerBudget[];
   recurring: Recurring[];
   expenses: Expense[];
 }
@@ -93,6 +95,15 @@ function rowIsValid(table: BackupTable, row: Row): boolean {
         isWholeNumber(row['amount']) &&
         (row['amount'] as number) >= 0
       );
+    case 'ledgerBudgets':
+      return (
+        isString(row['ledgerId']) &&
+        isString(row['startsFrom']) &&
+        /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(row['startsFrom'] as string) &&
+        isWholeNumber(row['amount']) &&
+        (row['amount'] as number) >= 0 &&
+        typeof row['auto'] === 'boolean'
+      );
     case 'recurring':
       return (
         isString(row['name']) &&
@@ -136,6 +147,8 @@ export function parseBackup(text: string, currentVersion: number): ParsedBackup 
   if (!isString(data['createdAt']) || !isObject(tables)) return { ok: false, problem: 'damaged' };
   // Upgrades: version 5 added budgets, which version 4 backups don't have.
   if ((version as number) < 5 && tables['budgets'] === undefined) tables['budgets'] = [];
+  // Version 11 added ledger totals; older backups restore with none.
+  if ((version as number) < 11 && tables['ledgerBudgets'] === undefined) tables['ledgerBudgets'] = [];
   // Version 6 lets a ledger's category be archived; older ones never are.
   if ((version as number) < 6 && Array.isArray(tables['ledgerCategories'])) {
     for (const row of tables['ledgerCategories']) if (isObject(row) && row['archived'] === undefined) row['archived'] = false;

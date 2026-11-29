@@ -1,6 +1,6 @@
 import { Dexie, type EntityTable } from 'dexie';
 import type { Category, Expense, Id, Ledger, LedgerCategory, Subcategory } from '../domain/model.ts';
-import type { Budget } from '../domain/budget.ts';
+import type { Budget, LedgerBudget } from '../domain/budget.ts';
 import type { Recurring } from '../domain/recurring.ts';
 import { lifePaletteV8 } from '../domain/categoryPalette.ts';
 import { upgradeRowsToV9 } from '../domain/paymentsV9.ts';
@@ -17,6 +17,7 @@ export class TallyDatabase extends Dexie {
   expenses!: EntityTable<Expense, 'id'>;
   recurring!: EntityTable<Recurring, 'id'>;
   budgets!: EntityTable<Budget, 'id'>;
+  ledgerBudgets!: EntityTable<LedgerBudget, 'id'>;
 
   constructor(name = 'tally') {
     super(name);
@@ -113,6 +114,11 @@ export class TallyDatabase extends Dexie {
       await tx.table('categories').bulkPut(changed.categories);
       await tx.table('recurring').bulkPut(changed.recurring);
       await tx.table('expenses').bulkPut(changed.expenses);
+    });
+    // v11: each ledger gets its own total budget, separate from its categories'.
+    // Totals start empty: they're set in the budget sheet.
+    this.version(11).stores({
+      ledgerBudgets: 'id, ledgerId, updatedAt',
     });
   }
 }

@@ -492,6 +492,8 @@ export async function convertBudget(
         ledgers: tables.ledgers.rows,
         ledgerCategories: tables.ledgerCategories.rows,
         budgets,
+        // Ledger totals are set in the app.
+        ledgerBudgets: [],
         recurring,
         expenses,
       },

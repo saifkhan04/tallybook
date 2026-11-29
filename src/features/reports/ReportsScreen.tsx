@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
-import { listBudgets } from '../../data/budgets.ts';
+import { listAllTotals, listBudgets } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { firstExpenseDateAnywhere, listTransactions } from '../../data/expenses.ts';
 import { listLedgers } from '../../data/ledgers.ts';
 import { live } from '../../data/rows.ts';
-import { progress, type Budget, type Pace } from '../../domain/budget.ts';
+import { ledgerTotal, progress, type Budget, type LedgerBudget, type Pace } from '../../domain/budget.ts';
 import { formatMonth, monthOf, type IsoDate } from '../../domain/dates.ts';
 import type { Category, Expense, Id, Ledger, LedgerCategory } from '../../domain/model.ts';
 import { formatPence, formatPounds, sumPence, type Pence } from '../../domain/money.ts';
@@ -43,6 +43,7 @@ interface ReportData {
   ledgerCategories: LedgerCategory[];
   categoryById: Map<Id, Category>;
   budgets: Budget[];
+  totals: LedgerBudget[];
   expenses: Expense[];
   year: string;
   today: IsoDate;
@@ -60,12 +61,13 @@ export function ReportsScreen({ today, homeLedgerId, choice, onChoose, onOpenCat
   const thisYear = today.slice(0, 4);
   // Everything comes from one query, so changing ledger or year swaps the screen in one step.
   const data = useLiveQuery(async () => {
-    const [ledgers, ledgerCategories, categories, budgets, firstDate] = await Promise.all([
+    const [ledgers, ledgerCategories, categories, budgets, totals, firstDate] = await Promise.all([
       // Archived ledgers too: their history stays in Reports.
       listLedgers(db, { includeArchived: true }),
       db.ledgerCategories.toArray(),
       db.categories.toArray(),
       listBudgets(db),
+      listAllTotals(db),
       firstExpenseDateAnywhere(db),
     ]);
     const home = ledgers.find((l) => l.id === homeLedgerId) ?? ledgers.find((l) => !l.archived) ?? null;
@@ -79,11 +81,11 @@ export function ReportsScreen({ today, homeLedgerId, choice, onChoose, onOpenCat
       ledgerId: chosenLedger?.id ?? null,
       categoryId: null,
     });
-    return { ledgers, ledgerCategories, categories, budgets, earliestYear, year, ledger: chosenLedger, expenses };
+    return { ledgers, ledgerCategories, categories, budgets, totals, earliestYear, year, ledger: chosenLedger, expenses };
   }, [db, homeLedgerId, choice, thisYear]);
   if (!data) return null;
 
-  const { ledgers, ledgerCategories, categories, budgets, earliestYear, year, ledger, expenses } = data;
+  const { ledgers, ledgerCategories, categories, budgets, totals, earliestYear, year, ledger, expenses } = data;
   const choose = (change: Partial<ReportsChoice>) => {
     window.scrollTo({ top: 0 });
     onChoose({ ledgerId: ledger?.id ?? null, year, ...change });
@@ -94,6 +96,7 @@ export function ReportsScreen({ today, homeLedgerId, choice, onChoose, onOpenCat
     ledgerCategories: ledgerCategories.filter(live).sort((a, b) => a.sortOrder - b.sortOrder),
     categoryById: new Map(categories.map((c) => [c.id, c])),
     budgets,
+    totals,
     expenses,
     year,
     today,
@@ -189,7 +192,7 @@ function MonthlyLedger({ data, ledger }: { data: ReportData; ledger: Ledger }) {
   const isThisYear = year === today.slice(0, 4);
   const cats = ledgerCategoriesOf(data, ledger);
   const ids = cats.map((c) => c.lc.id);
-  const report = monthlyYear(data.expenses, data.budgets, ids, year, today, formatPounds);
+  const report = monthlyYear(data.expenses, (month) => ledgerTotal(data.totals, data.budgets, ledger.id, ids, month).amount, year, today, formatPounds);
   const soFar = monthsSoFar(year, today).length;
   const rows = withoutIdle(categoryRows(data.expenses, data.budgets, ids, year), cats);
   const biggest = Math.max(1, ...rows.map((r) => r.spent));
@@ -275,7 +278,7 @@ function YearlyLedger({ data, ledger }: { data: ReportData; ledger: Ledger }) {
   const isThisYear = year === today.slice(0, 4);
   const cats = ledgerCategoriesOf(data, ledger);
   const ids = cats.map((c) => c.lc.id);
-  const report = yearlyYear(data.expenses, data.budgets, ids, year, today);
+  const report = yearlyYear(data.expenses, (key) => ledgerTotal(data.totals, data.budgets, ledger.id, ids, key).amount, year, today);
   const state = report.budget > 0 ? progress('year', year, report.budget, report.spent, today) : null;
   const rows = withoutIdle(categoryRows(data.expenses, data.budgets, ids, year), cats);
   const current = monthOf(today);

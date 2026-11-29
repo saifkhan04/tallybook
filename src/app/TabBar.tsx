@@ -24,7 +24,7 @@ const SETTINGS: Tab = {
   label: 'Settings',
   icon: 'settings',
   path: paths.settings,
-  screens: ['settings', 'backup', 'recurring', 'ledgers', 'ledgerEdit', 'categories', 'categoryEdit'],
+  screens: ['settings', 'backup', 'recurring', 'budgets', 'ledgers', 'ledgerEdit', 'categories', 'categoryEdit'],
 };
 
 /** The tab bar fixed at the bottom, with the + button in the middle. */

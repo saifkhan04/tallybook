@@ -1,4 +1,4 @@
-import { ledgerBudget, periodKey } from '../domain/budget.ts';
+import { ledgerTotal, periodKey } from '../domain/budget.ts';
 import { checkName, cleanName, type NameProblem } from '../domain/category.ts';
 import type { IsoDate } from '../domain/dates.ts';
 import { isSubscriptions, type Category, type CategoryColour, type Id, type Ledger, type LedgerCategory, type Period } from '../domain/model.ts';
@@ -63,12 +63,15 @@ const ledgerCategoryIdsOf = async (db: TallyDatabase, ledgerId: Id) =>
 
 /** Every ledger, archived ones included, in order, with its categories and current budget. */
 export async function listLedgerItems(db: TallyDatabase, today: IsoDate): Promise<LedgerListItem[]> {
-  const [ledgers, ledgerCategories, categories, budgets] = await Promise.all([
+  const [ledgers, ledgerCategories, categories, allBudgets, allTotals] = await Promise.all([
     db.ledgers.orderBy('sortOrder').toArray(),
     db.ledgerCategories.toArray(),
     db.categories.toArray(),
     db.budgets.toArray(),
+    db.ledgerBudgets.toArray(),
   ]);
+  const budgets = allBudgets.filter(live);
+  const totals = allTotals.filter(live);
   const shownCategories = new Set(categories.filter((c) => live(c) && !c.archived).map((c) => c.id));
   return ledgers.filter(live).map((ledger) => {
     const ids = ledgerCategories
@@ -77,7 +80,7 @@ export async function listLedgerItems(db: TallyDatabase, today: IsoDate): Promis
     return {
       ledger,
       categoryCount: ids.length,
-      budget: ledgerBudget(budgets.filter(live), ids, periodKey(ledger.period, today)).total,
+      budget: ledgerTotal(totals, budgets, ledger.id, ids, periodKey(ledger.period, today)).amount,
     };
   });
 }
@@ -90,9 +93,10 @@ export async function getLedgerEditView(db: TallyDatabase, ledgerId: Id): Promis
     db.categories.toArray(),
   ]);
   const ids = ledgerCategories.filter(live).map((lc) => lc.id);
-  const [usage, budgetCount] = await Promise.all([
+  const [usage, budgetCount, totalCount] = await Promise.all([
     usageOf(db, ids),
     db.budgets.where('ledgerCategoryId').anyOf(ids).filter(live).count(),
+    db.ledgerBudgets.where('ledgerId').equals(ledgerId).filter(live).count(),
   ]);
   // Subscriptions looks after itself: it's placed with a ledger's first subscription, never added or removed here.
   const byId = new Map(categories.filter((c) => live(c) && !c.archived && !isSubscriptions(c)).map((c) => [c.id, c]));
@@ -108,7 +112,7 @@ export async function getLedgerEditView(db: TallyDatabase, ledgerId: Id): Promis
       .filter((c) => !inLedger.has(c.id))
       .sort((a, b) => a.name.localeCompare(b.name, 'en-GB')),
     usage,
-    periodFixed: usage.expenses + usage.recurring > 0 || budgetCount > 0,
+    periodFixed: usage.expenses + usage.recurring > 0 || budgetCount + totalCount > 0,
   };
 }
 
@@ -122,7 +126,7 @@ export interface LedgerFields {
 
 /** Changes a ledger's name, icon, colour or period (the period only while it has no spending or budgets). */
 export async function updateLedger(db: TallyDatabase, ledgerId: Id, changes: Partial<LedgerFields>, now: Date): Promise<void> {
-  const tables = [db.ledgers, db.ledgerCategories, db.categories, db.expenses, db.recurring, db.budgets];
+  const tables = [db.ledgers, db.ledgerCategories, db.categories, db.expenses, db.recurring, db.budgets, db.ledgerBudgets];
   await db.transaction('rw', tables, async () => {
     const ledger = await db.ledgers.get(ledgerId);
     if (!ledger || !live(ledger)) throw new LedgerChangeError('not-found');
@@ -275,13 +279,15 @@ export async function restoreLedger(db: TallyDatabase, ledgerId: Id, now: Date):
  */
 export async function deleteLedger(db: TallyDatabase, ledgerId: Id, now: Date): Promise<string> {
   const stamp = now.toISOString();
-  await db.transaction('rw', [db.ledgers, db.ledgerCategories, db.expenses, db.recurring, db.budgets], async () => {
+  const tables = [db.ledgers, db.ledgerCategories, db.expenses, db.recurring, db.budgets, db.ledgerBudgets];
+  await db.transaction('rw', tables, async () => {
     const ids = await ledgerCategoryIdsOf(db, ledgerId);
     const usage = await usageOf(db, ids);
     if (usage.expenses + usage.recurring > 0) throw new LedgerChangeError('in-use', usage.expenses);
     if ((await otherActiveLedgers(db, ledgerId)) === 0) throw new LedgerChangeError('last-ledger');
     const gone = { deletedAt: stamp, updatedAt: stamp };
     await db.budgets.where('ledgerCategoryId').anyOf(ids).filter(live).modify(gone);
+    await db.ledgerBudgets.where('ledgerId').equals(ledgerId).filter(live).modify(gone);
     await db.ledgerCategories.where('id').anyOf(ids).modify(gone);
     await db.ledgers.update(ledgerId, gone);
     await ensureVisibleLedger(db, now);
@@ -293,9 +299,10 @@ export async function deleteLedger(db: TallyDatabase, ledgerId: Id, now: Date): 
 export async function undoDeleteLedger(db: TallyDatabase, ledgerId: Id, stamp: string, now: Date): Promise<void> {
   const back = { deletedAt: null, updatedAt: now.toISOString() };
   const deletedThen = <T extends { deletedAt: string | null }>(row: T) => row.deletedAt === stamp;
-  await db.transaction('rw', [db.ledgers, db.ledgerCategories, db.budgets], async () => {
+  await db.transaction('rw', [db.ledgers, db.ledgerCategories, db.budgets, db.ledgerBudgets], async () => {
     const ids = (await db.ledgerCategories.where('ledgerId').equals(ledgerId).toArray()).filter(deletedThen).map((lc) => lc.id);
     await db.budgets.where('ledgerCategoryId').anyOf(ids).filter(deletedThen).modify(back);
+    await db.ledgerBudgets.where('ledgerId').equals(ledgerId).filter(deletedThen).modify(back);
     await db.ledgerCategories.where('id').anyOf(ids).modify(back);
     await db.ledgers.update(ledgerId, back);
   });

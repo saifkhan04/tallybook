@@ -23,6 +23,7 @@ export interface SettingsScreenProps {
   onOpenRecurring: () => void;
   onOpenCategories: () => void;
   onOpenLedgers: () => void;
+  onOpenBudgets: () => void;
   /** Called after Erase all data, so the app can start again from Welcome. */
   onErased: () => void;
 }
@@ -42,6 +43,7 @@ export function SettingsScreen({
   onOpenRecurring,
   onOpenCategories,
   onOpenLedgers,
+  onOpenBudgets,
   onErased,
 }: SettingsScreenProps) {
   const lastBackup = getLastBackupAt();
@@ -84,11 +86,46 @@ export function SettingsScreen({
     <main className={styles.screen}>
       <h1 className={styles.title}>Settings</h1>
 
-      <section aria-labelledby="settings-budgets">
-        <h2 id="settings-budgets" className={styles.groupTitle}>
-          Budgets
+      {/* Most used first; Erase all data is the last row on the page. */}
+      <section aria-labelledby="settings-appearance">
+        <h2 id="settings-appearance" className={styles.groupTitle}>
+          Appearance
+        </h2>
+        <div className={`${styles.group} ${styles.appearance}`}>
+          <div role="group" aria-labelledby="settings-appearance" className={styles.segmented}>
+            {APPEARANCES.map((option) => (
+              <HapticButton
+                key={option.value}
+                aria-pressed={appearance === option.value}
+                className={`${styles.segment} ${appearance === option.value ? styles.segmentOn : ''}`}
+                onClick={() => chooseAppearance(option.value)}
+              >
+                <Icon name={option.icon} size={16} />
+                {option.label}
+              </HapticButton>
+            ))}
+          </div>
+          <p className={styles.hint}>System follows your iPhone's Light/Dark setting.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="settings-plan">
+        <h2 id="settings-plan" className={styles.groupTitle}>
+          Plan
         </h2>
         <div className={styles.group}>
+          <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpenBudgets}>
+            <span className={`${styles.rowIcon} ${styles.budgetsIcon}`}>
+              <Icon name="target" size={18} />
+            </span>
+            <span className={styles.rowText}>
+              <span className={styles.rowName}>Budgets</span>
+              <span className={styles.rowDetail}>Each ledger's total and its category budgets</span>
+            </span>
+            <span className={styles.chevron}>
+              <Icon name="chevron-right" size={16} strokeWidth={2.5} />
+            </span>
+          </HapticButton>
           <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpenLedgers}>
             <span className={`${styles.rowIcon} ${styles.ledgersIcon}`}>
               <Icon name="layers" size={18} />
@@ -188,28 +225,6 @@ export function SettingsScreen({
               <Icon name="chevron-right" size={16} strokeWidth={2.5} />
             </span>
           </HapticButton>
-        </div>
-      </section>
-
-      <section aria-labelledby="settings-appearance">
-        <h2 id="settings-appearance" className={styles.groupTitle}>
-          Appearance
-        </h2>
-        <div className={`${styles.group} ${styles.appearance}`}>
-          <div role="group" aria-labelledby="settings-appearance" className={styles.segmented}>
-            {APPEARANCES.map((option) => (
-              <HapticButton
-                key={option.value}
-                aria-pressed={appearance === option.value}
-                className={`${styles.segment} ${appearance === option.value ? styles.segmentOn : ''}`}
-                onClick={() => chooseAppearance(option.value)}
-              >
-                <Icon name={option.icon} size={16} />
-                {option.label}
-              </HapticButton>
-            ))}
-          </div>
-          <p className={styles.hint}>System follows your iPhone's Light/Dark setting.</p>
         </div>
       </section>
 

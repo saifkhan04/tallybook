@@ -20,7 +20,7 @@ These are the words used in code, the database and the UI.
 | **Ledger** | A budget built from categories, such as Everyday, Life, Shopping or Travel. Its **period** is `month` or `year`. |
 | **Ledger category** | A category placed in a ledger. The same category in two ledgers is two separate ledger categories, and their totals never combine. |
 | **Template** | A ready-made ledger (name, period, categories) used to create a new ledger, which can then be changed. |
-| **Budget** | The amount for one ledger category in one period, saved with the period it starts from. A ledger's budget is the sum of its categories' budgets. |
+| **Budget** | A ledger's **total** (the most it can spend in a month or year) and, optionally, a budget for each of its categories (the most that category can take). Each is saved with the period it starts from. They're separate: category budgets don't have to add up to the total, and can add up to more. A total can instead **add up its category budgets**, in which case it follows them period by period. |
 | **Expense** | An amount spent on a date, in a ledger category, with an optional subcategory and note. There is no income and no balance. |
 | **Recurring payment** | A named bill or subscription (Rent, Netflix) that adds the same expense to its category every month, 3 months, 6 months or year. |
 
@@ -28,6 +28,7 @@ These are the words used in code, the database and the UI.
 
 - **Periods are calendar periods.** Months start on the 1st and years on 1 January. Nothing carries over from one period to the next.
 - **Budgets never rewrite history.** Each budget row has a `startsFrom` period. A period is judged against the latest budget that started on or before it. Changing a budget applies from this period or the next one, never earlier.
+- **The total and the category budgets are separate (schema v11).** Home's ring, pace and days, Reports and the ledger lists measure against the ledger's total (`ledgerTotal` in `domain/budget.ts`); tiles and category pages use each category's own budget. With no total, Home shows the No budget yet card even when categories have budgets. With `auto`, the total in each period is what the category budgets in force then add up to, so it stays right when a category is archived or moved; `amount` only records the sum when saved. The budget sheet saves both in one transaction. Settings › Budgets lists every ledger's total, how many categories have a budget and the next planned change, and opens the same sheet. Older databases and backups start with no totals.
 - **Moving a category to another ledger** asks whether past expenses move too. If they do, those expenses are re-pointed to the new ledger. If not, only expenses from now on go there.
 - **Bills and subscriptions belong to payments, not categories.** Each recurring payment has its own name, an optional note and a type (**Bill** or **Subscription**), with no subcategory. Expenses it adds have no subcategory and carry its note. A bill sits in a category the user picks (Utilities, say). A subscription has no category to pick: it always goes in its ledger's **Subscriptions**, a built-in category (`Category.builtIn = 'subscriptions'`, fixed name, repeat icon and violet). Subscriptions isn't in Settings › Categories or the ledger editor, can't be renamed, edited, given subcategories or picked for an expense or a bill, and nothing else can be saved in it; expenses a subscription added can't be moved out. It's placed at the end of a ledger with that ledger's first subscription, and its tile stays on Home while subscriptions run or a period has spending or a budget there. Its page shows what's been paid against the budget, what's still to come this period, the subscriptions with Paid, Due or Paused, a breakdown by subscription, the last six periods and recent payments. Payments are set up in Settings › Recurring payments (Subscription | Bill switch), on the Subscriptions page (New subscription) or a category's page and its Settings window (New bill); quick add itself only records spending that happened. The payment labels stay reserved for category, subcategory and ledger names.
 - **A payment that isn't monthly can go in a monthly ledger**, but the editor and the Move category sheet warn that each payment counts in full in its month.
@@ -87,6 +88,7 @@ Ledger          id, name, icon, period ('month' | 'year'), currency ('GBP'),
                 sortOrder, archived, hidden
 LedgerCategory  id, ledgerId, categoryId, sortOrder
 Budget          id, ledgerCategoryId, startsFrom ('2026-12' or '2026'), amount
+LedgerBudget    id, ledgerId, startsFrom, amount, auto
 Expense         id, ledgerCategoryId, subcategoryId?, amount, date, note?,
                 recurringId?
 Recurring       id, name, note?, kind ('bill' | 'subscription'), ledgerCategoryId,

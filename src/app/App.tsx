@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { BreakdownMode } from '../domain/categoryBreakdown.ts';
 import { BackupScreen } from '../features/backup/BackupScreen.tsx';
 import { BUDGET_SHEET_TITLE_ID, BudgetSheet } from '../features/budgets/BudgetSheet.tsx';
+import { BudgetsScreen } from '../features/budgets/BudgetsScreen.tsx';
 import { CategoryDetailScreen } from '../features/category-detail/CategoryDetailScreen.tsx';
 import { TransactionsScreen, type TransactionsChoice } from '../features/transactions/TransactionsScreen.tsx';
 import { HomeScreen, type PickedPeriod } from '../features/home/HomeScreen.tsx';
@@ -85,7 +86,8 @@ export default function App() {
   // The recurring payment whose details sheet is open (kept while it slides away).
   const [recurringSheet, setRecurringSheet] = useState<{ open: boolean; id: Id | null }>({ open: false, id: null });
   const [switching, setSwitching] = useState(false);
-  const [budgeting, setBudgeting] = useState(false);
+  // The ledger whose budget sheet is open, if any.
+  const [budgeting, setBudgeting] = useState<Id | null>(null);
   // The New category sheet; its key starts each opening afresh. From a ledger's
   // editor it starts with that ledger chosen and stays there after adding.
   const [newCategory, setNewCategory] = useState<{ open: boolean; key: number; ledgerId: Id | null }>({
@@ -227,7 +229,7 @@ export default function App() {
           ledgerId={ledgerId}
           today={today}
           onSwitchLedger={() => setSwitching(true)}
-          onSetBudget={() => setBudgeting(true)}
+          onSetBudget={() => setBudgeting(ledgerId)}
           picked={homePeriod}
           onPick={setHomePeriod}
           onOpenCategory={(ledgerCategoryId, period) => navigate(paths.category(ledgerCategoryId, period))}
@@ -283,6 +285,7 @@ export default function App() {
           onOpenRecurring={() => navigate(paths.recurring)}
           onOpenCategories={() => navigate(paths.categories)}
           onOpenLedgers={() => navigate(paths.ledgers)}
+          onOpenBudgets={() => navigate(paths.budgets)}
           // Start again from Welcome with nothing left over in memory.
           onErased={() => window.location.replace('/')}
         />
@@ -337,6 +340,9 @@ export default function App() {
             showUndo(`${name} deleted`, () => undoDeleteCategory(db, categoryId, stamp, new Date()));
           }}
         />
+      )}
+      {screen.name === 'budgets' && (
+        <BudgetsScreen today={today} onBack={() => navigate(paths.settings)} onOpen={(id) => setBudgeting(id)} />
       )}
       {screen.name === 'recurring' && (
         <RecurringScreen
@@ -457,8 +463,8 @@ export default function App() {
         )}
       </Sheet>
       {newLedgerSheet}
-      <Sheet open={budgeting} onClose={() => setBudgeting(false)} labelledBy={BUDGET_SHEET_TITLE_ID}>
-        <BudgetSheet ledgerId={ledgerId} today={today} onClose={() => setBudgeting(false)} />
+      <Sheet open={budgeting !== null} onClose={() => setBudgeting(null)} labelledBy={BUDGET_SHEET_TITLE_ID}>
+        {budgeting !== null && <BudgetSheet ledgerId={budgeting} today={today} onClose={() => setBudgeting(null)} />}
       </Sheet>
       <Sheet open={switching} onClose={() => setSwitching(false)} labelledBy={LEDGER_SWITCHER_TITLE_ID}>
         <LedgerSwitcher

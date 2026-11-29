@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { budgetInForce } from '../domain/budget.ts';
-import { listLedgerBudgets, saveBudgets } from './budgets.ts';
+import { listLedgerBudgets, saveBudgets, saveLedgerBudgets } from './budgets.ts';
 import { addCategoryToLedger, createCategory } from './categories.ts';
 import { TallyDatabase } from './db.ts';
 import { addExpense } from './expenses.ts';
@@ -62,10 +62,13 @@ async function inLedger(ledgerName: string, categoryName: string) {
 describe('ledgers list and details', () => {
   it('lists ledgers with their categories and current budget, and reorders them', async () => {
     const dining = await inLedger('Everyday', 'Dining');
+    // A category budget alone gives the ledger no total; its own total is what's listed.
     await saveBudgets(db, new Map([[dining.ledgerCategory.id, 20000]]), '2026-11', now);
+    expect((await listLedgerItems(db, today))[0]!.budget).toBe(0);
+    await saveLedgerBudgets(db, dining.ledgerCategory.ledgerId, { total: { amount: 150000, auto: false }, categories: new Map() }, '2026-11', now);
     const items = await listLedgerItems(db, today);
     expect(items.map((i) => [i.ledger.name, i.categoryCount, i.budget])).toEqual([
-      ['Everyday', 6, 20000],
+      ['Everyday', 6, 150000],
       ['Life', 3, 0],
       ['Shopping', 5, 0],
       ['Travel', 7, 0],
@@ -196,7 +199,7 @@ describe('switcher visibility', () => {
     expect((await getLedgerView(db, life.id))!.categories).toHaveLength(3);
     const gifts = await inLedger('Life', 'Gifts');
     await addExpense(db, { ledgerCategoryId: gifts.ledgerCategory.id, subcategoryId: null, amount: 500, date: today, note: null }, changed);
-    await saveBudgets(db, new Map([[gifts.ledgerCategory.id, 10000]]), '2026', changed);
+    await saveLedgerBudgets(db, life.id, { total: { amount: 0, auto: true }, categories: new Map([[gifts.ledgerCategory.id, 10000]]) }, '2026', changed);
     expect((await listLedgerItems(db, today)).find((i) => i.ledger.id === life.id)!.budget).toBe(10000);
     await setLedgerHidden(db, life.id, false, changed);
     expect((await db.ledgers.get(life.id))!.hidden).toBe(false);
