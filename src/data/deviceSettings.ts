@@ -42,6 +42,16 @@ export function hideBudgetPrompt(ledgerId: string): void {
   }
 }
 
+/** Forgets every ledger's Not now, for Erase all data. Appearance and the last backup time stay. */
+export function clearBudgetPrompts(): void {
+  try {
+    const keys = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i));
+    for (const key of keys) if (key?.startsWith(budgetPromptKey(''))) window.localStorage.removeItem(key);
+  } catch {
+    // Storage unavailable: nothing was saved there either.
+  }
+}
+
 /** The Appearance setting: follow the iPhone, or always light or dark. */
 export type Appearance = 'system' | 'light' | 'dark';
 

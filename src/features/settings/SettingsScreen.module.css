@@ -93,6 +93,14 @@
   background: #7c3aed;
 }
 
+.eraseIcon {
+  background: var(--danger);
+}
+
+.danger {
+  color: var(--danger-text);
+}
+
 .rowText {
   flex: 1;
   min-width: 0;

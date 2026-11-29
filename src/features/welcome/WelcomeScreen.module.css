@@ -1,0 +1,141 @@
+@keyframes welcome-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* No tab bar here, so only the safe area is kept at the bottom. The page stays scrollable for large text. */
+.screen {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 72px) 24px calc(env(safe-area-inset-bottom) + 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: welcome-in 220ms ease-out;
+}
+
+.mark {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.title {
+  margin: 10px 0 0;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.lead {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.choices {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.choiceWrap {
+  display: block;
+  border-radius: 22px;
+}
+
+.choice {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 18px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  transition: transform 160ms ease-out, opacity 120ms ease;
+}
+
+.main {
+  border: 2px solid var(--accent);
+  padding: 17px;
+}
+
+.choice:active,
+.choice[data-pressed] {
+  transform: scale(0.98);
+  transition-duration: 40ms;
+}
+
+.choice:disabled {
+  opacity: 0.6;
+}
+
+.choiceIcon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.startersIcon {
+  background: var(--cat-indigo-tint);
+  color: var(--cat-indigo-ink);
+}
+
+.emptyIcon {
+  background: var(--cat-green-tint);
+  color: var(--cat-green-ink);
+}
+
+.restoreIcon {
+  background: var(--cat-sky-tint);
+  color: var(--cat-sky-ink);
+}
+
+.choiceText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.choiceName {
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.choiceDetail {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.problem {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--danger-text);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen {
+    animation: none;
+  }
+}

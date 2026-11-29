@@ -71,6 +71,17 @@ export function formatDay(date: IsoDate, today: IsoDate): string {
   return dayName.format(asUtc(date)).replace(',', '');
 }
 
+/** The months two dates span: "November 2026", "Jan–Nov 2026" or "Jan 2025 – Nov 2026". */
+export function describeMonthRange(first: IsoDate, last: IsoDate): string {
+  const [from, to] = [formatMonth(monthOf(first)), formatMonth(monthOf(last))];
+  if (from === to) return from;
+  const short = (name: string) => name.slice(0, 3);
+  const [fromMonth, fromYear] = from.split(' ') as [string, string];
+  const [toMonth, toYear] = to.split(' ') as [string, string];
+  if (fromYear === toYear) return `${short(fromMonth)}–${short(toMonth)} ${toYear}`;
+  return `${short(fromMonth)} ${fromYear} – ${short(toMonth)} ${toYear}`;
+}
+
 const clockTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /** "today at 09:12", "yesterday at 18:40" or "Thu 26 November at 09:12", in the phone's time zone. */

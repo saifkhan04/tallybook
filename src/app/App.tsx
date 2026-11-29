@@ -18,7 +18,9 @@ import { MOVE_CATEGORY_TITLE_ID, MoveCategorySheet } from '../features/ledgers/M
 import { LedgerEditScreen } from '../features/ledgers/LedgerEditScreen.tsx';
 import { LedgersScreen } from '../features/ledgers/LedgersScreen.tsx';
 import { NEW_LEDGER_TITLE_ID, NewLedgerSheet } from '../features/ledgers/NewLedgerSheet.tsx';
+import { WelcomeScreen } from '../features/welcome/WelcomeScreen.tsx';
 import { getDatabase, requestPersistentStorage } from '../data/db.ts';
+import { hasLedgers } from '../data/erase.ts';
 import { listLedgers } from '../data/ledgers.ts';
 import { deleteExpense, restoreExpense } from '../data/expenses.ts';
 import { restoreCategory, undoDeleteCategory } from '../data/categories.ts';
@@ -28,7 +30,6 @@ import type { IsoDate } from '../domain/dates.ts';
 import type { Expense, Id } from '../domain/model.ts';
 import type { Recurring } from '../domain/recurring.ts';
 import { formatPence } from '../domain/money.ts';
-import { seedIfEmpty } from '../data/seed.ts';
 import { Sheet } from '../ui/Sheet.tsx';
 import { Toast } from '../ui/Toast.tsx';
 import { navigate, paths, useScreen } from './router.ts';
@@ -122,6 +123,8 @@ export default function App() {
       undo: () => restoreExpense(db, expense.id, new Date()),
     });
   const ledgers = useLiveQuery(() => (ready ? listLedgers(db) : undefined), [db, ready]);
+  // With no ledgers at all (a new device, or after Erase all data), Welcome asks how to start.
+  const welcome = useLiveQuery(async () => (ready ? !(await hasLedgers(db)) : undefined), [db, ready]);
   const [chosenLedgerId, setChosenLedgerId] = useLedgerParam();
   // The ledger in the URL if it still exists, otherwise the first shown one (initially Everyday).
   const ledgerId = ledgers?.find((l) => l.id === chosenLedgerId)?.id ?? ledgers?.find((l) => !l.hidden)?.id;
@@ -130,7 +133,7 @@ export default function App() {
 
   useEffect(() => {
     void requestPersistentStorage();
-    seedIfEmpty(db, new Date())
+    db.open()
       .then(() => setReady(true))
       .catch((error: unknown) => console.error('Could not open the database', error));
   }, [db]);
@@ -143,6 +146,39 @@ export default function App() {
       console.error('Could not add recurring payments', error),
     );
   }, [db, ready, today]);
+
+  const newLedgerSheet = (
+    <Sheet open={newLedger.open} onClose={closeNewLedger} labelledBy={NEW_LEDGER_TITLE_ID}>
+      <NewLedgerSheet
+        key={newLedger.key}
+        onClose={closeNewLedger}
+        onCreated={(id) => {
+          closeNewLedger();
+          // Its empty home, where the No budget yet card offers Set budget.
+          navigate(paths.home);
+          setChosenLedgerId(id);
+        }}
+      />
+    </Sheet>
+  );
+
+  if (welcome) {
+    return (
+      <>
+        {screen.name === 'backup' ? (
+          <BackupScreen
+            today={today}
+            fromWelcome
+            onBack={() => navigate(paths.home)}
+            onRestored={() => window.location.replace('/')}
+          />
+        ) : (
+          <WelcomeScreen onStartEmpty={openNewLedger} onRestore={() => navigate(paths.backup)} />
+        )}
+        {newLedgerSheet}
+      </>
+    );
+  }
 
   if (!ledgerId) return null;
 
@@ -203,6 +239,8 @@ export default function App() {
           onOpenRecurring={() => navigate(paths.recurring)}
           onOpenCategories={() => navigate(paths.categories)}
           onOpenLedgers={() => navigate(paths.ledgers)}
+          // Start again from Welcome with nothing left over in memory.
+          onErased={() => window.location.replace('/')}
         />
       )}
       {screen.name === 'ledgers' && (
@@ -357,18 +395,7 @@ export default function App() {
           />
         )}
       </Sheet>
-      <Sheet open={newLedger.open} onClose={closeNewLedger} labelledBy={NEW_LEDGER_TITLE_ID}>
-        <NewLedgerSheet
-          key={newLedger.key}
-          onClose={closeNewLedger}
-          onCreated={(id) => {
-            closeNewLedger();
-            // Its empty home, where the No budget yet card offers Set budget.
-            navigate(paths.home);
-            setChosenLedgerId(id);
-          }}
-        />
-      </Sheet>
+      {newLedgerSheet}
       <Sheet open={budgeting} onClose={() => setBudgeting(false)} labelledBy={BUDGET_SHEET_TITLE_ID}>
         <BudgetSheet ledgerId={ledgerId} today={today} onClose={() => setBudgeting(false)} />
       </Sheet>

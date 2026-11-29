@@ -1,0 +1,174 @@
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 4px;
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  text-align: center;
+}
+
+.badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.lead {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.items {
+  margin: 0;
+  padding: 4px 14px;
+  list-style: none;
+  border-radius: 18px;
+  background: var(--control);
+}
+
+.item {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-2);
+}
+
+.item + .item {
+  border-top: 1px solid var(--rule);
+}
+
+.what {
+  flex: 1;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail {
+  font-size: 0.8125rem;
+  text-align: right;
+}
+
+/* When the last backup was made, with Back up beside it. */
+.backup {
+  margin: 0;
+  border-radius: 18px;
+  padding: 12px 14px;
+  background: var(--cat-amber-tint);
+  color: var(--cat-amber-ink);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.backup > svg {
+  flex: none;
+}
+
+.saved {
+  background: var(--cat-green-tint);
+  color: var(--cat-green-ink);
+}
+
+.backupText {
+  flex: 1;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.backUp {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  transition: transform 160ms ease-out, opacity 120ms ease;
+}
+
+.problem {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--danger-text);
+  text-align: center;
+}
+
+.buttonWrap {
+  display: block;
+  border-radius: 16px;
+}
+
+.erase,
+.cancel {
+  width: 100%;
+  border: 0;
+  border-radius: 16px;
+  font: inherit;
+  transition: transform 160ms ease-out, opacity 120ms ease;
+}
+
+.erase {
+  height: 54px;
+  background: var(--danger);
+  color: var(--on-danger);
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.cancel {
+  height: 44px;
+  background: transparent;
+  color: var(--link);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.erase:active,
+.erase[data-pressed],
+.cancel:active,
+.cancel[data-pressed],
+.backUp:active,
+.backUp[data-pressed] {
+  transform: scale(0.98);
+  transition-duration: 40ms;
+}
+
+.erase:disabled,
+.cancel:disabled,
+.backUp:disabled {
+  opacity: 0.6;
+}
+
+.footnote {
+  margin: -8px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-2);
+  text-align: center;
+}

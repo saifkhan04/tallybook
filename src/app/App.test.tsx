@@ -1,11 +1,17 @@
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createBackup } from '../data/backup.ts';
 import { getDatabase } from '../data/db.ts';
+import { seedIfEmpty } from '../data/seed.ts';
 import App from './App.tsx';
 
 const tabs = () => within(screen.getByRole('navigation', { name: 'Tabs' }));
+
+// Most tests start as an existing user does: with the starter ledgers saved.
+beforeEach(async () => {
+  await seedIfEmpty(getDatabase(), new Date());
+});
 
 afterEach(async () => {
   cleanup();
@@ -1033,4 +1039,72 @@ it('saves Home layout order and uses it in quick add', async () => {
   const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
   const choices = await sheet.findByRole('group', { name: 'Category' });
   expect((await within(choices).findAllByRole('button')).map((button) => button.textContent).slice(0, 2)).toEqual(['Subscriptions', 'Bills']);
+});
+
+it('shows Welcome on a new device and sets up the starter ledgers only when chosen', async () => {
+  const db = getDatabase();
+  await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
+  render(<App />);
+
+  expect(await screen.findByRole('heading', { name: 'Welcome to Tally', level: 1 })).toBeTruthy();
+  expect(screen.queryByRole('navigation', { name: 'Tabs' })).toBeNull();
+  expect(await db.ledgers.count()).toBe(0);
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: /Use starter ledgers/ }));
+  });
+  expect(await screen.findByRole('heading', { name: 'Everyday', level: 1 })).toBeTruthy();
+  expect(await db.ledgers.count()).toBe(4);
+});
+
+it('starts empty with the New ledger sheet, and restores a backup from Welcome', async () => {
+  const db = getDatabase();
+  await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
+  render(<App />);
+
+  fireEvent.click(await screen.findByRole('button', { name: /Start empty/ }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'New ledger' }));
+  fireEvent.click(await sheet.findByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('heading', { name: 'Welcome to Tally', level: 1 })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: /Restore a backup/ }));
+  expect(await screen.findByRole('heading', { name: 'Backup and restore', level: 1 })).toBeTruthy();
+  // Nothing to back up yet; only restoring is offered.
+  expect(screen.queryByRole('button', { name: /Back up now/ })).toBeNull();
+  expect(screen.getByRole('button', { name: /Restore from a backup/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Welcome' }));
+  expect(await screen.findByRole('heading', { name: 'Welcome to Tally', level: 1 })).toBeTruthy();
+});
+
+it('erases all data from Settings after showing what goes, then shows Welcome', async () => {
+  window.localStorage.setItem('tally.budgetPromptHidden.some-ledger', '1');
+  window.localStorage.setItem('tally.theme', 'dark');
+  render(<App />);
+  await screen.findByRole('navigation', { name: 'Tabs' });
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Erase all data/ }));
+
+  const sheet = within(await screen.findByRole('dialog', { name: 'Erase all data?' }));
+  expect(await sheet.findByText('4 ledgers')).toBeTruthy();
+  expect(sheet.getByText('0 expenses')).toBeTruthy();
+  expect(sheet.getByText('No backup yet.')).toBeTruthy();
+  expect(sheet.getByRole('button', { name: 'Back up' })).toBeTruthy();
+
+  // Cancel keeps everything.
+  fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await getDatabase().ledgers.count()).toBe(4);
+
+  fireEvent.click(screen.getByRole('button', { name: /Erase all data/ }));
+  const again = within(await screen.findByRole('dialog', { name: 'Erase all data?' }));
+  await act(async () => {
+    fireEvent.click(await again.findByRole('button', { name: 'Erase all data' }));
+  });
+
+  expect(await screen.findByRole('heading', { name: 'Welcome to Tally', level: 1 })).toBeTruthy();
+  for (const table of getDatabase().tables) expect(await table.count()).toBe(0);
+  expect(window.localStorage.getItem('tally.budgetPromptHidden.some-ledger')).toBeNull();
+  expect(window.localStorage.getItem('tally.theme')).toBe('dark');
+  window.localStorage.clear();
 });

@@ -1,4 +1,4 @@
-import { formatMonth, monthOf, type IsoDate } from './dates.ts';
+import { describeMonthRange, type IsoDate } from './dates.ts';
 import type { Pence } from './money.ts';
 import type { RecurringEvery } from './recurring.ts';
 
@@ -60,12 +60,5 @@ export const csvFileName = (today: IsoDate) => `tally-expenses-${today}.csv`;
 /** What an export holds, for the Settings row: "771 expenses, Jan–Nov 2026". */
 export function describeExport(count: number, first: IsoDate | null, last: IsoDate | null): string {
   if (count === 0 || first === null || last === null) return 'No expenses yet';
-  const expenses = `${count.toLocaleString('en-GB')} ${count === 1 ? 'expense' : 'expenses'}`;
-  const [from, to] = [formatMonth(monthOf(first)), formatMonth(monthOf(last))];
-  const short = (name: string) => name.slice(0, 3);
-  const [fromMonth, fromYear] = from.split(' ') as [string, string];
-  const [toMonth, toYear] = to.split(' ') as [string, string];
-  if (from === to) return `${expenses}, ${from}`;
-  if (fromYear === toYear) return `${expenses}, ${short(fromMonth)}–${short(toMonth)} ${toYear}`;
-  return `${expenses}, ${short(fromMonth)} ${fromYear} – ${short(toMonth)} ${toYear}`;
+  return `${count.toLocaleString('en-GB')} ${count === 1 ? 'expense' : 'expenses'}, ${describeMonthRange(first, last)}`;
 }
