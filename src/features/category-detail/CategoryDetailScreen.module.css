@@ -310,31 +310,41 @@
   font-variant-numeric: tabular-nums;
 }
 
-.seeAllWrap {
-  display: block;
-}
-
-.seeAll {
-  width: 100%;
-  min-height: 52px;
-  padding: 0 12px 0 16px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-hero);
-  background: var(--card);
-  color: var(--link);
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 700;
+.sectionHead {
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  transition: background-color 120ms ease;
+  gap: 12px;
+}
+
+.sectionHead .sectionTitle {
+  margin: 0 4px;
+}
+
+.seeAllWrap {
+  display: block;
+  flex: none;
+}
+
+.seeAll {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: opacity 120ms ease;
 }
 
 .seeAll:active,
 .seeAll[data-pressed] {
-  background: var(--control);
+  opacity: 0.55;
 }
 
 @media (prefers-reduced-motion: reduce) {

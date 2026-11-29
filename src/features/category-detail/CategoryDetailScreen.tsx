@@ -250,9 +250,20 @@ export function CategoryDetailScreen({
       </section>
 
       <section className={styles.section} aria-labelledby="expenses">
-        <h2 id="expenses" className={styles.sectionTitle}>
-          {inPeriod.length > LATEST_COUNT ? 'Latest expenses' : 'Expenses'}
-        </h2>
+        <div className={styles.sectionHead}>
+          <h2 id="expenses" className={styles.sectionTitle}>Recent expenses</h2>
+          {inPeriod.length > LATEST_COUNT && (
+            <HapticButton
+              wrapClassName={styles.seeAllWrap}
+              className={styles.seeAll}
+              aria-label={`See all ${inPeriod.length} in Transactions`}
+              onClick={() => onSeeAll(ledger.id, key, category.id)}
+            >
+              See all
+              <Icon name="chevron-right" size={16} strokeWidth={2.5} />
+            </HapticButton>
+          )}
+        </div>
         {inPeriod.length === 0 ? (
           <p className={`${styles.card} ${styles.nothing}`}>No expenses in {range.label}.</p>
         ) : (
@@ -286,16 +297,7 @@ export function CategoryDetailScreen({
             }}
           />
         )}
-        {inPeriod.length > LATEST_COUNT && (
-          <HapticButton
-            wrapClassName={styles.seeAllWrap}
-            className={styles.seeAll}
-            onClick={() => onSeeAll(ledger.id, key, category.id)}
-          >
-            See all {inPeriod.length} in Transactions
-            <Icon name="chevron-right" size={18} strokeWidth={2.5} />
-          </HapticButton>
-        )}
+
       </section>
     </main>
   );
