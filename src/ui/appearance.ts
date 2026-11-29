@@ -1,5 +1,5 @@
 /** The page colour of each theme, for the browser's bar colour (matches `--page` in tokens.css). */
-const PAGE_COLOUR = { light: '#f4f3fa', dark: '#100e24' } as const;
+const PAGE_COLOUR = { light: '#f4f3fa', dark: '#000000' } as const;
 
 const systemIsDark = () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
 

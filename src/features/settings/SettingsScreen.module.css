@@ -101,6 +101,31 @@
   background: var(--danger);
 }
 
+/* Brighter than the light colours so the icons don't look dim on black, but not glaring. */
+:root[data-theme='dark'] .backupIcon {
+  background: #3d8be0;
+}
+
+:root[data-theme='dark'] .ledgersIcon {
+  background: #5e5ce6;
+}
+
+:root[data-theme='dark'] .budgetsIcon {
+  background: #e8921c;
+}
+
+:root[data-theme='dark'] .categoriesIcon {
+  background: #2fa3b5;
+}
+
+:root[data-theme='dark'] .exportIcon {
+  background: #34b35a;
+}
+
+:root[data-theme='dark'] .recurringIcon {
+  background: #a85fd0;
+}
+
 .rowText {
   flex: 1;
   min-width: 0;

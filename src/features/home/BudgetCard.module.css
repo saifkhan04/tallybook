@@ -21,7 +21,7 @@
   max-width: 100%;
   justify-self: center;
   border-radius: 50%;
-  background: conic-gradient(var(--accent) var(--spent-angle), var(--control) 0);
+  background: conic-gradient(var(--meter) var(--spent-angle), var(--control) 0);
 }
 
 .ring::before {
