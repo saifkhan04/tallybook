@@ -686,3 +686,60 @@ it('adds a recurring payment from Recurring payments, offering only bills and su
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await db.recurring.count()).toBe(1);
 });
+
+it('edits the shared categories from Settings: rename, subcategories with Undo, archive, and a new one', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Categories/ }));
+  expect(await screen.findByRole('heading', { name: 'Categories', level: 1 })).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: /^Dining/ }));
+
+  // Rename: saved when the field is left.
+  const name = (await screen.findByLabelText('Name')) as HTMLInputElement;
+  await waitFor(() => expect(name.value).toBe('Dining'));
+  fireEvent.change(name, { target: { value: 'Eating out' } });
+  await act(async () => {
+    fireEvent.blur(name);
+  });
+  await waitFor(async () => expect((await db.categories.toArray()).some((c) => c.name === 'Eating out')).toBe(true));
+
+  // Add a subcategory, then remove one and bring it back with Undo.
+  fireEvent.change(screen.getByLabelText('New subcategory'), { target: { value: 'Brunch spots' } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  });
+  expect(await screen.findByLabelText('Name of Brunch spots')).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Cafés' }));
+  });
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Cafés removed'));
+  await waitFor(() => expect(screen.queryByLabelText('Name of Cafés')).toBeNull());
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+  });
+  expect(await screen.findByLabelText('Name of Cafés')).toBeTruthy();
+
+  // Archive: back to the list, under Archived, with Undo.
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Eating out' }));
+  });
+  expect(await screen.findByRole('heading', { name: 'Archived' })).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Eating out archived'));
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Archived' })).toBeNull());
+
+  // A new category opens its editor, ready for subcategories.
+  fireEvent.click(screen.getByRole('button', { name: 'New category' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'New category' }));
+  fireEvent.change(sheet.getByLabelText('Name'), { target: { value: 'Pets' } });
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: 'Add category' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Pets'));
+  expect(window.location.pathname).toMatch(/^\/settings\/categories\/.+/);
+});

@@ -65,7 +65,8 @@ export function HomeScreen({
   // swaps it all at once: what's on screen stays until the new data is ready,
   // instead of mixing the two for a moment.
   const data = useLiveQuery(async () => {
-    const view = await getLedgerView(db, ledgerId);
+    // Archived categories too: an earlier month can still have their spending and budget.
+    const view = await getLedgerView(db, ledgerId, { includeArchived: true });
     if (!view) return undefined;
     const ledgerPeriod = view.ledger.period;
     const currentKey = periodKey(ledgerPeriod, today);
@@ -100,6 +101,14 @@ export function HomeScreen({
     budgets,
     view.categories.map((c) => c.ledgerCategory.id),
     key,
+  );
+  const spent = spentByCategory(expenses);
+  // An archived category shows only in periods where it has spending or a budget.
+  const tiles = view.categories.filter(
+    (c) =>
+      !c.category.archived ||
+      (spent.get(c.ledgerCategory.id) ?? 0) > 0 ||
+      (byCategory.get(c.ledgerCategory.id) ?? 0) > 0,
   );
   const nextKey = nextPeriodKey(ledgerPeriod, key);
   const nextLabel = ledgerPeriod === 'month' ? formatMonth(nextKey).split(' ')[0]! : nextKey;
@@ -187,9 +196,9 @@ export function HomeScreen({
       )}
 
       <CategoryTiles
-        categories={view.categories}
+        categories={tiles}
         budgets={byCategory}
-        spent={spentByCategory(expenses)}
+        spent={spent}
         onOpen={(ledgerCategoryId) => onOpenCategory(ledgerCategoryId, key)}
       />
 

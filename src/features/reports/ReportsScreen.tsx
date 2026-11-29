@@ -150,6 +150,15 @@ export function ReportsScreen({ today, homeLedgerId, choice, onChoose, onOpenCat
   );
 }
 
+/** Archived categories show only in years where they have spending or a budget. */
+function withoutIdle<T extends { ledgerCategoryId: Id; spent: Pence; budget: Pence }>(
+  rows: T[],
+  cats: ReturnType<typeof ledgerCategoriesOf>,
+): T[] {
+  const archived = new Set(cats.filter((c) => c.category.archived).map((c) => c.lc.id));
+  return rows.filter((r) => !archived.has(r.ledgerCategoryId) || r.spent > 0 || r.budget > 0);
+}
+
 /** The ledger's categories in its own order, with their category, leaving out removed ones. */
 function ledgerCategoriesOf(data: ReportData, ledger: Ledger) {
   return data.ledgerCategories.flatMap((lc) => {
@@ -176,7 +185,7 @@ function MonthlyLedger({ data, ledger }: { data: ReportData; ledger: Ledger }) {
   const ids = cats.map((c) => c.lc.id);
   const report = monthlyYear(data.expenses, data.budgets, ids, year, today, formatPounds);
   const soFar = monthsSoFar(year, today).length;
-  const rows = categoryRows(data.expenses, data.budgets, ids, year);
+  const rows = withoutIdle(categoryRows(data.expenses, data.budgets, ids, year), cats);
   const biggest = Math.max(1, ...rows.map((r) => r.spent));
   const hasBudget = report.budgetSoFar > 0;
   const current = monthOf(today);
@@ -262,7 +271,7 @@ function YearlyLedger({ data, ledger }: { data: ReportData; ledger: Ledger }) {
   const ids = cats.map((c) => c.lc.id);
   const report = yearlyYear(data.expenses, data.budgets, ids, year, today);
   const state = report.budget > 0 ? progress('year', year, report.budget, report.spent, today) : null;
-  const rows = categoryRows(data.expenses, data.budgets, ids, year);
+  const rows = withoutIdle(categoryRows(data.expenses, data.budgets, ids, year), cats);
   const current = monthOf(today);
   const biggestRow = Math.max(1, ...rows.map((r) => r.spent));
   const pace: Pace | null = state && (isThisYear ? state.pace : state.left < 0 ? 'over' : 'on-track');

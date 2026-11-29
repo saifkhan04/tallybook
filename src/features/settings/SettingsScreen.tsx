@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { getAppearance, getLastBackupAt, setAppearance, type Appearance } from '../../data/deviceSettings.ts';
+import { listCategories } from '../../data/categories.ts';
 import { exportExpensesCsv, summariseExpenses } from '../../data/export.ts';
 import { listRecurring } from '../../data/recurring.ts';
 import { csvFileName, describeExport } from '../../domain/csv.ts';
@@ -17,6 +18,7 @@ export interface SettingsScreenProps {
   today: IsoDate;
   onOpenBackup: () => void;
   onOpenRecurring: () => void;
+  onOpenCategories: () => void;
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -28,7 +30,7 @@ const APPEARANCES: readonly { value: Appearance; label: string; icon: string }[]
 ];
 
 /** Settings. Only rows for what's built so far are shown. */
-export function SettingsScreen({ today, onOpenBackup, onOpenRecurring }: SettingsScreenProps) {
+export function SettingsScreen({ today, onOpenBackup, onOpenRecurring, onOpenCategories }: SettingsScreenProps) {
   const lastBackup = getLastBackupAt();
   const db = getDatabase();
   const recurring = useLiveQuery(() => listRecurring(db), [db]);
@@ -37,6 +39,7 @@ export function SettingsScreen({ today, onOpenBackup, onOpenRecurring }: Setting
   const recurringDetail =
     recurring === undefined ? '' : `${count(bills, 'bill', 'bills')}, ${count(running.length - bills, 'subscription', 'subscriptions')}`;
   const expenses = useLiveQuery(() => summariseExpenses(db), [db]);
+  const categoryCount = useLiveQuery(async () => (await listCategories(db)).filter((c) => !c.category.archived).length, [db]);
   const [exporting, setExporting] = useState(false);
   const [exportProblem, setExportProblem] = useState(false);
   const [appearance, setChosenAppearance] = useState(getAppearance);
@@ -69,6 +72,20 @@ export function SettingsScreen({ today, onOpenBackup, onOpenRecurring }: Setting
           Budgets
         </h2>
         <div className={styles.group}>
+          <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpenCategories}>
+            <span className={`${styles.rowIcon} ${styles.categoriesIcon}`}>
+              <Icon name="grid" size={18} />
+            </span>
+            <span className={styles.rowText}>
+              <span className={styles.rowName}>Categories</span>
+              <span className={styles.rowDetail}>
+                {categoryCount === undefined ? '' : `${count(categoryCount, 'category', 'categories')} with their subcategories`}
+              </span>
+            </span>
+            <span className={styles.chevron}>
+              <Icon name="chevron-right" size={16} strokeWidth={2.5} />
+            </span>
+          </HapticButton>
           <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpenRecurring}>
             <span className={`${styles.rowIcon} ${styles.recurringIcon}`}>
               <Icon name="repeat" size={18} />

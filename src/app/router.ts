@@ -8,6 +8,9 @@ export type Screen =
   | { name: 'settings' }
   | { name: 'backup' }
   | { name: 'recurring' }
+  | { name: 'categories' }
+  /** One category of the shared list, to edit. */
+  | { name: 'categoryEdit'; categoryId: string }
   /**
    * One category in a ledger, for a month (or year) given as a period key, or
    * the current one. `from` is the tab it was opened from, where Back returns.
@@ -25,6 +28,8 @@ export const paths = {
   settings: '/settings',
   backup: '/settings/backup',
   recurring: '/settings/recurring',
+  categories: '/settings/categories',
+  categoryEdit: (categoryId: string) => `/settings/categories/${encodeURIComponent(categoryId)}`,
   category: (ledgerCategoryId: string, period: string, from: CategoryFrom = 'home') =>
     `/category/${encodeURIComponent(ledgerCategoryId)}?period=${encodeURIComponent(period)}${
       from === 'home' ? '' : `&from=${from}`
@@ -52,6 +57,9 @@ export function screenFor(location: string): Screen {
   if (url.pathname === paths.settings) return { name: 'settings' };
   if (url.pathname === paths.backup) return { name: 'backup' };
   if (url.pathname === paths.recurring) return { name: 'recurring' };
+  if (url.pathname === paths.categories) return { name: 'categories' };
+  const categoryEdit = /^\/settings\/categories\/([^/]+)$/.exec(url.pathname);
+  if (categoryEdit) return { name: 'categoryEdit', categoryId: decodeURIComponent(categoryEdit[1]!) };
   const category = /^\/category\/([^/]+)$/.exec(url.pathname);
   if (category) {
     return {

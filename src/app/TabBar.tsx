@@ -20,7 +20,7 @@ interface Tab {
 const HOME: Tab = { label: 'Home', icon: 'home', path: paths.home, screens: ['home'] };
 const TRANSACTIONS: Tab = { label: 'Transactions', icon: 'list', path: paths.transactions, screens: ['transactions'] };
 const REPORTS: Tab = { label: 'Reports', icon: 'chart', path: paths.reports, screens: ['reports'] };
-const SETTINGS: Tab = { label: 'Settings', icon: 'settings', path: paths.settings, screens: ['settings', 'backup', 'recurring'] };
+const SETTINGS: Tab = { label: 'Settings', icon: 'settings', path: paths.settings, screens: ['settings', 'backup', 'recurring', 'categories', 'categoryEdit'] };
 
 /** The tab bar fixed at the bottom, with the + button in the middle. */
 export function TabBar({ screen, onAdd }: TabBarProps) {

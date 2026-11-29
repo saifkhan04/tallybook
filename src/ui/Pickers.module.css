@@ -1,0 +1,66 @@
+.icons {
+  display: grid;
+  /* 24 icons fill three even rows. */
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+
+.icon {
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--control);
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 120ms ease;
+}
+
+.icon:active,
+.icon[data-pressed] {
+  transform: scale(0.92);
+}
+
+.iconOn {
+  background: var(--tint);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.colours {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+}
+
+.colour {
+  width: 100%;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--ink);
+  transition: transform 120ms ease;
+}
+
+.colour:active .swatch,
+.colour[data-pressed] .swatch {
+  transform: scale(0.88);
+}
+
+/* A ring in the page colour, then one in the swatch's colour. */
+.swatchOn {
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 5px var(--ink);
+}

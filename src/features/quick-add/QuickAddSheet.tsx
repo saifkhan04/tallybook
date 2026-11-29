@@ -84,17 +84,16 @@ export function QuickAddSheet({
   // A recurring payment, new or edited, can only be in a bill or subscription category.
   const onlyRepeating = rec !== undefined || recurringOnly;
   const db = getDatabase();
-  const [ledgerId, setLedgerId] = useState<Id>(initialLedgerId);
+  const [chosenLedgerId, setLedgerId] = useState<Id>(initialLedgerId);
   const ledgers = useLiveQuery(
     async () => (onlyRepeating ? listLedgersWithRepeating(db) : listLedgers(db)),
     [db, onlyRepeating],
   );
   // Adding a recurring payment in a ledger with no bills or subscriptions starts in one that has them.
-  useEffect(() => {
-    if (recurringOnly && ledgers && ledgers.length > 0 && !ledgers.some((l) => l.id === ledgerId)) {
-      setLedgerId(ledgers[0]!.id);
-    }
-  }, [recurringOnly, ledgers, ledgerId]);
+  const ledgerId =
+    recurringOnly && ledgers && ledgers.length > 0 && !ledgers.some((l) => l.id === chosenLedgerId)
+      ? ledgers[0]!.id
+      : chosenLedgerId;
   const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
 
   const existing = editing ?? rec;
