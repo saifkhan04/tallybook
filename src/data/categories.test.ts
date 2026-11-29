@@ -69,9 +69,8 @@ describe('checkName', () => {
 describe('categories', () => {
   it('lists the shared list with the ledgers each category is in', async () => {
     const list = await listCategories(db);
-    const subscriptions = list.find((c) => c.category.name === 'Subscriptions')!;
-    expect(subscriptions.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life']);
-    expect(subscriptions.subcategoryCount).toBe(0);
+    const entertainment = list.find((c) => c.category.name === 'Entertainment')!;
+    expect(entertainment.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Travel']);
     expect(list.find((c) => c.category.name === 'Charity')!.subcategoryCount).toBe(0);
   });
 
@@ -99,6 +98,7 @@ describe('categories', () => {
       ledgerCategoryId: bills.ledgerCategory.id,
       amount: 5000,
       name: 'Rent',
+      note: null,
       kind: 'bill' as const,
       every: 'month' as const,
       startDate: '2026-12-01',
@@ -133,13 +133,11 @@ describe('categories', () => {
     expect(checkName('Billing', [])).toBeNull();
   });
 
-  it('allows Subscriptions as a category name and still checks for duplicates', async () => {
-    const subscriptions = await everydayCategory('Subscriptions');
-    await updateCategory(db, subscriptions.category.id, { name: 'Plans' }, now);
-    await updateCategory(db, subscriptions.category.id, { name: 'Subscriptions' }, now);
-    expect((await db.categories.get(subscriptions.category.id))!.name).toBe('Subscriptions');
-    expect(checkName(' Subscriptions ', [], 'category')).toBeNull();
-    expect(checkName('Subscriptions', ['subscriptions'], 'category')).toBe('name-taken');
+  it('keeps Subscriptions for the built-in category', async () => {
+    expect(await refusal(createCategory(db, { name: ' Subscriptions ', icon: 'heart', colour: 'lime' }, [], now))).toMatchObject({
+      problem: 'name-reserved',
+    });
+    expect(checkName('Subscriptions', [], 'category')).toBe('name-reserved');
     expect(checkName('Subscriptions', [], 'subcategory')).toBe('name-reserved');
     expect(checkName('Subscriptions', [], 'ledger')).toBe('name-reserved');
   });
@@ -250,11 +248,11 @@ describe('deleting', () => {
 
 describe('removing a subcategory alongside a payment', () => {
   it('leaves the payment and its expenses unchanged, and Undo restores only the subcategory', async () => {
-    const apps = await everydayCategory('Subscriptions');
+    const apps = await everydayCategory('Utilities');
     const streaming = await addSubcategory(db, apps.category.id, 'Streaming', now);
     const netflix = await addRecurring(db, {
-      ledgerCategoryId: apps.ledgerCategory.id, amount: 1099, name: 'Netflix',
-      kind: 'subscription', every: 'month', startDate: '2026-11-08', endDate: null,
+      ledgerCategoryId: apps.ledgerCategory.id, amount: 1099, name: 'Netflix', note: null,
+      kind: 'bill', every: 'month', startDate: '2026-11-08', endDate: null,
     }, today, now);
     const paid = (await db.expenses.where('recurringId').equals(netflix.id).toArray())[0]!;
     expect(await removeSubcategory(db, streaming.id, now)).toBe('deleted');

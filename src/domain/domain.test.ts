@@ -165,27 +165,37 @@ describe('typedFromPence', () => {
 
 describe('describeExpense', () => {
   const plain = { note: null, recurringId: null };
-  it('uses the note, else the subcategory, else the category, as the title', () => {
+  it('titles a one-off expense with its category, with the subcategory and note as hints', () => {
     expect(describeExpense({ ...plain, note: 'Lunch' }, { category: 'Dining', subcategory: 'Cafés', repeats: null })).toEqual({
-      title: 'Lunch',
-      detail: 'Dining · Cafés',
+      title: 'Dining',
+      detail: 'Cafés · Lunch',
     });
     expect(describeExpense(plain, { category: 'Dining', subcategory: 'Cafés', repeats: null })).toEqual({
-      title: 'Cafés',
-      detail: 'Dining',
-    });
-    expect(describeExpense(plain, { category: 'Dining', subcategory: null, repeats: null })).toEqual({
       title: 'Dining',
-      detail: '',
+      detail: 'Cafés',
     });
+    expect(describeExpense(plain, { category: 'Dining', subcategory: null, repeats: null })).toEqual({ title: 'Dining', detail: '' });
+    expect(describeExpense(plain, { category: 'Dining', subcategory: null, repeats: null, ledger: 'Travel' }).detail).toBe('Travel');
   });
 
-  it('can leave the category out, and says when it repeats', () => {
+  it('titles a payment’s expense with its name, starting the hints with the category and ending with how often', () => {
+    expect(describeExpense({ note: null, recurringId: 'r1' }, { category: 'Utilities', subcategory: null, payment: 'Rent', repeats: 'month' })).toEqual({
+      title: 'Rent',
+      detail: 'Utilities · Repeats monthly',
+    });
     expect(
-      describeExpense({ note: 'Netflix', recurringId: 'r1' }, { category: 'Subscriptions', subcategory: 'Netflix', repeats: 'month', withoutCategory: true }),
-    ).toEqual({ title: 'Netflix', detail: 'Netflix · Repeats monthly' });
-    expect(describeExpense({ note: null, recurringId: 'r1' }, { category: 'Life', subcategory: null, repeats: 'year' }).detail).toBe(
-      'Repeats yearly',
-    );
+      describeExpense(
+        { note: 'Family plan', recurringId: 'r1' },
+        { category: 'Subscriptions', subcategory: null, payment: 'Netflix', repeats: 'month', ledger: 'Everyday' },
+      ).detail,
+    ).toBe('Subscriptions · Family plan · Everyday · Repeats monthly');
+    expect(
+      describeExpense({ note: null, recurringId: 'r1' }, { category: 'Life', subcategory: null, payment: 'Hinge', repeats: 'year', withoutCategory: true }),
+    ).toEqual({ title: 'Hinge', detail: 'Repeats yearly' });
+    // A payment that's gone leaves the category as the title.
+    expect(describeExpense({ note: null, recurringId: 'r1' }, { category: 'Life', subcategory: null, payment: null, repeats: 'year' })).toEqual({
+      title: 'Life',
+      detail: 'Repeats yearly',
+    });
   });
 });

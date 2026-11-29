@@ -8,6 +8,7 @@ import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 import { ReorderList } from '../../ui/ReorderList.tsx';
+import { AddRow } from '../../ui/AddRow.tsx';
 import styles from './LedgerSettings.module.css';
 import { LedgerVisibilityMark } from './LedgerVisibilityMark.tsx';
 import { useLedgerSwitcherEdits } from './useLedgerSwitcherEdits.ts';
@@ -79,15 +80,13 @@ export function LedgersScreen({ today, onBack, onOpen, onNew }: LedgersScreenPro
           <Icon name="chevron-left" size={20} strokeWidth={2.5} />
           Settings
         </HapticButton>
-        <HapticButton className={styles.add} aria-label="New ledger" onClick={onNew}>
-          <Icon name="plus" size={24} strokeWidth={2.5} />
-        </HapticButton>
       </div>
       <h1 className={styles.title}>Ledgers</h1>
       <p className={styles.caption}>
         Tap a ledger to edit it. Tick to show it in the switcher, or drag to reorder within each list.
         <span id="settings-ledger-visibility-hint"> Keep at least one ledger ticked.</span>
       </p>
+      <AddRow label="New ledger" onClick={onNew} />
       {problem && <p role="alert" className={styles.problem}>{problem}</p>}
       {[{ title: 'In the switcher', rows: shown }, { title: 'Under More ledgers', rows: hidden }].map(({ title, rows }) =>
         rows.length > 0 && (

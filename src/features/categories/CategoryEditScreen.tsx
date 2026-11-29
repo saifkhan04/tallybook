@@ -20,7 +20,7 @@ import { describeNameProblem } from '../../domain/category.ts';
 import type { IsoDate } from '../../domain/dates.ts';
 import { CATEGORY_COLOURS, type Id, type Subcategory } from '../../domain/model.ts';
 import { formatPence } from '../../domain/money.ts';
-import { describeDay, everyAdverb, KIND_LABELS, recurringTotals } from '../../domain/recurring.ts';
+import { describeDay, everyAdverb, recurringTotals } from '../../domain/recurring.ts';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
@@ -90,7 +90,7 @@ export function CategoryEditScreen({
 
   const { category, subcategories, ledgers, usage, payments } = view;
   const totals = recurringTotals(
-    payments.map((p) => p.recurring),
+    payments.filter((p) => p.recurring.kind === 'bill').map((p) => p.recurring),
     today,
   );
   const totalsText = [
@@ -305,11 +305,11 @@ export function CategoryEditScreen({
       </p>
 
       <div className={styles.sectionHead}>
-        <h2 className={styles.sectionTitle}>Bills and subscriptions</h2>
+        <h2 className={styles.sectionTitle}>Bills</h2>
         {totalsText && <span className={styles.sectionNote}>{totalsText}</span>}
       </div>
       <div className={styles.card}>
-        {payments.map(({ recurring, ledger, name }) => (
+        {payments.filter((p) => p.recurring.kind === 'bill').map(({ recurring, ledger, name }) => (
           <HapticButton
             key={recurring.id}
             wrapClassName={styles.rowWrap}
@@ -317,14 +317,14 @@ export function CategoryEditScreen({
             onClick={() => onOpenPayment(recurring.id)}
           >
             <span className={styles.paymentIcon}>
-              <Icon name={recurring.kind === 'bill' ? 'receipt' : 'repeat'} size={18} />
+              <Icon name="receipt" size={18} />
             </span>
             <span className={styles.rowText}>
               <span className={styles.rowName}>{name}</span>
               <span className={styles.rowDetail}>
                 {[
-                  KIND_LABELS[recurring.kind],
                   ...(ledgers.length > 1 ? [ledger.name] : []),
+                  ...(recurring.note ? [recurring.note] : []),
                   recurring.paused ? 'Paused' : `${describeDay(recurring.every, recurring.startDate)}`,
                 ].join(' · ')}
               </span>
@@ -343,14 +343,14 @@ export function CategoryEditScreen({
             <span className={`${styles.removeDot} ${styles.addDot}`}>
               <Icon name="plus" size={14} strokeWidth={3.5} />
             </span>
-            Add bill or subscription
+            Add bill
           </HapticButton>
         )}
       </div>
       <p className={styles.hint}>
         {ledgers.length === 0 && !category.archived
-          ? 'Add it to a ledger first, in Settings › Ledgers, to give it bills or subscriptions.'
-          : 'Each is added automatically on its day. All of them are also in Settings › Recurring payments.'}
+          ? 'Add it to a ledger first, in Settings › Ledgers, to give it bills.'
+          : 'Each bill is added automatically on its day. Subscriptions have their own page in each ledger.'}
       </p>
 
       <h2 className={styles.sectionTitle}>Used in</h2>

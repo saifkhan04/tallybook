@@ -1,5 +1,6 @@
 import { lifePaletteV8 } from './categoryPalette.ts';
 import { upgradeRowsToV9 } from './paymentsV9.ts';
+import { upgradeRowsToV10 } from './paymentsV10.ts';
 import type { Budget } from './budget.ts';
 import { isIsoDate } from './dates.ts';
 import type { Category, Expense, Ledger, LedgerCategory, Subcategory } from './model.ts';
@@ -9,7 +10,7 @@ import type { Recurring } from './recurring.ts';
 export const BACKUP_FORMAT = 'tally-backup';
 
 /** The database schema version this app saves; must match the newest version in `data/db.ts`. */
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 /** Every saved table, in the order they're restored (parents before the rows that point at them). */
 export const BACKUP_TABLES = [
@@ -73,7 +74,11 @@ function rowIsValid(table: BackupTable, row: Row): boolean {
   if (!isString(row['id']) || !isString(row['updatedAt']) || !isNullableString(row['deletedAt'])) return false;
   switch (table) {
     case 'categories':
-      return isString(row['name']) && isWholeNumber(row['sortOrder']);
+      return (
+        isString(row['name']) &&
+        isWholeNumber(row['sortOrder']) &&
+        (row['builtIn'] === undefined || row['builtIn'] === 'subscriptions')
+      );
     case 'subcategories':
       return isString(row['categoryId']) && isString(row['name']);
     case 'ledgers':
@@ -91,6 +96,7 @@ function rowIsValid(table: BackupTable, row: Row): boolean {
     case 'recurring':
       return (
         isString(row['name']) &&
+        isNullableString(row['note']) &&
         (row['kind'] === 'bill' || row['kind'] === 'subscription') &&
         ['month', '3-months', '6-months', 'year'].includes(row['every'] as string) &&
         isString(row['ledgerCategoryId']) &&
@@ -155,6 +161,11 @@ export function parseBackup(text: string, currentVersion: number): ParsedBackup 
       ledgerCategories: list('ledgerCategories'),
       recurring: list('recurring'),
     });
+  }
+  // v10 makes Subscriptions built in and gives payments a note again; see paymentsV10.ts.
+  if ((version as number) < 10 && currentVersion >= 10) {
+    const list = (name: string) => (Array.isArray(tables[name]) ? (tables[name] as unknown[]).filter(isObject) : []);
+    upgradeRowsToV10({ categories: list('categories'), recurring: list('recurring'), expenses: list('expenses') });
   }
   for (const table of BACKUP_TABLES) {
     const rows = tables[table];

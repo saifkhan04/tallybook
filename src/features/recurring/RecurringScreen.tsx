@@ -9,6 +9,7 @@ import { describeDay, KIND_LABELS, nextDueDate, recurringStatus, recurringTotals
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
+import { AddRow } from '../../ui/AddRow.tsx';
 import styles from './RecurringScreen.module.css';
 
 export interface RecurringScreenProps {
@@ -78,9 +79,6 @@ export function RecurringScreen({ today, onBack, onAdd, onOpen }: RecurringScree
           <Icon name="chevron-left" size={20} strokeWidth={2.5} />
           Settings
         </HapticButton>
-        <HapticButton className={styles.add} aria-label="Add recurring payment" onClick={onAdd}>
-          <Icon name="plus" size={24} strokeWidth={2.5} />
-        </HapticButton>
       </div>
       <h1 className={styles.title}>Recurring payments</h1>
 
@@ -95,9 +93,11 @@ export function RecurringScreen({ today, onBack, onAdd, onOpen }: RecurringScree
         )}
       </section>
 
+      <AddRow label="Add recurring payment" onClick={onAdd} />
+
       {views.length === 0 ? (
         <p className={styles.empty}>
-          No recurring payments yet. Tap + to add a bill or subscription.
+          No recurring payments yet. Add a bill or subscription above.
         </p>
       ) : (
         <>
@@ -130,7 +130,8 @@ function Row({ view, today, onOpen }: { view: RecurringView; today: IsoDate; onO
   const next = nextDueDate(recurring, today);
   const detail = [
     KIND_LABELS[recurring.kind],
-    category.name,
+    // A subscription is always in Subscriptions, so only a bill names its category.
+    ...(recurring.kind === 'bill' ? [category.name] : []),
     ...(view.ledger.name !== 'Everyday' ? [view.ledger.name] : []),
     status === 'paused' ? 'Paused' : describeDay(recurring.every, recurring.startDate),
   ].join(' · ');

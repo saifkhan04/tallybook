@@ -4,6 +4,7 @@ import type { Budget } from '../domain/budget.ts';
 import type { Recurring } from '../domain/recurring.ts';
 import { lifePaletteV8 } from '../domain/categoryPalette.ts';
 import { upgradeRowsToV9 } from '../domain/paymentsV9.ts';
+import { upgradeRowsToV10 } from '../domain/paymentsV10.ts';
 import { LEDGER_TEMPLATES } from '../domain/templates.ts';
 import { addMissingStarterLedgers } from './starter.ts';
 
@@ -102,6 +103,16 @@ export class TallyDatabase extends Dexie {
       await tx.table('categories').bulkPut(changed.categories);
       await tx.table('recurring').bulkPut(changed.recurring);
       await tx.table('subcategories').bulkPut(changed.subcategories);
+    });
+    // v10: Subscriptions becomes a built-in category, and payments get an optional note again.
+    this.version(10).upgrade(async (tx) => {
+      const [categories, recurring, expenses] = await Promise.all(
+        ['categories', 'recurring', 'expenses'].map((name) => tx.table(name).toArray()),
+      );
+      const changed = upgradeRowsToV10({ categories, recurring, expenses } as Parameters<typeof upgradeRowsToV10>[0]);
+      await tx.table('categories').bulkPut(changed.categories);
+      await tx.table('recurring').bulkPut(changed.recurring);
+      await tx.table('expenses').bulkPut(changed.expenses);
     });
   }
 }

@@ -155,18 +155,19 @@ export function TransactionsScreen({
                 const lc = lcById.get(expense.ledgerCategoryId);
                 const category = lc ? categoryById.get(lc.categoryId) : undefined;
                 const ledger = lc ? ledgerById.get(lc.ledgerId) : undefined;
+                const payment = expense.recurringId === null ? undefined : recurringById.get(expense.recurringId);
                 const text = describeExpense(expense, {
                   category: category?.name ?? 'Unknown category',
                   subcategory: expense.subcategoryId ? (subById.get(expense.subcategoryId)?.name ?? null) : null,
-                  repeats: expense.recurringId === null ? null : (recurringById.get(expense.recurringId)?.every ?? 'month'),
+                  payment: payment?.name ?? null,
+                  repeats: expense.recurringId === null ? null : (payment?.every ?? 'month'),
+                  // With all ledgers, each row also says its ledger.
+                  ledger: current.ledgerId === null ? (ledger?.name ?? null) : null,
                 });
-                // With all ledgers, each row says its category and ledger instead, as in the mock-up.
-                const repeatsText = expense.recurringId === null ? null : text.detail.split(' · ').at(-1);
-                const allLedgersDetail = [category?.name, ledger?.name, repeatsText].filter(Boolean).join(' · ');
                 return {
                   id: expense.id,
                   title: text.title,
-                  detail: current.ledgerId === null ? allLedgersDetail : text.detail,
+                  detail: text.detail,
                   amount: formatPence(expense.amount),
                   icon: category?.icon ?? 'circle',
                   colour: category?.colour ?? 'slate',

@@ -394,14 +394,21 @@
   opacity: 0.6;
 }
 
-.shareIcon {
-  width: 32px;
-  height: 32px;
+.shareSquare {
+  width: 12px;
+  height: 12px;
   flex: none;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: 4px;
+}
+
+/* Subscriptions page rows. */
+.pausedRow {
+  opacity: 0.6;
+}
+
+.paidState {
+  color: var(--cat-green-ink);
+  font-weight: 600;
 }
 
 .hint {

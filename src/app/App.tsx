@@ -35,7 +35,7 @@ import {
 } from '../data/recurring.ts';
 import { nextDueDate } from '../domain/recurring.ts';
 import type { IsoDate } from '../domain/dates.ts';
-import type { Expense, Id } from '../domain/model.ts';
+import type { Expense, Id, RecurringKind } from '../domain/model.ts';
 import type { Recurring } from '../domain/recurring.ts';
 import { formatPence } from '../domain/money.ts';
 import { Sheet } from '../ui/Sheet.tsx';
@@ -52,7 +52,7 @@ interface QuickAddState {
   editing: { expense: Expense; ledgerId: Id } | null;
   editingRecurring: { recurring: Recurring; nextDate: IsoDate; ledgerId: Id; pastPayments: number } | null;
   /** Adding a bill or subscription (from Recurring payments or a category's page), maybe in a category already. */
-  newPayment: { ledgerCategoryId: Id | null; ledgerId: Id | null } | null;
+  newPayment: { ledgerCategoryId: Id | null; ledgerId: Id | null; kind?: RecurringKind } | null;
   key: number;
 }
 
@@ -123,7 +123,7 @@ export default function App() {
         usable
           .filter((lc) => order.includes(lc.ledgerId))
           .sort((a, b) => order.indexOf(a.ledgerId) - order.indexOf(b.ledgerId))[0];
-      openQuickAdd(null, null, { ledgerCategoryId: place?.id ?? null, ledgerId: place?.ledgerId ?? null });
+      openQuickAdd(null, null, { ledgerCategoryId: place?.id ?? null, ledgerId: place?.ledgerId ?? null, kind: 'bill' });
     });
   };
   // From an expense a payment added, or a category's page: edit the payment from its next date,
@@ -270,6 +270,10 @@ export default function App() {
             setTransactions({ homeLedgerId: ledgerId, choice: { ledgerId: categoryLedgerId, period, categoryId } });
             navigate(paths.transactions);
           }}
+          onAddSubscription={(subscriptionsLedgerId) =>
+            openQuickAdd(null, null, { ledgerCategoryId: null, ledgerId: subscriptionsLedgerId, kind: 'subscription' })
+          }
+          onOpenPayment={(id) => setRecurringSheet({ open: true, id })}
         />
       )}
       {screen.name === 'settings' && (
@@ -375,7 +379,14 @@ export default function App() {
           onDeleted={onDeleted}
           {...(quickAdd.editing ? { editing: quickAdd.editing.expense } : {})}
           {...(quickAdd.editingRecurring ? { editingRecurring: quickAdd.editingRecurring } : {})}
-          {...(quickAdd.newPayment ? { newPayment: { ledgerCategoryId: quickAdd.newPayment.ledgerCategoryId } } : {})}
+          {...(quickAdd.newPayment
+            ? {
+                newPayment: {
+                  ledgerCategoryId: quickAdd.newPayment.ledgerCategoryId,
+                  ...(quickAdd.newPayment.kind ? { kind: quickAdd.newPayment.kind } : {}),
+                },
+              }
+            : {})}
           onEditPayment={editPayment}
         />
       </Sheet>

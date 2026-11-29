@@ -46,7 +46,7 @@ export function BudgetCard({ progress, periodName }: BudgetCardProps) {
         <div className={styles.details}>
           <div className={styles.metric}><span>Spent</span><strong>{formatPence(progress.spent)}</strong></div>
           <div className={styles.metric}><span>Budget</span><strong>{formatPence(progress.budget)}</strong></div>
-          <div className={`${styles.badges} ${past ? styles.pastBadges : ''}`}>
+          <div className={styles.badges}>
             {!past && <span className={`${styles.pill} ${styles.days}`}>{progress.daysLeft} {progress.daysLeft === 1 ? 'day' : 'days'} left</span>}
             <span className={`${styles.pill} ${PACE_CLASS[past && !over ? 'on-track' : progress.pace] ?? ''}`}>
               <Icon name={over || progress.pace === 'above-pace' && !past ? 'alert' : 'check'} size={13} strokeWidth={2.5} />

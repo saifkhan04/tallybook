@@ -1,7 +1,7 @@
 import { ledgerBudget, periodKey } from '../domain/budget.ts';
 import { checkName, cleanName, type NameProblem } from '../domain/category.ts';
 import type { IsoDate } from '../domain/dates.ts';
-import type { Category, CategoryColour, Id, Ledger, LedgerCategory, Period } from '../domain/model.ts';
+import { isSubscriptions, type Category, type CategoryColour, type Id, type Ledger, type LedgerCategory, type Period } from '../domain/model.ts';
 import type { Pence } from '../domain/money.ts';
 import { recurringStatus } from '../domain/recurring.ts';
 import { restoreBudgets, zeroBudgets, type BudgetSnapshot } from './budgets.ts';
@@ -94,7 +94,8 @@ export async function getLedgerEditView(db: TallyDatabase, ledgerId: Id): Promis
     usageOf(db, ids),
     db.budgets.where('ledgerCategoryId').anyOf(ids).filter(live).count(),
   ]);
-  const byId = new Map(categories.filter((c) => live(c) && !c.archived).map((c) => [c.id, c]));
+  // Subscriptions looks after itself: it's placed with a ledger's first subscription, never added or removed here.
+  const byId = new Map(categories.filter((c) => live(c) && !c.archived && !isSubscriptions(c)).map((c) => [c.id, c]));
   const shown = ledgerCategories
     .filter((lc) => live(lc) && !lc.archived && byId.has(lc.categoryId))
     .sort((a, b) => a.sortOrder - b.sortOrder)

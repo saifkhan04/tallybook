@@ -110,7 +110,9 @@
   display: flex;
   flex-wrap: nowrap;
   width: max-content;
-  align-self: flex-end;
+  max-width: 100%;
+  /* Lined up on the left, with Spent and Budget above. */
+  align-self: flex-start;
   gap: 4px;
 }
 
@@ -254,6 +256,3 @@
   }
 }
 
-.pastBadges {
-  align-self: flex-start;
-}

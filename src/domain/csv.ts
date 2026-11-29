@@ -10,11 +10,13 @@ export interface CsvExpense {
   subcategory: string | null;
   amount: Pence;
   note: string | null;
+  /** The bill or subscription that added it; null for one-off expenses. */
+  payment: string | null;
   /** How often it repeats, for expenses added by a recurring payment; null for one-off expenses. */
   repeats: RecurringEvery | null;
 }
 
-export const CSV_COLUMNS = ['Date', 'Ledger', 'Category', 'Subcategory', 'Amount', 'Note', 'Repeats'] as const;
+export const CSV_COLUMNS = ['Date', 'Ledger', 'Category', 'Subcategory', 'Amount', 'Note', 'Payment', 'Repeats'] as const;
 
 /**
  * A spreadsheet cell. Text that a spreadsheet would read as a formula gets a
@@ -52,6 +54,7 @@ export function expensesCsv(expenses: readonly CsvExpense[]): string {
         cell(e.subcategory ?? ''),
         amount(e.amount),
         cell(e.note ?? ''),
+        cell(e.payment ?? ''),
         e.repeats ? REPEATS[e.repeats] : '',
       ].join(','),
     ),

@@ -91,13 +91,17 @@ describe('convertBudget', () => {
     // Each payment has its own name; subscriptions go to Subscriptions with no subcategory.
     expect(recurring.map((r) => r.name)).toEqual(['Rent', expect.any(String)]);
     const apps = backup.tables.categories.find((c) => c.name === 'Subscriptions')!;
+    // The app's built-in Subscriptions, made for the first subscription as the app makes it.
+    expect(apps).toMatchObject({ builtIn: 'subscriptions', icon: 'repeat', colour: 'violet' });
+    expect(backup.tables.categories.filter((c) => c.builtIn)).toHaveLength(1);
     expect(backup.tables.subcategories.some((s) => s.categoryId === apps.id)).toBe(false);
     const appsPlacements = new Set(backup.tables.ledgerCategories.filter((lc) => lc.categoryId === apps.id).map((lc) => lc.id));
     expect(appsPlacements.has(recurring[1]!.ledgerCategoryId)).toBe(true);
     expect(recurring.every((r) => !('subcategoryId' in r))).toBe(true);
     expect(expenses.filter((e) => e.recurringId !== null).every((e) => e.subcategoryId === null)).toBe(true);
-    // Its past payments carry its name, so history still says what they were.
-    expect(expenses.filter((e) => e.recurringId === recurring[1]!.id && e.deletedAt === null).every((e) => e.note !== null)).toBe(true);
+    // Lists show the payment's name as the title, so its past payments only keep notes of their own.
+    expect(recurring.every((r) => r.note === null)).toBe(true);
+    expect(expenses.filter((e) => e.recurringId === recurring[1]!.id).every((e) => e.note !== recurring[1]!.name)).toBe(true);
     // Every due date up to today has a row, so the catch-up adds nothing.
     const ids = new Set(expenses.map((e) => e.id));
     for (const r of recurring) {
@@ -135,6 +139,12 @@ describe('convertBudget', () => {
     ]);
     expect(report.problems).toEqual([]);
     expect(backup.tables.budgets).toHaveLength(4);
+    const withSubscriptions = await convertBudget(sampleExport(SAMPLE), now, [
+      { ledger: 'Life', category: 'Apps & services', startsFrom: '2026', amount: 24000 },
+    ]);
+    // A budget for subscriptions places the built-in Subscriptions in that ledger.
+    expect(withSubscriptions.report.problems).toEqual([]);
+    expect(withSubscriptions.backup.tables.budgets).toHaveLength(1);
     expect(report.budgets).toEqual([
       { ledger: 'Everyday', startsFrom: '2026-01', total: 130000 },
       { ledger: 'Everyday', startsFrom: '2026-08', total: 25000 },

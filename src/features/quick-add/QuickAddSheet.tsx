@@ -4,9 +4,10 @@ import { getDatabase } from '../../data/db.ts';
 import { addExpense, deleteExpense, updateExpense } from '../../data/expenses.ts';
 import { getLedgerView, listLedgers } from '../../data/ledgers.ts';
 import { addRecurring, updateRecurring } from '../../data/recurring.ts';
+import { subscriptionsPlacement } from '../../data/subscriptions.ts';
 import { addDays, formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
-import type { Expense, Id, RecurringKind } from '../../domain/model.ts';
+import { isSubscriptions, type Expense, type Id, type RecurringKind } from '../../domain/model.ts';
 import {
   displayTypedAmount,
   formatPence,
@@ -63,10 +64,11 @@ export interface QuickAddSheetProps {
    */
   editingRecurring?: { recurring: Recurring; nextDate: IsoDate; pastPayments: number };
   /**
-   * Adding a bill or subscription, from Recurring payments or a category's
-   * page; with `ledgerCategoryId` that category (in `ledgerId`) is chosen already.
+   * Adding a bill or subscription. From Settings › Recurring payments it asks
+   * which; from the Subscriptions page (`kind: 'subscription'`) or a category
+   * (`kind: 'bill'`, with `ledgerCategoryId` in `ledgerId`) it's known already.
    */
-  newPayment?: { ledgerCategoryId: Id | null };
+  newPayment?: { ledgerCategoryId: Id | null; kind?: RecurringKind };
 }
 
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -115,10 +117,14 @@ export function QuickAddSheet({
   );
   const [subcategoryId, setSubcategoryId] = useState<Id | null>(editing?.subcategoryId ?? null);
   const [date, setDate] = useState<IsoDate>(editing?.date ?? editingRecurring?.nextDate ?? today);
-  const [note, setNote] = useState(editing?.note ?? '');
+  const [note, setNote] = useState(editing?.note ?? rec?.note ?? '');
   const [name, setName] = useState(rec?.name ?? '');
   const [field, setField] = useState<'amount' | 'name' | 'note'>('amount');
-  const [kind, setKind] = useState<RecurringKind>(rec?.kind ?? 'subscription');
+  const [kind, setKind] = useState<RecurringKind>(rec?.kind ?? newPayment?.kind ?? 'subscription');
+  // The switch only shows where it could be either (Settings › Recurring payments).
+  const showKinds = forPayment && rec === undefined && newPayment?.kind === undefined;
+  // A subscription goes in the ledger's built-in Subscriptions: no category to pick.
+  const isSub = forPayment && kind === 'subscription';
   // Repeats yearly by default in a yearly ledger (an annual subscription in Life), monthly otherwise.
   const [everyChosen, setEvery] = useState<RecurringEvery | null>(rec?.every ?? null);
   const every: RecurringEvery = everyChosen ?? (view?.ledger.period === 'year' ? 'year' : 'month');
@@ -129,14 +135,22 @@ export function QuickAddSheet({
 
   const amount = parseAmount(amountText) ?? 0;
   const selected = view?.categories.find((c) => c.ledgerCategory.id === ledgerCategoryId);
+  // Subscriptions is never picked: it isn't offered for expenses or bills.
+  const choices = view?.categories.filter((c) => !isSubscriptions(c.category)) ?? [];
+  // An expense a subscription added stays in Subscriptions.
+  const lockedCategory = editing !== undefined && isSubscriptions(selected?.category);
   const endsBeforeStart = forPayment && endDate !== null && endDate < date;
   const canSave =
-    amount > 0 && selected !== undefined && !saving && !endsBeforeStart && (!forPayment || name.trim() !== '');
+    amount > 0 &&
+    (isSub || selected !== undefined) &&
+    !saving &&
+    !endsBeforeStart &&
+    (!forPayment || name.trim() !== '');
   // A payment that isn't monthly lands whole in one month of a monthly ledger: worth a word.
   const lumpyInMonthly = forPayment && every !== 'month' && view?.ledger.period === 'month';
   // Moving an existing payment to another category can take the expenses it added along.
   const canMovePast =
-    rec !== undefined && (editingRecurring?.pastPayments ?? 0) > 0 && selected !== undefined &&
+    rec !== undefined && !isSub && (editingRecurring?.pastPayments ?? 0) > 0 && selected !== undefined &&
     selected.ledgerCategory.id !== rec.ledgerCategoryId;
 
   // The category grid swaps to the chosen category's subcategories in the same
@@ -144,6 +158,7 @@ export function QuickAddSheet({
   const [picking, setPicking] = useState(!existing && !newPayment?.ledgerCategoryId);
   const hasSubcategories = selected !== undefined && selected.subcategories.length > 0;
   const showGrid = forPayment || picking || !hasSubcategories;
+  const showPicker = !isSub && !lockedCategory;
 
   const chooseCategory = (id: Id, alreadyChosen: boolean) => {
     setLedgerCategoryId(id);
@@ -194,12 +209,14 @@ export function QuickAddSheet({
   }, [field, press]);
 
   const save = async () => {
-    if (!canSave || !selected) return;
+    if (!canSave) return;
     setSaving(true);
     setError(null);
     try {
-      const base = { ledgerCategoryId: selected.ledgerCategory.id, amount };
-      const payment = { ...base, name, kind, every, startDate: date, endDate };
+      // A subscription's place is the ledger's Subscriptions, made the first time it's needed.
+      const placement = isSub ? await subscriptionsPlacement(db, ledgerId, new Date()) : selected!.ledgerCategory.id;
+      const base = { ledgerCategoryId: placement, amount };
+      const payment = { ...base, name, note: cleanNote(note), kind, every, startDate: date, endDate };
       if (editing) {
         await updateExpense(db, editing.id, { ...base, subcategoryId, note: cleanNote(note), date }, new Date());
       } else if (rec) {
@@ -209,7 +226,7 @@ export function QuickAddSheet({
         onSaved?.({ kind: 'recurring', id: saved.id, amount, name: saved.name });
       } else {
         const saved = await addExpense(db, { ...base, subcategoryId, note: cleanNote(note), date }, new Date());
-        onSaved?.({ kind: 'expense', id: saved.id, amount, name: selected.category.name });
+        onSaved?.({ kind: 'expense', id: saved.id, amount, name: selected!.category.name });
       }
       onClose();
     } catch {
@@ -295,7 +312,17 @@ export function QuickAddSheet({
           Cancel
         </HapticButton>
         <h1 id={QUICK_ADD_TITLE_ID} className={styles.title}>
-          {rec ? 'Edit payment' : forPayment ? 'New payment' : editing ? 'Edit expense' : 'Add expense'}
+          {rec
+            ? kind === 'bill' ? 'Edit bill' : 'Edit subscription'
+            : newPayment?.kind === 'bill'
+              ? 'New bill'
+              : newPayment?.kind === 'subscription'
+                ? 'New subscription'
+                : forPayment
+                  ? 'New payment'
+                  : editing
+                    ? 'Edit expense'
+                    : 'Add expense'}
         </h1>
         <HapticButton
           wrapClassName={styles.saveHeaderWrap}
@@ -308,7 +335,7 @@ export function QuickAddSheet({
         </HapticButton>
       </header>
 
-      {forPayment && (
+      {showKinds && (
         <div role="radiogroup" aria-label="Type" className={styles.kinds}>
           {KINDS.map((option) => (
             <HapticButton
@@ -324,12 +351,13 @@ export function QuickAddSheet({
         </div>
       )}
 
+      <div className={styles.formCard}>
       {forPayment && (
         <label className={styles.paymentName}>
           <span className={styles.fieldLabel}>Name</span>
           <input
             type="text"
-            placeholder="Name, e.g. Netflix or Rent"
+            placeholder={isSub ? 'Name, e.g. Netflix' : 'Name, e.g. Rent'}
             value={name}
             required
             maxLength={MAX_RECURRING_NAME_LENGTH}
@@ -349,6 +377,8 @@ export function QuickAddSheet({
           <span aria-live="polite" className={amountText === '' ? styles.amountEmpty : undefined}>{displayTypedAmount(amountText)}</span>
           {field === 'amount' && <span className={styles.caret} aria-hidden="true" />}
         </HapticButton>
+      </div>
+      {ledgerPicker}
       </div>
       {rec && (
         <p className={styles.editNote}>
@@ -370,13 +400,22 @@ export function QuickAddSheet({
       )}
 
 
+      {isSub && view && (
+        <p className={styles.subscriptionsNote}>
+          <span className={styles.subscriptionsIcon}>
+            <Icon name="repeat" size={18} />
+          </span>
+          <span className={styles.subscriptionsText}>
+            <strong>Goes in {view.ledger.name} › Subscriptions</strong>
+            <span>Subscriptions is added to a ledger with its first subscription.</span>
+          </span>
+        </p>
+      )}
 
-      {ledgerPicker}
-
-      <AutoHeight>
+      {showPicker && <AutoHeight>
         {showGrid ? (
           <div role="group" aria-label="Category" className={styles.grid} key="grid">
-            {view?.categories.map(({ ledgerCategory, category }) => {
+            {choices.map(({ ledgerCategory, category }) => {
               const on = ledgerCategory.id === ledgerCategoryId;
               return (
                 <HapticButton
@@ -430,18 +469,18 @@ export function QuickAddSheet({
             </div>
           )
         )}
-      </AutoHeight>
+      </AutoHeight>}
 
-      {!forPayment && (
+      {(
         <div className={styles.row}>
           {dateChip}
           <label className={styles.note}>
             <Icon name="pencil" size={16} />
             <span className={styles.noteField}>
-              <span className={styles.fieldLabel}>Note</span>
+              <span className={styles.visuallyHidden}>Note</span>
               <input
                 type="text"
-                placeholder="Optional"
+                placeholder="Note"
                 value={note}
                 maxLength={MAX_NOTE_LENGTH}
                 enterKeyHint="done"
@@ -459,7 +498,6 @@ export function QuickAddSheet({
       {forPayment && (
         <div className={styles.repeatPanel}>
           <div className={styles.repeatControls}>
-            {dateChip}
             <label className={`${styles.endsButton} ${styles.everyButton}`}>
               <Icon name="repeat" size={16} />
               <strong>{describeEvery(every)}</strong>
@@ -519,8 +557,12 @@ export function QuickAddSheet({
       )}
 
       <div className={styles.bottom}>
-        {field === 'amount' && <Keypad className={styles.keys} onPress={press} />}
-        {editing && field === 'amount' && (
+        {/* While Name has the phone keyboard, the pad keeps its space but hides,
+            so the sheet doesn't jump as the keyboard comes up. Note sits just
+            above the pad, so for Note the pad goes and Note meets the keyboard. */}
+        {field !== 'note' && <div className={`${styles.padArea} ${field === 'amount' ? '' : styles.padAway}`} aria-hidden={field !== 'amount'} inert={field !== 'amount'}>
+        <Keypad className={styles.keys} onPress={press} />
+        {editing && (
           <HapticButton
             wrapClassName={styles.deleteWrap}
             className={styles.delete}
@@ -532,6 +574,7 @@ export function QuickAddSheet({
             Delete expense
           </HapticButton>
         )}
+        </div>}
 
         {error && (
           <p className={styles.error} role="alert">
