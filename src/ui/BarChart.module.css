@@ -44,7 +44,7 @@
 }
 
 .bar {
-  background: color-mix(in srgb, var(--ink) 35%, var(--card));
+  background: color-mix(in srgb, var(--ink) var(--chart-soft), var(--card));
 }
 
 .highlight {

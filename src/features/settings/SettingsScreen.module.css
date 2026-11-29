@@ -101,6 +101,31 @@
   background: var(--danger);
 }
 
+/* The iPhone's brighter dark-mode colours, so the icons don't look dim on black. */
+:root[data-theme='dark'] .backupIcon {
+  background: #0a84ff;
+}
+
+:root[data-theme='dark'] .ledgersIcon {
+  background: #5e5ce6;
+}
+
+:root[data-theme='dark'] .budgetsIcon {
+  background: #ff9f0a;
+}
+
+:root[data-theme='dark'] .categoriesIcon {
+  background: #30b0c7;
+}
+
+:root[data-theme='dark'] .exportIcon {
+  background: #30d158;
+}
+
+:root[data-theme='dark'] .recurringIcon {
+  background: #bf5af2;
+}
+
 .rowText {
   flex: 1;
   min-width: 0;
