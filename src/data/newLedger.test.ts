@@ -85,7 +85,7 @@ describe('creating a ledger', () => {
     const ledger = await createLedger(db, fields, await travelChoices(), now);
     const ledgers = await listLedgers(db);
     expect(ledgers.at(-1)?.id).toBe(ledger.id);
-    expect(ledger).toMatchObject({ name: 'Japan 2027', icon: 'plane', colour: 'cyan', period: 'year', archived: false });
+    expect(ledger).toMatchObject({ name: 'Japan 2027', icon: 'plane', colour: 'cyan', period: 'year', archived: false, hidden: false });
     expect(await categoryNames(ledger.id)).toEqual([
       'Flights',
       'Accommodation',

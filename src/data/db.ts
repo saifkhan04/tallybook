@@ -70,6 +70,15 @@ export class TallyDatabase extends Dexie {
           lc.archived = false;
         }),
     );
+    // v7: ledgers can sit under More ledgers; existing ones start shown.
+    this.version(7).upgrade((tx) =>
+      tx
+        .table<Ledger>('ledgers')
+        .toCollection()
+        .modify((ledger) => {
+          ledger.hidden = false;
+        }),
+    );
   }
 }
 

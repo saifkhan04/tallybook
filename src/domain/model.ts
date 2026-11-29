@@ -75,6 +75,8 @@ export interface Ledger extends SyncFields {
   currency: 'GBP';
   sortOrder: number;
   archived: boolean;
+  /** Kept under More ledgers in the switcher; still fully usable. */
+  hidden: boolean;
 }
 
 /** A category placed in a ledger. The same category in two ledgers is two of these. */

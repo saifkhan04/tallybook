@@ -10,7 +10,7 @@ import { live } from './rows.ts';
 
 /** A change to a ledger that can't be made, with why. */
 export class LedgerChangeError extends Error {
-  readonly problem: NameProblem | 'recurring-running' | 'in-use' | 'period-fixed' | 'last-ledger' | 'not-found';
+  readonly problem: NameProblem | 'recurring-running' | 'in-use' | 'period-fixed' | 'last-ledger' | 'last-visible-ledger' | 'not-found';
   /** For 'recurring-running': how many recurring payments still run; for 'in-use', how many expenses. */
   readonly count: number;
   constructor(problem: LedgerChangeError['problem'], count = 0) {
@@ -142,11 +142,32 @@ export async function updateLedger(db: TallyDatabase, ledgerId: Id, changes: Par
   });
 }
 
-/** Puts the ledgers in the given order, which the ledger switcher follows. */
+/** Saves switcher visibility immediately, keeping at least one active ledger shown. */
+export async function setLedgerHidden(db: TallyDatabase, ledgerId: Id, hidden: boolean, now: Date): Promise<void> {
+  await db.transaction('rw', db.ledgers, async () => {
+    const ledger = await db.ledgers.get(ledgerId);
+    if (!ledger || !live(ledger) || ledger.archived) throw new LedgerChangeError('not-found');
+    if (ledger.hidden === hidden) return;
+    if (hidden) {
+      const others = (await db.ledgers.toArray()).filter((l) => live(l) && !l.archived && !l.hidden && l.id !== ledgerId);
+      if (others.length === 0) throw new LedgerChangeError('last-visible-ledger');
+    }
+    await db.ledgers.update(ledgerId, { hidden, updatedAt: now.toISOString() });
+  });
+}
+
+/** Puts the given ledgers in order, keeping other ledgers in their existing places. */
 export async function reorderLedgers(db: TallyDatabase, orderedIds: readonly Id[], now: Date): Promise<void> {
   const stamp = now.toISOString();
   await db.transaction('rw', db.ledgers, async () => {
-    for (const [index, id] of orderedIds.entries()) await db.ledgers.update(id, { sortOrder: index, updatedAt: stamp });
+    const ledgers = (await db.ledgers.orderBy('sortOrder').toArray()).filter(live);
+    const ids = new Set(orderedIds);
+    const reordered = [...ids].filter((id) => ledgers.some((l) => l.id === id));
+    let next = 0;
+    for (const [index, ledger] of ledgers.entries()) {
+      const id = ids.has(ledger.id) ? reordered[next++]! : ledger.id;
+      await db.ledgers.update(id, { sortOrder: index, updatedAt: stamp });
+    }
   });
 }
 
@@ -210,6 +231,14 @@ async function otherActiveLedgers(db: TallyDatabase, ledgerId: Id): Promise<numb
   return (await db.ledgers.toArray()).filter((l) => live(l) && !l.archived && l.id !== ledgerId).length;
 }
 
+/** Called inside archive/delete's transaction, so removing the last shown ledger also promotes its replacement. */
+async function ensureVisibleLedger(db: TallyDatabase, now: Date): Promise<void> {
+  const active = (await db.ledgers.orderBy('sortOrder').toArray()).filter((l) => live(l) && !l.archived);
+  if (active.length > 0 && !active.some((l) => !l.hidden)) {
+    await db.ledgers.update(active[0]!.id, { hidden: false, updatedAt: now.toISOString() });
+  }
+}
+
 /**
  * Archives a ledger: it leaves the switcher, home and quick add, and keeps
  * its history in Reports and Transactions. Refused while a recurring payment
@@ -221,6 +250,7 @@ export async function archiveLedger(db: TallyDatabase, ledgerId: Id, today: IsoD
     const running = await runningRecurring(db, await ledgerCategoryIdsOf(db, ledgerId), today);
     if (running > 0) throw new LedgerChangeError('recurring-running', running);
     await db.ledgers.update(ledgerId, { archived: true, updatedAt: now.toISOString() });
+    await ensureVisibleLedger(db, now);
   });
 }
 
@@ -245,6 +275,7 @@ export async function deleteLedger(db: TallyDatabase, ledgerId: Id, now: Date): 
     await db.budgets.where('ledgerCategoryId').anyOf(ids).filter(live).modify(gone);
     await db.ledgerCategories.where('id').anyOf(ids).modify(gone);
     await db.ledgers.update(ledgerId, gone);
+    await ensureVisibleLedger(db, now);
   });
   return stamp;
 }

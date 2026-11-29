@@ -38,7 +38,7 @@ async function everyday() {
 describe('seedIfEmpty', () => {
   it('creates the Everyday ledger with its seven categories in order', async () => {
     const view = await everyday();
-    expect(view.ledger).toMatchObject({ name: 'Everyday', period: 'month', currency: 'GBP' });
+    expect(view.ledger).toMatchObject({ name: 'Everyday', period: 'month', currency: 'GBP', hidden: false });
     expect(view.categories.map((c) => c.category.name)).toEqual([
       'Bills',
       'Subscriptions',

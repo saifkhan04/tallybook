@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { backupFileName, describeBackupProblem, parseBackup, summariseBackup, type Backup } from './backup.ts';
+import { CURRENT_SCHEMA_VERSION, backupFileName, describeBackupProblem, parseBackup, summariseBackup, type Backup } from './backup.ts';
 
 const sync = { ownerId: null, updatedAt: '2026-11-28T09:30:00.000Z', deletedAt: null };
 
 function sample(): Backup {
   return {
     format: 'tally-backup',
-    schemaVersion: 6,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     createdAt: '2026-11-28T09:30:00.000Z',
     tables: {
       categories: [{ id: 'c1', name: 'Groceries', icon: 'cart', colour: 'green', sortOrder: 0, archived: false, recurring: null, ...sync }],
       subcategories: [{ id: 's1', categoryId: 'c1', name: 'Supermarket', sortOrder: 0, archived: false, ...sync }],
       ledgers: [
-        { id: 'l1', name: 'Everyday', icon: 'wallet', colour: 'indigo', period: 'month', currency: 'GBP', sortOrder: 0, archived: false, ...sync },
+        { id: 'l1', name: 'Everyday', icon: 'wallet', colour: 'indigo', period: 'month', currency: 'GBP', sortOrder: 0, archived: false, hidden: false, ...sync },
       ],
       ledgerCategories: [{ id: 'lc1', ledgerId: 'l1', categoryId: 'c1', sortOrder: 0, archived: false, ...sync }],
       budgets: [{ id: 'b1', ledgerCategoryId: 'lc1', startsFrom: '2026-01', amount: 20000, ...sync }],
@@ -25,8 +25,8 @@ function sample(): Backup {
   };
 }
 
-const parse = (value: unknown, version = 6) => parseBackup(typeof value === 'string' ? value : JSON.stringify(value), version);
-const problem = (value: unknown, version = 6) => {
+const parse = (value: unknown, version = CURRENT_SCHEMA_VERSION) => parseBackup(typeof value === 'string' ? value : JSON.stringify(value), version);
+const problem = (value: unknown, version = CURRENT_SCHEMA_VERSION) => {
   const result = parse(value, version);
   return result.ok ? null : result.problem;
 };
@@ -45,9 +45,9 @@ describe('parseBackup', () => {
   });
 
   it('rejects backups from a newer or too old schema', () => {
-    expect(problem({ ...sample(), schemaVersion: 7 })).toBe('newer-version');
+    expect(problem({ ...sample(), schemaVersion: 8 })).toBe('newer-version');
     expect(problem({ ...sample(), schemaVersion: 3 })).toBe('older-version');
-    expect(problem({ ...sample(), schemaVersion: 7 }, 7)).toBeNull();
+    expect(problem({ ...sample(), schemaVersion: 8 }, 8)).toBeNull();
   });
 
   it('upgrades a version 4 backup, which has no budgets', () => {
@@ -58,7 +58,7 @@ describe('parseBackup', () => {
     const result = parse(old);
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.backup.schemaVersion).toBe(6);
+      expect(result.backup.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
       expect(result.backup.tables.budgets).toEqual([]);
       expect(result.backup.tables.ledgerCategories[0]!.archived).toBe(false);
     }
@@ -71,6 +71,26 @@ describe('parseBackup', () => {
     const result = parse(old);
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.backup.tables.ledgerCategories[0]!.archived).toBe(false);
+  });
+
+  it.each([4, 5, 6])('upgrades schema %i backups with all ledgers shown and history preserved', (version) => {
+    const old = sample() as unknown as { schemaVersion: number; tables: Record<string, unknown> };
+    old.schemaVersion = version;
+    for (const row of old.tables['ledgers'] as Record<string, unknown>[]) delete row['hidden'];
+    const result = parse(old);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.backup.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      expect(result.backup.tables.ledgers[0]!.hidden).toBe(false);
+      expect(result.backup.tables.expenses).toEqual(sample().tables.expenses);
+      expect(result.backup.tables.budgets).toEqual(sample().tables.budgets);
+    }
+  });
+
+  it.each([undefined, null, 'false', 0])('rejects invalid visibility in a v7 backup: %s', (hidden) => {
+    const backup = sample() as unknown as { tables: { ledgers: Record<string, unknown>[] } };
+    backup.tables.ledgers[0]!['hidden'] = hidden;
+    expect(problem(backup)).toBe('damaged');
   });
 
   it('rejects damaged backups', () => {

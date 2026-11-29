@@ -103,6 +103,7 @@ export async function createLedger(
       currency: 'GBP',
       sortOrder: Math.max(-1, ...ledgers.map((l) => l.sortOrder)) + 1,
       archived: false,
+      hidden: false,
       ...syncFields(now),
     };
     await db.ledgers.add(ledger);

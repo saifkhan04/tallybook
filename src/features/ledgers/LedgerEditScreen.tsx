@@ -54,6 +54,8 @@ function describe(error: unknown): string {
       const payments = error.count === 1 ? '1 recurring payment' : `${error.count} recurring payments`;
       return `There's still ${payments} running. End or delete ${error.count === 1 ? 'it' : 'them'} first, in Settings › Recurring payments.`;
     }
+    case 'last-visible-ledger':
+      return 'Keep at least one ledger in the switcher.';
     case 'last-ledger':
       return "It's the only ledger in use, so it has to stay.";
     case 'in-use':

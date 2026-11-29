@@ -68,6 +68,7 @@ export async function addMissingStarterLedgers(tables: StarterTables, now: Date)
       currency: 'GBP',
       sortOrder: ledgerOrder++,
       archived: false,
+      hidden: false,
       ...sync,
     };
     newLedgers.push(ledger);

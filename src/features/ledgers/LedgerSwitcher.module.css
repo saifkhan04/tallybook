@@ -154,3 +154,102 @@
   align-items: center;
   justify-content: center;
 }
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.edit {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-weight: 700;
+}
+
+.edit:active,
+.edit[data-pressed] {
+  opacity: 0.55;
+}
+
+.edit:disabled {
+  opacity: 0.5;
+}
+
+.hint,
+.problem {
+  margin: 6px 0 10px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.problem {
+  color: var(--danger-text);
+}
+
+.footerHint {
+  margin: 14px 4px 0;
+  text-align: center;
+}
+
+.tick {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  flex: none;
+  border: 2px solid var(--rule);
+  border-radius: 50%;
+  color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tickOn {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.more {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.more:active,
+.more[data-pressed] {
+  opacity: 0.55;
+}
+
+.moreIcon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.count {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
