@@ -3,7 +3,7 @@
  *
  * - Each recurring payment gets its own name: its note, else its
  *   subcategory's name (each was a subcategory such as Netflix), else its
- *   category's. The note goes.
+ *   category's. The note and subcategoryId go; expenses keep their own subcategory.
  * - Categories lose their `recurring` type.
  * - The starter categories Bills and Subscriptions are renamed Home & utilities
  *   and Apps & services, since Bill and Subscription are now payment types. Only
@@ -44,6 +44,7 @@ export function upgradeRowsToV9(rows: RowsBeforeV9): { categories: Row[]; recurr
     const sub = payment['subcategoryId'] ? subById.get(payment['subcategoryId']) : undefined;
     payment['name'] = text(payment['note']) || text(sub?.['name']) || text(category?.['name']) || 'Payment';
     delete payment['note'];
+    delete payment['subcategoryId'];
   }
 
   // Rows from very old versions may have no deletedAt at all: they're live too.

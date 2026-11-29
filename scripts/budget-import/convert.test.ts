@@ -93,7 +93,8 @@ describe('convertBudget', () => {
     const apps = backup.tables.categories.find((c) => c.name === 'Apps & services')!;
     const appsPlacements = new Set(backup.tables.ledgerCategories.filter((lc) => lc.categoryId === apps.id).map((lc) => lc.id));
     expect(appsPlacements.has(recurring[1]!.ledgerCategoryId)).toBe(true);
-    expect(recurring[1]!.subcategoryId).toBeNull();
+    expect(recurring.every((r) => !('subcategoryId' in r))).toBe(true);
+    expect(expenses.filter((e) => e.recurringId !== null).every((e) => e.subcategoryId === null)).toBe(true);
     // Its past payments carry its name, so history still says what they were.
     expect(expenses.filter((e) => e.recurringId === recurring[1]!.id && e.deletedAt === null).every((e) => e.note !== null)).toBe(true);
     // Every due date up to today has a row, so the catch-up adds nothing.

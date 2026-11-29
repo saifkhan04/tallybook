@@ -31,7 +31,7 @@ it('exports every live expense with its names, oldest first, and counts them', a
   await addExpense(db, { ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: cafes.id, amount: 450, date: '2026-11-20', note: 'Flat white' }, now);
   const gone = await addExpense(db, { ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: null, amount: 999, date: '2026-11-21', note: null }, now);
   await deleteExpense(db, gone.id, now);
-  await addRecurring(db, { ledgerCategoryId: bills.ledgerCategory.id, subcategoryId: null, amount: 130000, name: 'Rent', kind: 'bill', every: 'month', startDate: '2026-11-01', endDate: null }, '2026-11-28', now);
+  await addRecurring(db, { ledgerCategoryId: bills.ledgerCategory.id, amount: 130000, name: 'Rent', kind: 'bill', every: 'month', startDate: '2026-11-01', endDate: null }, '2026-11-28', now);
 
   const lines = (await exportExpensesCsv(db)).slice(1).split('\r\n');
   expect(lines).toEqual([

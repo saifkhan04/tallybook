@@ -97,7 +97,6 @@ describe('dueDates', () => {
 describe('validateRecurring', () => {
   const valid: NewRecurring = {
     ledgerCategoryId: 'lc-1',
-    subcategoryId: null,
     amount: 2000,
     name: 'ChatGPT',
     kind: 'subscription',
@@ -219,7 +218,6 @@ describe('every 3 or 6 months', () => {
   it('needs a name', () => {
     const payment: NewRecurring = {
       ledgerCategoryId: 'lc-1',
-      subcategoryId: null,
       amount: 2000,
       name: ' ',
       kind: 'bill',

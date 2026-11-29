@@ -1,9 +1,9 @@
 /*
- * Quick add never scrolls. When everything is showing (subcategories and the
- * Repeat panel), only the keypad gives way: its keys shrink from 48 px towards
- * 36 px so the sheet still fits the screen.
+ * The sheet stays compact: category tiles reserve room for two-line names,
+ * while the number pad gives space back when the screen or edit hints need it.
  */
 .quickAdd {
+  --entry-size: 2.875rem;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -16,7 +16,7 @@
 }
 
 .quickAdd > .bottom {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -24,37 +24,29 @@
 }
 
 .keys {
-  flex: 0 1 216px;
+  flex: 1 1 216px;
   min-height: 168px;
-}
-
-/* Save, with Delete beside it when editing. */
-.actions {
-  flex-shrink: 0;
-  display: flex;
-  gap: 10px;
-}
-
-.actions > .saveWrap {
-  flex: 1;
-  min-width: 0;
 }
 
 .deleteWrap {
   flex: none;
-  border-radius: 16px;
+  align-self: center;
 }
 
 .delete {
-  width: 54px;
-  height: 54px;
+  min-height: 44px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 16px;
-  background: var(--danger-soft);
+  border-radius: 12px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
   color: var(--danger-text);
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   transition: transform 140ms ease-out;
 }
 
@@ -100,13 +92,6 @@
 }
 
 /* The ledger pill. A transparent native <select> covers it, so iOS shows its own menu. */
-.ledger {
-  justify-self: end;
-  position: relative;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-}
 
 .ledgerPill {
   height: 32px;
@@ -119,10 +104,6 @@
   font-size: 0.8125rem;
   font-weight: 700;
   transition: opacity 120ms ease;
-}
-
-.ledger:active .ledgerPill {
-  opacity: 0.6;
 }
 
 .ledgerSelect {
@@ -139,11 +120,17 @@
 
 .amount {
   margin: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 2.875rem;
+  font-size: var(--entry-size);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -175,18 +162,10 @@
   }
 }
 
-
-
-
-
-
-
-
 .tile,
 .backChip,
 .subChip,
-.dateButton,
-.save {
+.dateButton {
   transition:
     transform 140ms ease-out,
     background-color 140ms ease-out,
@@ -203,15 +182,6 @@
   transform: scale(0.95);
   transition-duration: 40ms;
 }
-
-.save:not(:disabled):active,
-.save[data-pressed] {
-  transform: scale(0.98);
-  filter: brightness(0.92);
-  transition-duration: 40ms;
-}
-
-
 
 .subChip {
   height: 40px;
@@ -306,27 +276,6 @@
   text-align: center;
 }
 
-.save {
-  width: 100%;
-  height: 54px;
-  padding: 0 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: none;
-  border: 0;
-  border-radius: 16px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-.save:disabled {
-  opacity: 0.4;
-}
-
 .repeatPanel {
   background: var(--accent-soft);
   border-radius: 16px;
@@ -335,7 +284,6 @@
   flex-direction: column;
   gap: 8px;
 }
-
 
 .repeatControls {
   display: flex;
@@ -388,7 +336,7 @@
   width: 100%;
   height: 80px;
   padding: 8px 2px 6px;
-  border: 1px solid transparent;
+  border: 2px solid transparent;
   border-radius: 16px;
   background: transparent;
   color: var(--text);
@@ -601,4 +549,322 @@
   font-size: 0.875rem;
   font-weight: 700;
   color: var(--link);
+}
+
+.cancelWrap {
+  justify-self: start;
+}
+
+.cancel:active,
+.cancel[data-pressed] {
+  opacity: 0.55;
+}
+
+.paymentMode {
+  --entry-size: 2.625rem;
+  gap: 8px;
+}
+
+.paymentName {
+  box-sizing: border-box;
+  min-height: 50px;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+
+.paymentName input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--entry-size);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.paymentName input::placeholder {
+  color: var(--text-2);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.fieldLabel {
+  flex: none;
+  color: var(--text-2);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.amountField {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+
+.amountField > .fieldLabel,
+.amountField::after,
+.paymentName > .fieldLabel,
+.paymentName::after {
+  width: 56px;
+  flex: none;
+  text-align: left;
+}
+
+.amountField::after,
+.paymentName::after {
+  content: '';
+}
+
+.amountField > span:not(.fieldLabel) {
+  flex: 1;
+  min-width: 0;
+}
+
+.amount:active,
+.amount[data-pressed] {
+  opacity: 0.7;
+}
+
+.noteField {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.noteField input {
+  width: 0;
+  flex: 1;
+  padding: 0;
+}
+
+.ledgerRow {
+  position: relative;
+  min-width: 0;
+}
+
+.ledgerRow .ledgerPill {
+  box-sizing: border-box;
+  height: 44px;
+  border-radius: 14px;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.ledgerRow .ledgerPill > svg:first-child {
+  flex: none;
+  color: var(--accent);
+}
+
+.ledgerRow .ledgerPill > svg:last-child {
+  flex: none;
+  margin-left: auto;
+}
+
+.ledgerRow strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ledgerLabel {
+  flex: none;
+  color: var(--text-2);
+}
+
+.ledgerRow:active {
+  opacity: 0.6;
+}
+
+.paymentMode .grid {
+  gap: 4px 6px;
+}
+
+.paymentMode .tile {
+  height: 76px;
+  padding-top: 4px;
+  gap: 4px;
+}
+
+.paymentMode .repeatPanel {
+  padding: 5px;
+  gap: 6px;
+}
+
+.paymentMode .repeatControls {
+  gap: 4px;
+  align-items: stretch;
+}
+
+.paymentMode .dateButton,
+.paymentMode .endsButton {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 6px;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.75rem;
+}
+
+.paymentMode .dateButton {
+  background: var(--card);
+}
+
+.paymentMode .everyButton {
+  flex: 1.7;
+}
+
+.paymentMode .dateButton > span:not(.visuallyHidden),
+.paymentMode .endsButton strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paymentMode .dateButton svg,
+.paymentMode .endsButton svg {
+  flex: none;
+  width: 14px;
+}
+
+.paymentMode .keys {
+  flex-basis: 216px;
+  height: 216px;
+  min-height: 168px;
+}
+
+.kind:active,
+.kind[data-pressed] {
+  filter: brightness(0.92);
+}
+
+/* Keys and tiles give space back on shorter phones. */
+@media (max-height: 760px) {
+  .quickAdd {
+    gap: 6px;
+  }
+
+  .quickAdd > .bottom {
+    gap: 8px;
+  }
+
+  .quickAdd .keys {
+    flex-basis: 216px;
+    height: 216px;
+    min-height: 136px;
+  }
+
+  .quickAdd .tile {
+    height: 68px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .quickAdd .tile > span:first-child {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .quickAdd .tileName {
+    font-size: 0.625rem;
+  }
+
+  .paymentMode {
+    --entry-size: 2.25rem;
+  }
+
+  .paymentMode .kinds {
+    height: 40px;
+  }
+
+  .paymentMode .kind {
+    height: 34px;
+  }
+
+  .ledgerRow .ledgerPill {
+    height: 40px;
+  }
+
+  .paymentMode .dateButton,
+  .paymentMode .endsButton {
+    height: 40px;
+  }
+
+  .paymentMode .repeatPanel {
+    padding: 4px;
+  }
+
+}
+
+.saveHeaderWrap {
+  justify-self: end;
+}
+
+.saveHeader {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  transition: opacity 120ms ease;
+}
+
+.saveHeader:disabled {
+  opacity: 0.4;
+}
+
+.saveHeader:not(:disabled):active,
+.saveHeader[data-pressed] {
+  opacity: 0.55;
+}
+
+/* Warnings and history controls share room with the keypad on iPhone. */
+.paymentHints {
+  gap: 6px;
+}
+
+.paymentHints .tile {
+  height: 68px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.paymentHints .keys {
+  min-height: 136px;
+}
+
+.paymentHints .kinds,
+.paymentHints .ledgerPill {
+  height: 40px;
+}
+
+.paymentHints .kind {
+  height: 34px;
+}
+
+.paymentHints .dateButton,
+.paymentHints .endsButton {
+  height: 40px;
 }

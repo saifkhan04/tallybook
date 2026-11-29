@@ -43,10 +43,9 @@ async function subscriptions() {
 }
 
 async function chatGptMonthly(startDate: string): Promise<NewRecurring> {
-  const { subs, chatGpt } = await subscriptions();
+  const { subs } = await subscriptions();
   return {
     ledgerCategoryId: subs.ledgerCategory.id,
-    subcategoryId: chatGpt.id,
     amount: 2000,
     name: 'ChatGPT',
     kind: 'subscription',
@@ -61,6 +60,7 @@ describe('addRecurring', () => {
     const recurring = await addRecurring(db, await chatGptMonthly('2026-11-28'), '2026-11-28', now);
 
     expect(await listRecurring(db)).toEqual([recurring]);
+    expect(recurring).not.toHaveProperty('subcategoryId');
     const { ledgerId } = await subscriptions();
     const expenses = await listMonthExpenses(db, ledgerId, '2026-11');
     expect(expenses).toHaveLength(1);
@@ -69,6 +69,8 @@ describe('addRecurring', () => {
       amount: 2000,
       date: '2026-11-28',
       recurringId: recurring.id,
+      subcategoryId: null,
+      note: 'ChatGPT',
     });
   });
 
@@ -87,7 +89,7 @@ describe('addRecurring', () => {
     const dining = (await getLedgerView(db, ledger!.id))!.categories.find((c) => c.category.name === 'Dining')!;
     const club = await addRecurring(
       db,
-      { ...(await chatGptMonthly('2026-11-01')), name: 'Supper club', kind: 'bill', ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: null },
+      { ...(await chatGptMonthly('2026-11-01')), name: 'Supper club', kind: 'bill', ledgerCategoryId: dining.ledgerCategory.id },
       '2026-11-28',
       now,
     );
@@ -118,7 +120,7 @@ describe('addRecurring', () => {
     const rule = await addRecurring(db, await chatGptMonthly('2026-09-01'), '2026-11-28', now);
     const [ledger] = await listLedgers(db);
     const dining = (await getLedgerView(db, ledger!.id))!.categories.find((c) => c.category.name === 'Dining')!;
-    const next = { ...(await chatGptMonthly('2026-12-01')), ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: null };
+    const next = { ...(await chatGptMonthly('2026-12-01')), ledgerCategoryId: dining.ledgerCategory.id };
 
     await updateRecurring(db, rule.id, next, '2026-11-28', now);
     let past = await db.expenses.where('recurringId').equals(rule.id).toArray();

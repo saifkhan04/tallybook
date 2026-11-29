@@ -46,7 +46,6 @@ export interface Recurring extends SyncFields {
   /** Bill or subscription, chosen for each payment. */
   kind: RecurringKind;
   ledgerCategoryId: Id;
-  subcategoryId: Id | null;
   amount: Pence;
   every: RecurringEvery;
   /** The first payment's date; later ones fall on the same day of the month (or year). */
@@ -59,7 +58,7 @@ export interface Recurring extends SyncFields {
 /** A new recurring payment as entered. */
 export type NewRecurring = Pick<
   Recurring,
-  'name' | 'kind' | 'ledgerCategoryId' | 'subcategoryId' | 'amount' | 'every' | 'startDate' | 'endDate'
+  'name' | 'kind' | 'ledgerCategoryId' | 'amount' | 'every' | 'startDate' | 'endDate'
 >;
 
 export type RecurringProblem = ExpenseProblem | 'end-before-start' | 'name-missing' | 'name-too-long';
@@ -68,7 +67,7 @@ export type RecurringProblem = ExpenseProblem | 'end-before-start' | 'name-missi
 export const cleanRecurringName = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 export function validateRecurring(recurring: NewRecurring): RecurringProblem[] {
-  const problems: RecurringProblem[] = validateExpense({ ...recurring, note: null, date: recurring.startDate });
+  const problems: RecurringProblem[] = validateExpense({ ...recurring, subcategoryId: null, note: null, date: recurring.startDate });
   const name = cleanRecurringName(recurring.name);
   if (name === '') problems.push('name-missing');
   else if (name.length > MAX_RECURRING_NAME_LENGTH) problems.push('name-too-long');

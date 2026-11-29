@@ -183,13 +183,15 @@ it('upgrades a version 8 backup: payments get names, and Bills and Subscriptions
     ['Apps & services', false],
     ['Home & utilities', false],
   ]);
-  expect(result.backup.tables.recurring[0]).toMatchObject({ name: 'iCloud', kind: 'subscription', subcategoryId: 's1' });
+  expect(result.backup.tables.recurring[0]).toMatchObject({ name: 'iCloud', kind: 'subscription' });
   expect('note' in result.backup.tables.recurring[0]!).toBe(false);
+  expect('subcategoryId' in result.backup.tables.recurring[0]!).toBe(false);
+  expect(result.backup.tables.expenses[0]!.subcategoryId).toBe('s1');
 });
 
 it('refuses a backup whose payment has no name or an unknown frequency', () => {
   const original = sample();
-  const payment = { id: 'r1', ledgerCategoryId: 'lc1', subcategoryId: null, amount: 299, kind: 'subscription', every: 'month', startDate: '2026-01-26', endDate: null, paused: false, ...sync };
+  const payment = { id: 'r1', ledgerCategoryId: 'lc1', amount: 299, kind: 'subscription', every: 'month', startDate: '2026-01-26', endDate: null, paused: false, ...sync };
   expect(problem({ ...original, tables: { ...original.tables, recurring: [{ ...payment }] } })).toBe('damaged');
   expect(problem({ ...original, tables: { ...original.tables, recurring: [{ ...payment, name: 'iCloud', every: 'fortnight' }] } })).toBe('damaged');
   expect(parse({ ...original, tables: { ...original.tables, recurring: [{ ...payment, name: 'iCloud', every: '6-months' }] } }).ok).toBe(true);

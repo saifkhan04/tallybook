@@ -140,7 +140,7 @@ describe('taking a category out of a ledger', () => {
     const subs = await inLedger('Everyday', 'Apps & services');
     const rule = await addRecurring(
       db,
-      { ledgerCategoryId: subs.ledgerCategory.id, subcategoryId: null, amount: 999, name: 'Sample', kind: 'subscription', every: 'month', startDate: '2026-12-01', endDate: null },
+      { ledgerCategoryId: subs.ledgerCategory.id, amount: 999, name: 'Sample', kind: 'subscription', every: 'month', startDate: '2026-12-01', endDate: null },
       today,
       now,
     );
@@ -258,7 +258,7 @@ describe('switcher visibility', () => {
     const [everyday, life, shopping, travel] = await listLedgers(db);
     for (const l of [life!, shopping!, travel!]) await setLedgerHidden(db, l.id, true, now);
     const bills = await inLedger('Everyday', 'Home & utilities');
-    await addRecurring(db, { ledgerCategoryId: bills.ledgerCategory.id, subcategoryId: null, amount: 999, name: 'Sample', kind: 'subscription', every: 'month', startDate: '2026-12-01', endDate: null }, today, now);
+    await addRecurring(db, { ledgerCategoryId: bills.ledgerCategory.id, amount: 999, name: 'Sample', kind: 'subscription', every: 'month', startDate: '2026-12-01', endDate: null }, today, now);
     expect(await refusal(archiveLedger(db, everyday!.id, today, changed))).toMatchObject({ problem: 'recurring-running' });
     expect(await refusal(deleteLedger(db, everyday!.id, changed))).toMatchObject({ problem: 'in-use' });
     expect((await listLedgers(db)).filter((l) => !l.hidden).map((l) => l.id)).toEqual([everyday!.id]);

@@ -249,7 +249,7 @@ export async function convertBudget(
     endDate: IsoDate | null;
     payments: Payment[];
   }) => {
-    const { ledgerCategoryId, subcategoryId } = resolve(input.target);
+    const { ledgerCategoryId } = resolve({ ...input.target, subcategory: null });
     const payments = [...input.payments].sort((a, b) => a.date.localeCompare(b.date));
     const last = payments.at(-1);
     const rule: Recurring = {
@@ -257,7 +257,6 @@ export async function convertBudget(
       name: input.name,
       kind: input.kind,
       ledgerCategoryId,
-      subcategoryId,
       amount: last?.amount ?? 0,
       every: input.every,
       startDate: input.startDate,
@@ -285,7 +284,7 @@ export async function convertBudget(
       expenses.push({
         id,
         ledgerCategoryId,
-        subcategoryId,
+        subcategoryId: null,
         amount: payment.amount,
         date: payment.date,
         // Its own note, else the payment's name, as the catch-up gives the payments it adds.
@@ -299,7 +298,7 @@ export async function convertBudget(
       expenses.push({
         id: recurringExpenseId(rule.id, date),
         ledgerCategoryId,
-        subcategoryId,
+        subcategoryId: null,
         amount: rule.amount,
         date,
         note: rule.name,

@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useState } from 'react';
+import type { BreakdownMode } from '../domain/categoryBreakdown.ts';
 import { BackupScreen } from '../features/backup/BackupScreen.tsx';
 import { BUDGET_SHEET_TITLE_ID, BudgetSheet } from '../features/budgets/BudgetSheet.tsx';
 import { CategoryDetailScreen } from '../features/category-detail/CategoryDetailScreen.tsx';
@@ -72,6 +73,7 @@ export default function App() {
   const [transactions, setTransactions] = useState<{ homeLedgerId: Id; choice: TransactionsChoice } | null>(null);
   // Reports' ledger and year, kept the same way.
   const [reports, setReports] = useState<{ homeLedgerId: Id; choice: ReportsChoice } | null>(null);
+  const [breakdownMode, setBreakdownMode] = useState<BreakdownMode>('items');
   const [ready, setReady] = useState(false);
   const [quickAdd, setQuickAdd] = useState<QuickAddState>({
     open: false,
@@ -252,6 +254,8 @@ export default function App() {
       )}
       {screen.name === 'category' && (
         <CategoryDetailScreen
+          breakdownMode={breakdownMode}
+          onBreakdownMode={setBreakdownMode}
           ledgerCategoryId={screen.ledgerCategoryId}
           period={screen.period}
           today={today}

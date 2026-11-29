@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { addExpense, deleteExpense, updateExpense } from '../../data/expenses.ts';
 import { getLedgerView, listLedgers } from '../../data/ledgers.ts';
@@ -80,7 +80,7 @@ const KINDS: readonly RecurringKind[] = ['bill', 'subscription'];
  * Given an expense in `editing`, the same sheet edits or deletes it instead.
  *
  * It's also where bills and subscriptions are set up and edited, in the same
- * layout: a name instead of the note, Bill or Subscription, and how often it
+ * sheet: name first, amount, Bill or Subscription, ledger, category and how often it
  * repeats, from its first (or next) payment.
  */
 export function QuickAddSheet({
@@ -98,23 +98,26 @@ export function QuickAddSheet({
   const forPayment = rec !== undefined || newPayment !== undefined;
   const db = getDatabase();
   const [ledgerId, setLedgerId] = useState<Id>(initialLedgerId);
-  const ledgers = useLiveQuery(() => listLedgers(db), [db]);
-  const view = useLiveQuery(() => getLedgerView(db, ledgerId), [db, ledgerId]);
-  // The payment that added the expense being edited, if it's still there.
-  const source = useLiveQuery(
-    async () => (editing?.recurringId ? await db.recurring.get(editing.recurringId) : undefined),
-    [db, editing?.recurringId],
-  );
+  const data = useLiveQuery(async () => {
+    const [ledgers, view, source] = await Promise.all([
+      listLedgers(db),
+      getLedgerView(db, ledgerId),
+      editing?.recurringId ? db.recurring.get(editing.recurringId) : undefined,
+    ]);
+    return { ledgers, view, source };
+  }, [db, ledgerId, editing?.recurringId]);
+  const { ledgers, view, source } = data ?? {};
 
   const existing = editing ?? rec;
   const [amountText, setAmountText] = useState(existing ? typedFromPence(existing.amount) : '');
   const [ledgerCategoryId, setLedgerCategoryId] = useState<Id | null>(
     existing?.ledgerCategoryId ?? newPayment?.ledgerCategoryId ?? null,
   );
-  const [subcategoryId, setSubcategoryId] = useState<Id | null>(existing?.subcategoryId ?? null);
+  const [subcategoryId, setSubcategoryId] = useState<Id | null>(editing?.subcategoryId ?? null);
   const [date, setDate] = useState<IsoDate>(editing?.date ?? editingRecurring?.nextDate ?? today);
   const [note, setNote] = useState(editing?.note ?? '');
   const [name, setName] = useState(rec?.name ?? '');
+  const [field, setField] = useState<'amount' | 'name' | 'note'>('amount');
   const [kind, setKind] = useState<RecurringKind>(rec?.kind ?? 'subscription');
   // Repeats yearly by default in a yearly ledger (an annual subscription in Life), monthly otherwise.
   const [everyChosen, setEvery] = useState<RecurringEvery | null>(rec?.every ?? null);
@@ -140,7 +143,7 @@ export function QuickAddSheet({
   // space, like picking a category and then a subcategory. "Back" shows the grid.
   const [picking, setPicking] = useState(!existing && !newPayment?.ledgerCategoryId);
   const hasSubcategories = selected !== undefined && selected.subcategories.length > 0;
-  const showGrid = picking || !hasSubcategories;
+  const showGrid = forPayment || picking || !hasSubcategories;
 
   const chooseCategory = (id: Id, alreadyChosen: boolean) => {
     setLedgerCategoryId(id);
@@ -158,35 +161,54 @@ export function QuickAddSheet({
     setPicking(true);
   };
 
-  const press = (key: KeypadKey) => setAmountText((text) => pressKey(text, key));
+  const focusAmount = useCallback(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setField('amount');
+  }, []);
+  const textKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' || event.key === 'Escape') {
+      event.preventDefault();
+      focusAmount();
+    }
+  };
+  const press = useCallback((key: KeypadKey) => {
+    focusAmount();
+    setAmountText((text) => pressKey(text, key));
+  }, [focusAmount]);
 
-  // Lets a hardware keyboard type the amount, for testing on a computer.
+  // Hardware keyboards follow the same active field as the on-screen keyboard.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement) return;
-      if (TYPED_KEYS.has(event.key)) press(event.key as KeypadKey);
-      else if (event.key === 'Backspace') press('delete');
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+      if (field !== 'amount') return;
+      if (TYPED_KEYS.has(event.key)) {
+        event.preventDefault();
+        press(event.key as KeypadKey);
+      } else if (event.key === 'Backspace') {
+        event.preventDefault();
+        press('delete');
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [field, press]);
 
   const save = async () => {
     if (!canSave || !selected) return;
     setSaving(true);
     setError(null);
     try {
-      const base = { ledgerCategoryId: selected.ledgerCategory.id, subcategoryId, amount };
+      const base = { ledgerCategoryId: selected.ledgerCategory.id, amount };
       const payment = { ...base, name, kind, every, startDate: date, endDate };
       if (editing) {
-        await updateExpense(db, editing.id, { ...base, note: cleanNote(note), date }, new Date());
+        await updateExpense(db, editing.id, { ...base, subcategoryId, note: cleanNote(note), date }, new Date());
       } else if (rec) {
         await updateRecurring(db, rec.id, payment, today, new Date(), { movePast: canMovePast && movePast });
       } else if (forPayment) {
         const saved = await addRecurring(db, payment, today, new Date());
         onSaved?.({ kind: 'recurring', id: saved.id, amount, name: saved.name });
       } else {
-        const saved = await addExpense(db, { ...base, note: cleanNote(note), date }, new Date());
+        const saved = await addExpense(db, { ...base, subcategoryId, note: cleanNote(note), date }, new Date());
         onSaved?.({ kind: 'expense', id: saved.id, amount, name: selected.category.name });
       }
       onClose();
@@ -218,45 +240,114 @@ export function QuickAddSheet({
     return amount > 0 ? `Add${what}${money} ${everyAdverb(every)}` : 'Add';
   })();
 
+  const ledgerPicker = view && (
+    <label className={styles.ledgerRow}>
+      <span className={styles.ledgerPill} aria-hidden="true">
+        <Icon name="wallet" size={20} />
+        <span className={styles.ledgerLabel}>Ledger</span>
+        <strong>{view.ledger.name}</strong>
+        <span className={styles.ledgerLabel}>· {view.ledger.period === 'month' ? 'monthly' : 'yearly'}</span>
+        <Icon name="chevron-down" size={14} strokeWidth={2.5} />
+      </span>
+      <select
+        aria-label="Ledger"
+        className={styles.ledgerSelect}
+        value={ledgerId}
+        onChange={(event) => {
+          event.target.blur();
+          chooseLedger(event.target.value);
+        }}
+      >
+        {ledgers?.map((ledger) => (
+          <option key={ledger.id} value={ledger.id}>{ledger.name}</option>
+        ))}
+      </select>
+    </label>
+  );
+
+  const dateChip = (
+    <label className={styles.dateButton}>
+      <Icon name="calendar" size={18} />
+      <span>{forPayment && date !== today ? formatShortDate(date).replace(/ \d{4}$/, '') : formatDay(date, today)}</span>
+      <span className={styles.visuallyHidden}>
+        {rec ? 'Next payment' : forPayment ? 'First payment' : 'Date'}
+      </span>
+      <input
+        type="date"
+        className={styles.dateInput}
+        value={date}
+        required
+        // A recurring payment's next payment can't be in the past: past payments are already added.
+        {...(rec ? { min: addDays(today, 1) } : {})}
+        onChange={(event) => {
+          if (isIsoDate(event.target.value)) setDate(event.target.value);
+        }}
+      />
+    </label>
+  );
+
   return (
-    <div className={styles.quickAdd}>
+    <div className={`${styles.quickAdd} ${forPayment ? styles.paymentMode : ''} ${lumpyInMonthly || canMovePast ? styles.paymentHints : ''}`}>
       <header className={styles.header} {...{ [SHEET_GRAB_ATTRIBUTE]: '' }}>
-        <button type="button" className={styles.cancel} onClick={onClose}>
+        <HapticButton wrapClassName={styles.cancelWrap} className={styles.cancel} onClick={onClose}>
           Cancel
-        </button>
+        </HapticButton>
         <h1 id={QUICK_ADD_TITLE_ID} className={styles.title}>
           {rec ? 'Edit payment' : forPayment ? 'New payment' : editing ? 'Edit expense' : 'Add expense'}
         </h1>
-        {view && (
-          <label className={styles.ledger}>
-            <span className={styles.ledgerPill} aria-hidden="true">
-              {view.ledger.name}
-              <Icon name="chevron-down" size={14} strokeWidth={2.5} />
-            </span>
-            <select
-              aria-label="Ledger"
-              className={styles.ledgerSelect}
-              value={ledgerId}
-              onChange={(event) => {
-                // Let go of focus once a ledger is chosen, so the pill doesn't stay highlighted.
-                event.target.blur();
-                chooseLedger(event.target.value);
-              }}
-            >
-              {ledgers?.map((ledger) => (
-                <option key={ledger.id} value={ledger.id}>
-                  {ledger.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <HapticButton
+          wrapClassName={styles.saveHeaderWrap}
+          className={styles.saveHeader}
+          aria-label={saveLabel}
+          disabled={!canSave}
+          onClick={() => void save()}
+        >
+          {existing ? 'Save' : 'Add'}
+        </HapticButton>
       </header>
 
-      <p className={styles.amount} aria-live="polite" aria-label={`Amount: ${displayTypedAmount(amountText)}`}>
-        <span className={amountText === '' ? styles.amountEmpty : undefined}>{displayTypedAmount(amountText)}</span>
-        <span className={styles.caret} aria-hidden="true" />
-      </p>
+      {forPayment && (
+        <div role="radiogroup" aria-label="Type" className={styles.kinds}>
+          {KINDS.map((option) => (
+            <HapticButton
+              key={option}
+              role="radio"
+              aria-checked={kind === option}
+              className={`${styles.kind} ${kind === option ? styles.kindOn : ''}`}
+              onClick={() => setKind(option)}
+            >
+              {KIND_LABELS[option]}
+            </HapticButton>
+          ))}
+        </div>
+      )}
+
+      {forPayment && (
+        <label className={styles.paymentName}>
+          <span className={styles.fieldLabel}>Name</span>
+          <input
+            type="text"
+            placeholder="Name, e.g. Netflix or Rent"
+            value={name}
+            required
+            maxLength={MAX_RECURRING_NAME_LENGTH}
+            autoComplete="off"
+            enterKeyHint="done"
+            onFocus={() => setField('name')}
+            onBlur={() => setField('amount')}
+            onKeyDown={textKeyDown}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+      )}
+
+      <div className={styles.amountField}>
+        <span className={styles.fieldLabel}>Amount</span>
+        <HapticButton className={styles.amount} aria-label={`Amount: ${displayTypedAmount(amountText)}`} onClick={focusAmount}>
+          <span aria-live="polite" className={amountText === '' ? styles.amountEmpty : undefined}>{displayTypedAmount(amountText)}</span>
+          {field === 'amount' && <span className={styles.caret} aria-hidden="true" />}
+        </HapticButton>
+      </div>
       {rec && (
         <p className={styles.editNote}>
           <Icon name="repeat" size={14} />
@@ -276,21 +367,9 @@ export function QuickAddSheet({
         </HapticButton>
       )}
 
-      {forPayment && (
-        <div role="radiogroup" aria-label="Type" className={styles.kinds}>
-          {KINDS.map((option) => (
-            <HapticButton
-              key={option}
-              role="radio"
-              aria-checked={kind === option}
-              className={`${styles.kind} ${kind === option ? styles.kindOn : ''}`}
-              onClick={() => setKind(option)}
-            >
-              {KIND_LABELS[option]}
-            </HapticButton>
-          ))}
-        </div>
-      )}
+
+
+      {ledgerPicker}
 
       <AutoHeight>
         {showGrid ? (
@@ -305,7 +384,7 @@ export function QuickAddSheet({
                   style={categoryStyle(category.colour)}
                   onClick={() => chooseCategory(ledgerCategory.id, on)}
                 >
-                  <CategoryIcon icon={category.icon} colour={category.colour} />
+                  <CategoryIcon icon={category.icon} colour={category.colour} size="small" />
                   <span className={styles.tileName}>{category.name}</span>
                 </HapticButton>
               );
@@ -351,54 +430,34 @@ export function QuickAddSheet({
         )}
       </AutoHeight>
 
-      <div className={styles.row}>
-        <label className={styles.dateButton}>
-          <Icon name="calendar" size={18} />
-          <span>{formatDay(date, today)}</span>
-          <span className={styles.visuallyHidden}>
-            {rec ? 'Next payment' : forPayment ? 'First payment' : 'Date'}
-          </span>
-          <input
-            type="date"
-            className={styles.dateInput}
-            value={date}
-            required
-            // A recurring payment's next payment can't be in the past: past payments are already added.
-            {...(rec ? { min: addDays(today, 1) } : {})}
-            onChange={(event) => {
-              if (isIsoDate(event.target.value)) setDate(event.target.value);
-            }}
-          />
-        </label>
-        <label className={styles.note}>
-          <Icon name="pencil" size={16} />
-          <span className={styles.visuallyHidden}>{forPayment ? 'Name' : 'Note'}</span>
-          {forPayment ? (
-            <input
-              type="text"
-              placeholder="Name, e.g. Netflix"
-              value={name}
-              maxLength={MAX_RECURRING_NAME_LENGTH}
-              autoComplete="off"
-              enterKeyHint="done"
-              onChange={(event) => setName(event.target.value)}
-            />
-          ) : (
-            <input
-              type="text"
-              placeholder="Note"
-              value={note}
-              maxLength={MAX_NOTE_LENGTH}
-              enterKeyHint="done"
-              onChange={(event) => setNote(event.target.value)}
-            />
-          )}
-        </label>
-      </div>
+      {!forPayment && (
+        <div className={styles.row}>
+          {dateChip}
+          <label className={styles.note}>
+            <Icon name="pencil" size={16} />
+            <span className={styles.noteField}>
+              <span className={styles.fieldLabel}>Note</span>
+              <input
+                type="text"
+                placeholder="Optional"
+                value={note}
+                maxLength={MAX_NOTE_LENGTH}
+                enterKeyHint="done"
+                onFocus={() => setField('note')}
+                onBlur={() => setField('amount')}
+                onKeyDown={textKeyDown}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </span>
+          </label>
+
+        </div>
+      )}
 
       {forPayment && (
         <div className={styles.repeatPanel}>
           <div className={styles.repeatControls}>
+            {dateChip}
             <label className={`${styles.endsButton} ${styles.everyButton}`}>
               <Icon name="repeat" size={16} />
               <strong>{describeEvery(every)}</strong>
@@ -422,7 +481,6 @@ export function QuickAddSheet({
             <label className={styles.endsButton}>
               <span className={styles.endsLabel}>Ends</span>
               <strong>{endDate === null ? 'Never' : formatShortDate(endDate)}</strong>
-              <Icon name="chevron-down" size={14} strokeWidth={2.5} />
               <span className={styles.visuallyHidden}>End date</span>
               <input
                 type="date"
@@ -442,8 +500,7 @@ export function QuickAddSheet({
             <p className={styles.lumpWarning}>
               <Icon name="alert" size={14} />
               <span>
-                {view.ledger.name} is monthly, so each payment counts in full in the month it’s paid. Payments that
-                aren’t monthly usually go in a yearly ledger like Life.
+                {view.ledger.name} is monthly, so each payment counts in full when paid. Consider a yearly ledger.
               </span>
             </p>
           )}
@@ -460,35 +517,25 @@ export function QuickAddSheet({
       )}
 
       <div className={styles.bottom}>
-        <Keypad onPress={press} className={styles.keys} />
+        {field === 'amount' && <Keypad className={styles.keys} onPress={press} />}
+        {editing && field === 'amount' && (
+          <HapticButton
+            wrapClassName={styles.deleteWrap}
+            className={styles.delete}
+            aria-label="Delete expense"
+            disabled={saving}
+            onClick={() => void remove()}
+          >
+            <Icon name="trash" size={18} />
+            Delete expense
+          </HapticButton>
+        )}
 
         {error && (
           <p className={styles.error} role="alert">
             {error}
           </p>
         )}
-
-        <div className={styles.actions}>
-          {editing && (
-            <HapticButton
-              wrapClassName={styles.deleteWrap}
-              className={styles.delete}
-              aria-label="Delete expense"
-              disabled={saving}
-              onClick={() => void remove()}
-            >
-              <Icon name="trash" size={22} />
-            </HapticButton>
-          )}
-          <HapticButton
-            wrapClassName={styles.saveWrap}
-            className={styles.save}
-            disabled={!canSave}
-            onClick={() => void save()}
-          >
-            {saveLabel}
-          </HapticButton>
-        </div>
       </div>
     </div>
   );

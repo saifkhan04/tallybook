@@ -1,31 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { monthBars, monthsEnding, monthsOfYear, subcategorySplit } from './categoryStats.ts';
+import { monthBars, monthsEnding, monthsOfYear } from './categoryStats.ts';
 
 const spend = (subcategoryId: string | null, amount: number, date = '2026-11-10') => ({ subcategoryId, amount, date });
-
-describe('subcategorySplit', () => {
-  it('sorts by spending, puts no subcategory (or a removed one) last, and gives whole per cents', () => {
-    const split = subcategorySplit(
-      [spend('a', 5840), spend('b', 3250), spend(null, 350), spend('a', 0), spend('c', 2785), spend('gone', 100)],
-      [
-        { id: 'a', name: 'Delivery' },
-        { id: 'b', name: 'Takeaway' },
-        { id: 'c', name: 'Quick bites' },
-        { id: 'unused', name: 'Meal deals' },
-      ],
-    );
-    expect(split.map((s) => [s.name, s.spent, s.count, s.percent])).toEqual([
-      ['Delivery', 5840, 2, 47],
-      ['Takeaway', 3250, 1, 26],
-      ['Quick bites', 2785, 1, 23],
-      ['No subcategory', 450, 2, 4],
-    ]);
-  });
-
-  it('is empty with no spending', () => {
-    expect(subcategorySplit([], [{ id: 'a', name: 'Delivery' }])).toEqual([]);
-  });
-});
 
 describe('months for charts', () => {
   it('counts back across a year end', () => {

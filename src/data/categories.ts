@@ -2,7 +2,6 @@ import { periodKey } from '../domain/budget.ts';
 import { checkName, cleanName, type NameProblem } from '../domain/category.ts';
 import type { IsoDate } from '../domain/dates.ts';
 import type { Category, CategoryColour, Id, Ledger, Subcategory } from '../domain/model.ts';
-import { recurringStatus } from '../domain/recurring.ts';
 import { dropZeroBudgets, restoreBudgets, zeroBudgets, type BudgetSnapshot } from './budgets.ts';
 import type { TallyDatabase } from './db.ts';
 import { newId } from './ids.ts';
@@ -44,10 +43,7 @@ export interface CategoryEditView extends CategoryListItem {
   usage: { expenses: number; recurring: number };
 }
 
-/**
- * What a category is made of when created or edited. Whether it repeats isn't
- * editable: Bills and Subscriptions keep theirs, and new categories are one-off.
- */
+/** What a category is made of when created or edited. */
 export interface CategoryFields {
   name: string;
   icon: string;
@@ -344,56 +340,27 @@ export async function renameSubcategory(db: TallyDatabase, subcategoryId: Id, na
   });
 }
 
-/** What removing a subcategory changed, so Undo can put it back. */
-export interface RemovedSubcategory {
-  outcome: 'deleted' | 'archived';
-  /** Payments that used it and now have no subcategory. */
-  paymentIds: Id[];
-}
-
-/**
- * Removes a subcategory from the list. One that was never used is deleted;
- * one with expenses or recurring payments is kept out of sight, so past
- * expenses keep pointing at it (they show as No subcategory). Recurring
- * payments that still run stop using it: their next payments have no
- * subcategory.
- */
+/** Removes a subcategory from the picker, preserving its name for past expenses. */
 export async function removeSubcategory(
   db: TallyDatabase,
   subcategoryId: Id,
-  today: IsoDate,
   now: Date,
-): Promise<RemovedSubcategory> {
+): Promise<'deleted' | 'archived'> {
   const stamp = now.toISOString();
-  return db.transaction('rw', [db.subcategories, db.expenses, db.recurring], async () => {
-    const [expenses, recurring] = await Promise.all([db.expenses.toArray(), db.recurring.toArray()]);
-    const running = recurring.filter(
-      (r) => live(r) && r.subcategoryId === subcategoryId && recurringStatus(r, today) !== 'ended',
-    );
-    for (const r of running) await db.recurring.update(r.id, { subcategoryId: null, updatedAt: stamp });
-    const paymentIds = running.map((r) => r.id);
-    const used = [...expenses, ...recurring].some((row) => live(row) && row.subcategoryId === subcategoryId);
-    if (used) {
+  return db.transaction('rw', [db.subcategories, db.expenses], async () => {
+    const used = await db.expenses.filter((e) => live(e) && e.subcategoryId === subcategoryId).count();
+    if (used > 0) {
       await db.subcategories.update(subcategoryId, { archived: true, updatedAt: stamp });
-      return { outcome: 'archived', paymentIds };
+      return 'archived';
     }
     await db.subcategories.update(subcategoryId, { deletedAt: stamp, updatedAt: stamp });
-    return { outcome: 'deleted', paymentIds };
+    return 'deleted';
   });
 }
 
-/** Brings back a removed subcategory, deleted or not, for Undo, and the payments that used it. */
-export async function restoreSubcategory(
-  db: TallyDatabase,
-  subcategoryId: Id,
-  now: Date,
-  paymentIds: readonly Id[] = [],
-): Promise<void> {
-  const stamp = now.toISOString();
-  await db.transaction('rw', [db.subcategories, db.recurring], async () => {
-    await db.subcategories.update(subcategoryId, { archived: false, deletedAt: null, updatedAt: stamp });
-    for (const id of paymentIds) await db.recurring.update(id, { subcategoryId, updatedAt: stamp });
-  });
+/** Brings back a removed subcategory, deleted or archived, for Undo. */
+export async function restoreSubcategory(db: TallyDatabase, subcategoryId: Id, now: Date): Promise<void> {
+  await db.subcategories.update(subcategoryId, { archived: false, deletedAt: null, updatedAt: now.toISOString() });
 }
 
 /** Puts a category's subcategories in the given order. */

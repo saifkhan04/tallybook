@@ -16,7 +16,6 @@ import {
   type CategoryFields,
 } from '../../data/categories.ts';
 import { getDatabase } from '../../data/db.ts';
-import { paymentsUsingSubcategory } from '../../data/recurring.ts';
 import { describeNameProblem } from '../../domain/category.ts';
 import type { IsoDate } from '../../domain/dates.ts';
 import { CATEGORY_COLOURS, type Id, type Subcategory } from '../../domain/model.ts';
@@ -150,18 +149,8 @@ export function CategoryEditScreen({
   };
 
   const removeSub = async (sub: Subcategory) => {
-    // Payments still using it carry on without it: say which, and let it be called off.
-    const using = await paymentsUsingSubcategory(db, sub.id, today);
-    if (
-      using.length > 0 &&
-      !window.confirm(
-        `Remove ${sub.name}?\n\n${names(using)} ${using.length === 1 ? 'uses' : 'use'} it. Their next payments will have no subcategory. Past expenses keep it.`,
-      )
-    ) {
-      return;
-    }
-    const { paymentIds } = await removeSubcategory(db, sub.id, today, new Date());
-    onUndoable(`${sub.name} removed`, () => restoreSubcategory(db, sub.id, new Date(), paymentIds));
+    await removeSubcategory(db, sub.id, new Date());
+    onUndoable(`${sub.name} removed`, () => restoreSubcategory(db, sub.id, new Date()));
   };
 
   const addSub = async () => {
@@ -312,8 +301,7 @@ export function CategoryEditScreen({
       </div>
       {problemAt('subs')}
       <p className={styles.hint}>
-        Renaming a subcategory renames it on past expenses too. Removing one keeps its expenses; they show as No
-        subcategory.
+        Renaming a subcategory renames it on past expenses too. Removing one keeps its name on past expenses.
       </p>
 
       <div className={styles.sectionHead}>
@@ -321,7 +309,7 @@ export function CategoryEditScreen({
         {totalsText && <span className={styles.sectionNote}>{totalsText}</span>}
       </div>
       <div className={styles.card}>
-        {payments.map(({ recurring, subcategory, ledger, name }) => (
+        {payments.map(({ recurring, ledger, name }) => (
           <HapticButton
             key={recurring.id}
             wrapClassName={styles.rowWrap}
@@ -337,7 +325,6 @@ export function CategoryEditScreen({
                 {[
                   KIND_LABELS[recurring.kind],
                   ...(ledgers.length > 1 ? [ledger.name] : []),
-                  ...(subcategory ? [subcategory.name] : []),
                   recurring.paused ? 'Paused' : `${describeDay(recurring.every, recurring.startDate)}`,
                 ].join(' · ')}
               </span>

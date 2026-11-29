@@ -157,6 +157,8 @@ it('upgrades version 8 so each payment has its own name and Bills and Subscripti
       { ...rule, id: 'r-sub', ledgerCategoryId: 'lc-subs', subcategoryId: 'netflix', note: null },
       { ...rule, id: 'r-bare', ledgerCategoryId: 'lc-subs', note: null },
     ]);
+    await old.table('expenses').add({ id: 'paid', ledgerCategoryId: 'lc-subs', subcategoryId: 'netflix', amount: 1000,
+      date: '2026-10-01', note: 'Past payment', recurringId: 'r-sub', ...sync });
     old.close();
     await upgraded.open();
     expect(upgraded.verno).toBe(9);
@@ -171,10 +173,11 @@ it('upgrades version 8 so each payment has its own name and Bills and Subscripti
 
     const payments = Object.fromEntries((await upgraded.recurring.toArray()).map((r) => [r.id, r]));
     expect(payments['r-note']).toMatchObject({ name: 'Rent', kind: 'bill' });
-    expect(payments['r-sub']).toMatchObject({ name: 'Netflix', subcategoryId: 'netflix', kind: 'subscription' });
+    expect(payments['r-sub']).toMatchObject({ name: 'Netflix', kind: 'subscription' });
     // No note or subcategory: named after its category as it was.
     expect(payments['r-bare']!.name).toBe('Subscriptions');
-    expect(Object.values(payments).some((r) => 'note' in r)).toBe(false);
+    expect(Object.values(payments).some((r) => 'note' in r || 'subcategoryId' in r)).toBe(false);
+    expect((await upgraded.expenses.get('paid'))!.subcategoryId).toBe('netflix');
   } finally {
     old.close();
     await upgraded.delete();

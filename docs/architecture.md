@@ -29,9 +29,9 @@ These are the words used in code, the database and the UI.
 - **Periods are calendar periods.** Months start on the 1st and years on 1 January. Nothing carries over from one period to the next.
 - **Budgets never rewrite history.** Each budget row has a `startsFrom` period. A period is judged against the latest budget that started on or before it. Changing a budget applies from this period or the next one, never earlier.
 - **Moving a category to another ledger** asks whether past expenses move too. If they do, those expenses are re-pointed to the new ledger. If not, only expenses from now on go there.
-- **Bills and subscriptions belong to payments, not categories.** Each recurring payment has its own name and type (**Bill** or **Subscription**) and can sit in any category, with an optional subcategory. They're set up in Settings › Recurring payments or on a category's page, in the quick add layout; quick add itself only records spending that happened. "Bill(s)" and "Subscription(s)" can't be used as names for categories, subcategories or ledgers.
+- **Bills and subscriptions belong to payments, not categories.** Each recurring payment has its own name and type (**Bill** or **Subscription**) and sits in a ledger category, with no subcategory. Expenses it adds have no subcategory and carry its name as their note. They're set up in Settings › Recurring payments or on a category's page, in the quick add layout; quick add itself only records spending that happened. "Bill(s)" and "Subscription(s)" can't be used as names for categories, subcategories or ledgers.
 - **A payment that isn't monthly can go in a monthly ledger**, but the editor and the Move category sheet warn that each payment counts in full in its month.
-- **Removing or archiving what a payment uses says so first.** Removing a subcategory takes it off the payments still running (their past expenses keep it). Archiving a category, or taking it out of a ledger, ends its running payments. Undo puts both back.
+- **Archiving a category or taking it out of a ledger says so first** and ends its running payments. Undo restores them. Removing a subcategory affects only the expense picker; past expenses keep its name.
 - **Recurring payments are added at the start of their day.** A monthly payment due on the 29th, 30th or 31st falls on the last day of shorter months.
 
 ## Tech stack
@@ -90,8 +90,7 @@ Budget          id, ledgerCategoryId, startsFrom ('2026-12' or '2026'), amount
 Expense         id, ledgerCategoryId, subcategoryId?, amount, date, note?,
                 recurringId?
 Recurring       id, name, kind ('bill' | 'subscription'), ledgerCategoryId,
-                subcategoryId?, amount,
-                every ('month' | '3-months' | '6-months' | 'year'),
+                amount, every ('month' | '3-months' | '6-months' | 'year'),
                 startDate, endDate?, paused
 ```
 
@@ -129,6 +128,19 @@ Recurring       id, name, kind ('bill' | 'subscription'), ledgerCategoryId,
 - **Schema changes are numbered Dexie versions** with an upgrade function each. Upgrades are tested against a database created by the previous version.
 - **Small per-device settings** (theme, last ledger opened) live in `localStorage`. They don't sync.
 
+## Quick entry and category breakdown
+
+Expense quick add and the payment editor share a sheet with Cancel and Add/Save in its header. Both have a full-width ledger row above the four-column category grid. When editing an expense, Delete expense is a separate red action below the number pad. Expense entry keeps its optional subcategory step; payment entry keeps the grid visible and never offers subcategories. A payment's Bill/Subscription switch comes before Name; Name and Amount have left-hand labels, matching typography and a thin divider.
+
+Selecting Name or Note opens the phone's normal text keyboard and hides Tally's numeric keypad. Done or tapping Amount dismisses the phone keyboard and restores the number pad; the amount cursor appears only while entering numbers. Document scrolling remains enabled.
+
+Category detail's **Breakdown** has two views, remembered only while the app is open:
+
+- **Items:** each bill/subscription and each subcategory, plus No subcategory, ordered by the expenses' actual spending in the selected period. A payment takes precedence over an expense's old subcategory.
+- **Type:** Bills, Subscriptions and Other spending, with totals from those same expenses. Unpaid schedules contribute nothing.
+
+Both views show a stacked bar and percentages. Tapping a row shows its expenses below. Archived or removed subcategories and old schedules are loaded for historical names, including schedules replaced by an edit. The screen loads all tables in one live query; the grouping is pure domain logic. Home and Reports retain their existing summaries.
+
 ## Recurring payments
 
 On start-up and whenever the app comes back to the foreground, a catch-up step:
@@ -136,7 +148,7 @@ On start-up and whenever the app comes back to the foreground, a catch-up step:
 1. Works out, in `domain`, every due date from the payment's start up to today (and never after its end date) for each active recurring payment.
 2. Creates the expenses whose predictable IDs aren't saved yet. An expense that was deleted still exists as a deleted row, so it isn't added again.
 
-Because of the predictable IDs, the catch-up can run any number of times, on any device, without adding duplicates. Pausing or ending a payment stops future dates and leaves past expenses alone. Editing one changes future expenses only.
+Because of the predictable IDs, the catch-up can run any number of times, on any device, without adding duplicates. Pausing or ending a payment stops future dates and leaves past expenses alone. Editing one changes future expenses only, unless the user also chooses to move its past expenses when changing category. Schema v9 derives legacy payment names before dropping their subcategory IDs; expense subcategory IDs are preserved. Database and backup upgrades use the same transformation.
 
 ## Sync
 

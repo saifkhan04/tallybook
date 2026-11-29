@@ -1,10 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { listLedgerBudgets } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { firstCategoryExpenseDate, listCategoryExpenses } from '../../data/expenses.ts';
 import { getLedgerCategory } from '../../data/ledgers.ts';
-import { listRecurring } from '../../data/recurring.ts';
 import {
   budgetInForce,
   nextPeriodKey,
@@ -13,7 +12,8 @@ import {
   progress,
   type PeriodKey,
 } from '../../domain/budget.ts';
-import { monthBars, monthsEnding, monthsOfYear, subcategorySplit } from '../../domain/categoryStats.ts';
+import { monthBars, monthsEnding, monthsOfYear } from '../../domain/categoryStats.ts';
+import { categoryBreakdown, type BreakdownMode, type BreakdownShare } from '../../domain/categoryBreakdown.ts';
 import { formatDay, monthOf, type IsoDate } from '../../domain/dates.ts';
 import { describeExpense, groupByDay } from '../../domain/expense.ts';
 import type { Expense, Id } from '../../domain/model.ts';
@@ -40,6 +40,8 @@ export interface CategoryDetailScreenProps {
   onDeleteExpense: (expense: Expense) => void;
   /** Opens Transactions filtered to this ledger, period and category. */
   onSeeAll: (ledgerId: Id, period: PeriodKey, categoryId: Id) => void;
+  breakdownMode: BreakdownMode;
+  onBreakdownMode: (mode: BreakdownMode) => void;
 }
 
 /** How many of the period's expenses the page lists; Transactions has the rest. */
@@ -63,8 +65,11 @@ export function CategoryDetailScreen({
   onEditExpense,
   onDeleteExpense,
   onSeeAll,
+  breakdownMode,
+  onBreakdownMode,
 }: CategoryDetailScreenProps) {
   const db = getDatabase();
+  const [picked, setPicked] = useState<{ context: string; id: string } | null>(null);
   // Everything comes from one query, so changing month swaps it all at once.
   const data = useLiveQuery(async () => {
     const detail = await getLedgerCategory(db, ledgerCategoryId);
@@ -77,17 +82,18 @@ export function CategoryDetailScreen({
     // From the start of the chart (and last year, for a yearly ledger) to the end of the period.
     const first = ledgerPeriod === 'month' ? `${months[0]}-01` : `${previousPeriodKey('year', key)}-01-01`;
     const last = periodOfKey(ledgerPeriod, key).last;
-    const [expenses, budgets, recurring, firstDate] = await Promise.all([
+    const [expenses, budgets, recurring, firstDate, allSubcategories] = await Promise.all([
       listCategoryExpenses(db, ledgerCategoryId, first, last),
       listLedgerBudgets(db, detail.ledger.id),
-      listRecurring(db),
+      db.recurring.toArray(),
       firstCategoryExpenseDate(db, ledgerCategoryId),
+      db.subcategories.where('categoryId').equals(detail.category.id).toArray(),
     ]);
     const ownBudgets = budgets.filter((b) => b.ledgerCategoryId === ledgerCategoryId);
     const starts = [currentKey, ...ownBudgets.map((b) => b.startsFrom)];
     if (firstDate) starts.push(periodKey(ledgerPeriod, firstDate));
     const earliestKey = starts.reduce((min, k) => (k < min ? k : min));
-    return { detail, key, currentKey, earliestKey, months, expenses, budgets: ownBudgets, recurring };
+    return { detail, key, currentKey, earliestKey, months, expenses, budgets: ownBudgets, recurring, allSubcategories };
   }, [db, ledgerCategoryId, period, today]);
 
   if (data === undefined) return null;
@@ -100,8 +106,8 @@ export function CategoryDetailScreen({
     );
   }
 
-  const { detail, key, currentKey, earliestKey, months, expenses, budgets, recurring } = data;
-  const { ledger, category, subcategories } = detail;
+  const { detail, key, currentKey, earliestKey, months, expenses, budgets, recurring, allSubcategories } = data;
+  const { ledger, category } = detail;
   const ledgerPeriod = ledger.period;
   const unit = ledgerPeriod === 'month' ? 'month' : 'year';
   const isCurrent = key === currentKey;
@@ -115,7 +121,10 @@ export function CategoryDetailScreen({
   const spent = sumPence(inPeriod.map((e) => e.amount));
   const budget = budgetInForce(budgets, ledgerCategoryId, key);
   const state = budget > 0 ? progress(ledgerPeriod, key, budget, spent, today) : null;
-  const split = subcategorySplit(inPeriod, subcategories);
+  const split = categoryBreakdown(inPeriod, allSubcategories, recurring)[breakdownMode];
+  const context = `${ledgerCategoryId}/${key}/${breakdownMode}`;
+  const pickedShare = picked?.context === context ? split.find((share) => share.id === picked.id) : undefined;
+  const shownExpenses = pickedShare ? inPeriod.filter((e) => pickedShare.expenseIds.includes(e.id)) : inPeriod;
   const bars = monthBars(
     expenses.filter((e) => e.date >= `${months[0]}-01`),
     months,
@@ -202,46 +211,52 @@ export function CategoryDetailScreen({
           </p>
         </section>
 
-        {subcategories.length > 0 && (
-          <section className={styles.section} aria-labelledby="by-subcategory">
-            <h2 id="by-subcategory" className={styles.sectionTitle}>
-              By subcategory
-            </h2>
-            <div className={styles.card}>
-              {split.length === 0 ? (
-                <p className={styles.nothing}>Nothing spent in {range.label}.</p>
-              ) : (
-                <>
-                  <div className={styles.split} role="img" aria-label={`Split of ${formatPence(spent)} by subcategory, listed below`}>
-                    {split.map((share, index) => (
-                      <span
-                        key={share.id ?? 'none'}
-                        style={{ flexGrow: share.spent, background: shade(share.id === null, index) }}
-                      />
-                    ))}
-                  </div>
-                  <ul className={styles.splitList}>
-                    {split.map((share, index) => (
-                      <li key={share.id ?? 'none'} className={styles.splitRow}>
-                        <span className={styles.swatch} style={{ background: shade(share.id === null, index) }} />
-                        <span className={styles.splitText}>
-                          <span className={styles.splitName}>{share.name}</span>
-                          <span className={styles.splitCount}>
-                            {share.count === 1 ? '1 expense' : `${share.count} expenses`}
-                          </span>
-                        </span>
-                        <span className={styles.splitAmounts}>
-                          <span className={styles.splitAmount}>{formatPence(share.spent)}</span>
-                          <span className={styles.splitCount}>{share.percent}%</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+        <section className={styles.section} aria-labelledby="breakdown">
+          <div className={styles.sectionHead}>
+            <h2 id="breakdown" className={styles.sectionTitle}>Breakdown</h2>
+            <div role="radiogroup" aria-label="Breakdown by" className={styles.modes}>
+              {(['items', 'type'] as const).map((mode) => (
+                <HapticButton key={mode} role="radio" aria-checked={breakdownMode === mode}
+                  className={`${styles.mode} ${breakdownMode === mode ? styles.modeOn : ''}`}
+                  onClick={() => { setPicked(null); onBreakdownMode(mode); }}>
+                  {mode === 'items' ? 'Items' : 'Type'}
+                </HapticButton>
+              ))}
             </div>
-          </section>
-        )}
+          </div>
+          <div className={styles.card}>
+            {split.length === 0 ? <p className={styles.nothing}>Nothing spent in {range.label}.</p> : <>
+              <div className={styles.split} role="img" aria-label={`Split of ${formatPence(spent)} by ${breakdownMode}, listed below`}>
+                {split.map((share, index) => (
+                  <span key={share.id} style={{ flexGrow: share.spent, background: shareColour(share, index) }} />
+                ))}
+              </div>
+              <ul className={styles.splitList}>
+                {split.map((share, index) => (
+                  <li key={share.id}>
+                    <HapticButton className={styles.splitRow} aria-pressed={pickedShare?.id === share.id}
+                      onClick={() => setPicked(pickedShare?.id === share.id ? null : { context, id: share.id })}>
+                      <span className={styles.shareIcon} style={{ color: shareColour(share, index), background: `color-mix(in srgb, ${shareColour(share, index)} 10%, var(--card))` }}>
+                        <Icon name={share.kind === 'bill' ? 'receipt' : share.kind === 'subscription' ? 'repeat' : share.kind === 'other' ? 'list' : 'circle'} size={18} />
+                      </span>
+                      <span className={styles.splitText}>
+                        <span className={styles.splitName}>{share.name}</span>
+                        <span className={styles.splitCount}>{share.detail}</span>
+                      </span>
+                      <span className={styles.splitAmounts}>
+                        <span className={styles.splitAmount}>{formatPence(share.spent)}</span>
+                        <span className={styles.splitCount}>{share.percent}%</span>
+                      </span>
+                    </HapticButton>
+                  </li>
+                ))}
+              </ul>
+            </>}
+          </div>
+          <p className={styles.hint}>{breakdownMode === 'items'
+            ? 'Subcategories and each bill or subscription, biggest first. Tap one to see its expenses below.'
+            : 'Bills and subscriptions are what their payments added this period; everything else is Other spending.'}</p>
+        </section>
 
         <section className={styles.section} aria-labelledby="by-month">
           <h2 id="by-month" className={styles.sectionTitle}>
@@ -254,8 +269,9 @@ export function CategoryDetailScreen({
 
         <section className={styles.section} aria-labelledby="expenses">
           <div className={styles.sectionHead}>
-            <h2 id="expenses" className={styles.sectionTitle}>Recent</h2>
-            {inPeriod.length > LATEST_COUNT && (
+            <h2 id="expenses" className={styles.sectionTitle}>{pickedShare ? pickedShare.name : 'Recent'}</h2>
+            {pickedShare && <HapticButton className={styles.seeAll} onClick={() => setPicked(null)}>All spending</HapticButton>}
+            {!pickedShare && inPeriod.length > LATEST_COUNT && (
               <HapticButton
                 wrapClassName={styles.seeAllWrap}
                 className={styles.seeAll}
@@ -267,20 +283,20 @@ export function CategoryDetailScreen({
               </HapticButton>
             )}
           </div>
-          {inPeriod.length === 0 ? (
+          {shownExpenses.length === 0 ? (
             <p className={`${styles.card} ${styles.nothing}`}>No expenses in {range.label}.</p>
           ) : (
             <ExpenseList
-              sections={groupByDay(inPeriod.slice(0, LATEST_COUNT)).map((day) => ({
+              sections={groupByDay(pickedShare ? shownExpenses : shownExpenses.slice(0, LATEST_COUNT)).map((day) => ({
                 key: day.date,
                 title: formatDay(day.date, today),
                 // The whole day's total, even when only some of its expenses are listed.
-                total: formatPence(sumPence(inPeriod.filter((e) => e.date === day.date).map((e) => e.amount))),
+                total: formatPence(sumPence(shownExpenses.filter((e) => e.date === day.date).map((e) => e.amount))),
                 rows: day.items.map((expense) => ({
                   id: expense.id,
                   ...describeExpense(expense, {
                     category: category.name,
-                    subcategory: subcategories.find((s) => s.id === expense.subcategoryId)?.name ?? null,
+                    subcategory: allSubcategories.find((s) => s.id === expense.subcategoryId)?.name ?? null,
                     repeats: expense.recurringId === null ? null : (recurringById.get(expense.recurringId)?.every ?? 'month'),
                     withoutCategory: true,
                   }),
@@ -307,9 +323,11 @@ export function CategoryDetailScreen({
   );
 }
 
-/** Shades of the category's colour for its subcategories, darkest first; grey for no subcategory. */
-function shade(none: boolean, index: number): string {
-  if (none) return 'var(--border)';
+/** Payment types keep their own colours; other items use shades of the category. */
+function shareColour(share: BreakdownShare, index: number): string {
+  if (share.kind === 'bill') return 'var(--accent)';
+  if (share.kind === 'subscription') return 'var(--cat-violet-ink)';
+  if (share.kind === 'none') return 'var(--text-2)';
   return `color-mix(in srgb, var(--ink) ${Math.max(100 - index * 16, 30)}%, var(--card))`;
 }
 
