@@ -70,6 +70,35 @@ it('closes quick add on Cancel without saving', async () => {
   expect(await getDatabase().expenses.count()).toBe(0);
 });
 
+it('adds a new category from quick add, picks it there and keeps the amount', async () => {
+  const db = getDatabase();
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+  const quickAdd = within(await screen.findByRole('dialog', { name: 'Add expense' }));
+  for (const key of ['1', '2']) fireEvent.click(quickAdd.getByRole('button', { name: key }));
+  fireEvent.click(await quickAdd.findByRole('button', { name: 'New category' }));
+
+  const sheet = within(await screen.findByRole('dialog', { name: 'New category' }));
+  fireEvent.change(sheet.getByLabelText('Name'), { target: { value: 'Pets' } });
+  expect((await sheet.findByRole('button', { name: /Everyday/ })).getAttribute('aria-pressed')).toBe('true');
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: 'Add category' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New category' })).toBeNull());
+
+  // Still in quick add, with Pets picked and the amount kept.
+  expect(window.location.pathname).toBe('/');
+  await waitFor(() => expect(quickAdd.getByRole('button', { name: /Pets/ }).getAttribute('aria-pressed')).toBe('true'));
+  const save = quickAdd.getByRole('button', { name: 'Add £12.00' });
+  await act(async () => {
+    fireEvent.click(save);
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const pets = (await db.categories.toArray()).find((c) => c.name === 'Pets')!;
+  const [expense] = await db.expenses.toArray();
+  expect((await db.ledgerCategories.get(expense!.ledgerCategoryId))?.categoryId).toBe(pets.id);
+});
+
 it('uses the phone keyboard for notes and returns to the amount keypad when Amount is tapped', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));

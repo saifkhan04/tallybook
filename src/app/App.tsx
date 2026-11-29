@@ -89,14 +89,25 @@ export default function App() {
   // The ledger whose budget sheet is open, if any.
   const [budgeting, setBudgeting] = useState<Id | null>(null);
   // The New category sheet; its key starts each opening afresh. From a ledger's
-  // editor it starts with that ledger chosen and stays there after adding.
-  const [newCategory, setNewCategory] = useState<{ open: boolean; key: number; ledgerId: Id | null }>({
+  // editor it starts with that ledger chosen and stays there after adding. From
+  // quick add it starts in quick add's ledger and hands the new category back.
+  const [newCategory, setNewCategory] = useState<{
+    open: boolean;
+    key: number;
+    ledgerId: Id | null;
+    onCreated?: (categoryId: Id) => void;
+  }>({
     open: false,
     key: 0,
     ledgerId: null,
   });
-  const openNewCategory = (forLedgerId: Id | null) =>
-    setNewCategory((current) => ({ open: true, key: current.key + 1, ledgerId: forLedgerId }));
+  const openNewCategory = (forLedgerId: Id | null, onCreated?: (categoryId: Id) => void) =>
+    setNewCategory((current) => ({
+      open: true,
+      key: current.key + 1,
+      ledgerId: forLedgerId,
+      ...(onCreated ? { onCreated } : {}),
+    }));
   // The New ledger sheet; its key starts each opening afresh.
   const [newLedger, setNewLedger] = useState({ open: false, key: 0 });
   const closeNewLedger = () => setNewLedger((current) => ({ ...current, open: false }));
@@ -394,6 +405,7 @@ export default function App() {
               }
             : {})}
           onEditPayment={editPayment}
+          onNewCategory={openNewCategory}
         />
       </Sheet>
       <Sheet
@@ -443,8 +455,10 @@ export default function App() {
           onClose={() => setNewCategory((current) => ({ ...current, open: false }))}
           onCreated={(categoryId) => {
             setNewCategory((current) => ({ ...current, open: false }));
-            // From a ledger's editor, stay there: the new category is already in its list.
-            if (newCategory.ledgerId === null) navigate(paths.categoryEdit(categoryId));
+            // From quick add, back to it with the new category picked. From a
+            // ledger's editor, stay there: the new category is already in its list.
+            if (newCategory.onCreated) newCategory.onCreated(categoryId);
+            else if (newCategory.ledgerId === null) navigate(paths.categoryEdit(categoryId));
           }}
         />
       </Sheet>

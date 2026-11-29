@@ -69,6 +69,11 @@ export interface QuickAddSheetProps {
    * (`kind: 'bill'`, with `ledgerCategoryId` in `ledgerId`) it's known already.
    */
   newPayment?: { ledgerCategoryId: Id | null; kind?: RecurringKind };
+  /**
+   * Opens the New category sheet over quick add, starting in `ledgerId`. Once
+   * it's added, `onCreated` picks it here, if it went in this ledger.
+   */
+  onNewCategory?: (ledgerId: Id, onCreated: (categoryId: Id) => void) => void;
 }
 
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -95,6 +100,7 @@ export function QuickAddSheet({
   onEditPayment,
   editingRecurring,
   newPayment,
+  onNewCategory,
 }: QuickAddSheetProps) {
   const rec = editingRecurring?.recurring;
   const forPayment = rec !== undefined || newPayment !== undefined;
@@ -166,9 +172,22 @@ export function QuickAddSheet({
     if (!alreadyChosen) setSubcategoryId(null);
   };
 
+  // A category just added from the New tile is picked once it shows up in this ledger.
+  const [newCategoryId, setNewCategoryId] = useState<Id | null>(null);
+  useEffect(() => {
+    if (newCategoryId === null || !view) return;
+    const added = view.categories.find((c) => c.category.id === newCategoryId);
+    if (!added) return;
+    setNewCategoryId(null);
+    setLedgerCategoryId(added.ledgerCategory.id);
+    setSubcategoryId(null);
+    setPicking(false);
+  }, [newCategoryId, view]);
+
   // Each ledger has its own categories, so switching ledger starts the choice again.
   const chooseLedger = (id: Id) => {
     if (id === ledgerId) return;
+    setNewCategoryId(null);
     setLedgerId(id);
     setLedgerCategoryId(null);
     setSubcategoryId(null);
@@ -430,6 +449,18 @@ export function QuickAddSheet({
                 </HapticButton>
               );
             })}
+            {onNewCategory && view && (
+              <HapticButton
+                aria-label="New category"
+                className={`${styles.tile} ${styles.newTile}`}
+                onClick={() => onNewCategory(ledgerId, setNewCategoryId)}
+              >
+                <span className={styles.newIcon} aria-hidden="true">
+                  <Icon name="plus" size={16} strokeWidth={3} />
+                </span>
+                <span className={styles.tileName}>New</span>
+              </HapticButton>
+            )}
           </div>
         ) : (
           selected && (
