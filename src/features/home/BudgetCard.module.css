@@ -3,7 +3,7 @@
   color: var(--text);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-hero);
-  padding: 16px 14px;
+  padding: 12px 14px;
 }
 
 .main {
@@ -100,22 +100,24 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .metric {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 
 .metric > span {
+  line-height: 1.15;
   color: var(--text-2);
   font-size: .75rem;
   font-weight: 600;
 }
 
 .metric strong {
+  line-height: 1.15;
   font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: -.02em;
