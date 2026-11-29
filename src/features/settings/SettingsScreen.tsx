@@ -181,7 +181,7 @@ export function SettingsScreen({
               <Icon name="trash" size={18} />
             </span>
             <span className={styles.rowText}>
-              <span className={`${styles.rowName} ${styles.danger}`}>Erase all data</span>
+              <span className={styles.rowName}>Erase all data</span>
               <span className={styles.rowDetail}>Start again from Welcome</span>
             </span>
             <span className={styles.chevron}>
