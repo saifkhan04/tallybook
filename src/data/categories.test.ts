@@ -5,6 +5,7 @@ import { checkName } from '../domain/category.ts';
 import { budgetInForce } from '../domain/budget.ts';
 import { listLedgerBudgets, saveBudgets } from './budgets.ts';
 import {
+  addCategoryToLedger,
   addSubcategory,
   archiveCategory,
   CategoryChangeError,
@@ -71,11 +72,11 @@ describe('categories', () => {
   });
 
   it('creates a category at the end of the list, refusing a name already used', async () => {
-    const created = await createCategory(db, { name: ' Pets ', icon: 'heart', colour: 'lime' }, now);
+    const created = await createCategory(db, { name: ' Pets ', icon: 'heart', colour: 'lime' }, [], now);
     expect(created).toMatchObject({ name: 'Pets', recurring: null });
     const list = await listCategories(db);
     expect(list.at(-1)!.category.id).toBe(created.id);
-    expect(await refusal(createCategory(db, { name: 'pets', icon: 'heart', colour: 'lime' }, now))).toEqual({
+    expect(await refusal(createCategory(db, { name: 'pets', icon: 'heart', colour: 'lime' }, [], now))).toEqual({
       problem: 'name-taken',
       count: 0,
     });
@@ -148,7 +149,7 @@ describe('subcategories', () => {
 
 describe('listCategoryGroups', () => {
   it('groups categories by ledger in each ledger’s order, with shared ones in each and new ones apart', async () => {
-    await createCategory(db, { name: 'Pets', icon: 'paw', colour: 'brown' }, now);
+    await createCategory(db, { name: 'Pets', icon: 'paw', colour: 'brown' }, [], now);
     const { groups, archived } = await listCategoryGroups(db);
     expect(groups.map((g) => g.ledger?.name ?? null)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel', null]);
     expect(groups[0]!.items.map((i) => i.category.name)).toEqual([
@@ -163,5 +164,33 @@ describe('listCategoryGroups', () => {
     expect(groups[3]!.items.some((i) => i.category.name === 'Transport')).toBe(true);
     expect(groups[4]!.items.map((i) => i.category.name)).toEqual(['Pets']);
     expect(archived).toEqual([]);
+  });
+});
+
+describe('ledgers of a category', () => {
+  it('adds a new category to the ledgers chosen, at the end, and to another ledger later', async () => {
+    const [everyday, life] = await listLedgers(db);
+    const pets = await createCategory(db, { name: 'Pets', icon: 'paw', colour: 'brown' }, [everyday!.id], now);
+    let view = (await getLedgerView(db, everyday!.id))!;
+    expect(view.categories.at(-1)!.category.name).toBe('Pets');
+
+    await addCategoryToLedger(db, pets.id, life!.id, now);
+    await addCategoryToLedger(db, pets.id, life!.id, now); // already there: nothing changes
+    view = (await getLedgerView(db, life!.id))!;
+    expect(view.categories.filter((c) => c.category.name === 'Pets')).toHaveLength(1);
+    expect((await getCategoryEditView(db, pets.id, today))!.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life']);
+  });
+
+  it('moves a category only in an archived ledger to "In no ledger", and drops an archived ledger from the groups', async () => {
+    const ledgers = await listLedgers(db);
+    const travel = ledgers.find((l) => l.name === 'Travel')!;
+    await db.ledgers.update(travel.id, { archived: true });
+    const { groups } = await listCategoryGroups(db);
+    expect(groups.map((g) => g.ledger?.name ?? null)).toEqual(['Everyday', 'Life', 'Shopping', null]);
+    // Flights was only in Travel; Transport is still in Everyday.
+    expect(groups.at(-1)!.items.map((i) => i.category.name)).toEqual(
+      expect.arrayContaining(['Flights', 'Accommodation', 'Visa and documents', 'Food and drink', 'Shopping']),
+    );
+    expect(groups.at(-1)!.items.some((i) => i.category.name === 'Transport')).toBe(false);
   });
 });

@@ -737,10 +737,13 @@ it('edits the shared categories from Settings: rename, subcategories with Undo, 
   fireEvent.click(screen.getByRole('button', { name: 'New category' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'New category' }));
   fireEvent.change(sheet.getByLabelText('Name'), { target: { value: 'Pets' } });
+  expect((await sheet.findByRole('button', { name: /Everyday/ })).getAttribute('aria-pressed')).toBe('true');
   await act(async () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Add category' }));
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Pets'));
+  // It went into the ledger on home, chosen to start with.
+  expect(await screen.findByText('Everyday', { selector: 'span' })).toBeTruthy();
   expect(window.location.pathname).toMatch(/^\/settings\/categories\/.+/);
 });

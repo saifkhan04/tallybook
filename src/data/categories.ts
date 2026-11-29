@@ -30,6 +30,8 @@ export interface CategoryListItem {
 
 /** What the category editor shows. */
 export interface CategoryEditView extends CategoryListItem {
+  /** The ledgers it isn't in yet, that it can be added to. */
+  otherLedgers: Ledger[];
   subcategories: Subcategory[];
   /** Recurring payments in this category that haven't ended (paused ones count). */
   runningRecurring: number;
@@ -97,15 +99,18 @@ export async function getCategoryEditView(
 ): Promise<CategoryEditView | undefined> {
   const category = await db.categories.get(categoryId);
   if (!category || !live(category)) return undefined;
-  const [subcategories, ledgers, runningRecurring] = await Promise.all([
+  const [subcategories, ledgers, allLedgers, runningRecurring] = await Promise.all([
     db.subcategories.where('categoryId').equals(categoryId).toArray(),
     ledgersByCategory(db),
+    db.ledgers.orderBy('sortOrder').toArray(),
     countRunningRecurring(db, categoryId, today),
   ]);
   const shown = subcategories.filter((s) => live(s) && !s.archived).sort(bySortOrder);
+  const inLedgers = ledgers.get(categoryId) ?? [];
   return {
     category,
-    ledgers: ledgers.get(categoryId) ?? [],
+    ledgers: inLedgers,
+    otherLedgers: allLedgers.filter((l) => live(l) && !l.archived && !inLedgers.some((i) => i.id === l.id)),
     subcategoryCount: shown.length,
     subcategories: shown,
     runningRecurring,
@@ -116,9 +121,14 @@ async function otherCategoryNames(db: TallyDatabase, exceptId: Id | null): Promi
   return (await db.categories.toArray()).filter((c) => live(c) && c.id !== exceptId).map((c) => c.name);
 }
 
-/** Adds a category to the end of the shared list. */
-export async function createCategory(db: TallyDatabase, fields: CategoryFields, now: Date): Promise<Category> {
-  return db.transaction('rw', db.categories, async () => {
+/** Adds a category to the end of the shared list, and to the end of each of `ledgerIds`. */
+export async function createCategory(
+  db: TallyDatabase,
+  fields: CategoryFields,
+  ledgerIds: readonly Id[],
+  now: Date,
+): Promise<Category> {
+  return db.transaction('rw', db.categories, db.ledgerCategories, async () => {
     const problem = checkName(fields.name, await otherCategoryNames(db, null));
     if (problem) throw new CategoryChangeError(problem);
     const all = await db.categories.toArray();
@@ -133,7 +143,26 @@ export async function createCategory(db: TallyDatabase, fields: CategoryFields, 
       ...syncFields(now),
     };
     await db.categories.add(category);
+    for (const ledgerId of ledgerIds) await addCategoryToLedger(db, category.id, ledgerId, now);
     return category;
+  });
+}
+
+/**
+ * Puts a category at the end of a ledger's categories. Nothing happens if
+ * it's already there. Its budget in that ledger starts at none.
+ */
+export async function addCategoryToLedger(db: TallyDatabase, categoryId: Id, ledgerId: Id, now: Date): Promise<void> {
+  await db.transaction('rw', db.ledgerCategories, async () => {
+    const inLedger = (await db.ledgerCategories.where('ledgerId').equals(ledgerId).toArray()).filter(live);
+    if (inLedger.some((lc) => lc.categoryId === categoryId)) return;
+    await db.ledgerCategories.add({
+      id: newId(),
+      ledgerId,
+      categoryId,
+      sortOrder: Math.max(-1, ...inLedger.map((lc) => lc.sortOrder)) + 1,
+      ...syncFields(now),
+    });
   });
 }
 

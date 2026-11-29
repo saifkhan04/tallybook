@@ -283,6 +283,7 @@ export default function App() {
       >
         <NewCategorySheet
           key={newCategory.key}
+          ledgerId={ledgerId}
           onClose={() => setNewCategory((current) => ({ ...current, open: false }))}
           onCreated={(categoryId) => {
             setNewCategory((current) => ({ ...current, open: false }));

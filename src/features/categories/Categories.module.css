@@ -372,6 +372,32 @@
   font-weight: 700;
 }
 
+.ledgerChip {
+  min-height: 40px;
+  padding: 0 12px 0 6px;
+  border: 1.5px solid var(--rule);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ledgerChipOn {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.ledgerChipOn svg:last-child {
+  color: var(--accent);
+}
+
 .chipDot {
   width: 10px;
   height: 10px;
