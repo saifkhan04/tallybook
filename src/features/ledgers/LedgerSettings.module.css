@@ -505,3 +505,32 @@
 .addCategory > label span {
   color: var(--link);
 }
+
+/* The category's icon and name open Move; remove and reorder stay separate. */
+.moveCategoryWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.moveCategory {
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.moveCategory:active,
+.moveCategory[data-pressed] {
+  opacity: 0.55;
+}
+
+.moveCategory:disabled {
+  opacity: 0.6;
+}

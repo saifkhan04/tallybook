@@ -14,6 +14,7 @@ import { SettingsScreen } from '../features/settings/SettingsScreen.tsx';
 import { CategoriesScreen } from '../features/categories/CategoriesScreen.tsx';
 import { CategoryEditScreen } from '../features/categories/CategoryEditScreen.tsx';
 import { NEW_CATEGORY_TITLE_ID, NewCategorySheet } from '../features/categories/NewCategorySheet.tsx';
+import { MOVE_CATEGORY_TITLE_ID, MoveCategorySheet } from '../features/ledgers/MoveCategorySheet.tsx';
 import { LedgerEditScreen } from '../features/ledgers/LedgerEditScreen.tsx';
 import { LedgersScreen } from '../features/ledgers/LedgersScreen.tsx';
 import { NEW_LEDGER_TITLE_ID, NewLedgerSheet } from '../features/ledgers/NewLedgerSheet.tsx';
@@ -88,6 +89,10 @@ export default function App() {
   const [newLedger, setNewLedger] = useState({ open: false, key: 0 });
   const closeNewLedger = () => setNewLedger((current) => ({ ...current, open: false }));
   const openNewLedger = () => setNewLedger((current) => ({ open: true, key: current.key + 1 }));
+  const [movingCategory, setMovingCategory] = useState<{ open: boolean; key: number; id: Id | null }>({
+    open: false, key: 0, id: null,
+  });
+  const closeMoveCategory = () => setMovingCategory((current) => ({ ...current, open: false }));
   const [undoMessage, setUndoMessage] = useState<UndoMessage | null>(null);
   const hideToast = useCallback(() => setUndoMessage(null), []);
   const openQuickAdd = (
@@ -215,6 +220,7 @@ export default function App() {
           onBack={() => navigate(paths.ledgers)}
           onUndoable={showUndo}
           onNewCategory={(id) => openNewCategory(id)}
+          onMoveCategory={(id) => setMovingCategory((current) => ({ open: true, key: current.key + 1, id }))}
           onArchived={(id, name) => {
             navigate(paths.ledgers);
             showUndo(`${name} archived`, () => restoreLedger(db, id, new Date()));
@@ -336,6 +342,20 @@ export default function App() {
             if (newCategory.ledgerId === null) navigate(paths.categoryEdit(categoryId));
           }}
         />
+      </Sheet>
+      <Sheet open={movingCategory.open} onClose={closeMoveCategory} labelledBy={MOVE_CATEGORY_TITLE_ID}>
+        {movingCategory.id && (
+          <MoveCategorySheet
+            key={movingCategory.key}
+            ledgerCategoryId={movingCategory.id}
+            today={today}
+            onClose={closeMoveCategory}
+            onMoved={(message, undo) => {
+              closeMoveCategory();
+              showUndo(message, undo);
+            }}
+          />
+        )}
       </Sheet>
       <Sheet open={newLedger.open} onClose={closeNewLedger} labelledBy={NEW_LEDGER_TITLE_ID}>
         <NewLedgerSheet

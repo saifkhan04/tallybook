@@ -937,3 +937,65 @@ it('shows hidden ledgers in Settings and reorders within each group', async () =
     expect(saved.find((l) => l.name === 'Everyday')!.hidden).toBe(false);
   });
 });
+
+it('opens Move from a category row, keeps history by default, and restores the move with Undo', async () => {
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Everyday', level: 1 });
+  const db = getDatabase();
+  const life = (await db.ledgers.toArray()).find((l) => l.name === 'Life')!;
+  const gifts = (await db.categories.toArray()).find((c) => c.name === 'Gifts')!;
+  const source = (await db.ledgerCategories.where('ledgerId').equals(life.id).toArray()).find((lc) => lc.categoryId === gifts.id)!;
+  const sample = { id: 'sample-move-expense', ledgerCategoryId: source.id, subcategoryId: null, amount: 2400, date: '2025-02-12', note: 'Sample gift', recurringId: null, ownerId: null, updatedAt: new Date().toISOString(), deletedAt: null };
+  await act(async () => { await db.expenses.add(sample); });
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Ledgers/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Life/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Move Gifts to another ledger' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Move Gifts' });
+  const sheet = within(dialog);
+  const leave = await sheet.findByRole('radio', { name: /^Leave them in Life/ });
+  expect(leave.getAttribute('aria-checked')).toBe('true');
+  expect(sheet.getByText('Its 1 past expense (£24.00)')).toBeTruthy();
+  expect(sheet.getByRole('radio', { name: /^Everyday/ }).getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect((await db.ledgerCategories.get(source.id))!.archived).toBe(false);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Move Gifts to another ledger' }));
+  const reopened = within(await screen.findByRole('dialog', { name: 'Move Gifts' }));
+  const move = await reopened.findByRole('button', { name: 'Move to Everyday' });
+  await act(async () => { fireEvent.click(move); });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.queryByRole('button', { name: 'Move Gifts to another ledger' })).toBeNull();
+  expect(screen.getByRole('status').textContent).toContain('Gifts moved to Everyday');
+  expect(await db.expenses.get(sample.id)).toEqual(sample);
+  await act(async () => { fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' })); });
+  expect(await screen.findByRole('button', { name: 'Move Gifts to another ledger' })).toBeTruthy();
+  expect((await db.ledgerCategories.get(source.id))!.archived).toBe(false);
+});
+
+it('moves past expenses to an existing destination category through the sheet', async () => {
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Everyday', level: 1 });
+  const db = getDatabase();
+  const ledgers = await db.ledgers.toArray();
+  const everyday = ledgers.find((l) => l.name === 'Everyday')!;
+  const travel = ledgers.find((l) => l.name === 'Travel')!;
+  const transport = (await db.categories.toArray()).find((c) => c.name === 'Transport')!;
+  const placements = await db.ledgerCategories.where('categoryId').equals(transport.id).toArray();
+  const source = placements.find((lc) => lc.ledgerId === everyday.id)!;
+  const destination = placements.find((lc) => lc.ledgerId === travel.id)!;
+  await act(async () => { await db.expenses.add({ id: 'sample-transport', ledgerCategoryId: source.id, subcategoryId: null, amount: 600, date: '2025-06-12', note: null, recurringId: null, ownerId: null, updatedAt: new Date().toISOString(), deletedAt: null }); });
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Ledgers/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Everyday/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Move Transport to another ledger' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Move Transport' }));
+  fireEvent.click(await sheet.findByRole('radio', { name: /^Travel/ }));
+  expect(sheet.getByText('Travel already has Transport. Its spending will be combined there.')).toBeTruthy();
+  fireEvent.click(sheet.getByRole('radio', { name: /^Move them to Travel too/ }));
+  await act(async () => { fireEvent.click(sheet.getByRole('button', { name: 'Move to Travel' })); });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect((await db.expenses.get('sample-transport'))!.ledgerCategoryId).toBe(destination.id);
+  expect(screen.getByRole('status').textContent).toContain('Transport moved to Travel');
+});

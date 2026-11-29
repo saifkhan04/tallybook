@@ -93,7 +93,8 @@ Recurring       id, ledgerCategoryId, subcategoryId?, amount, note?,
                 startDate, endDate?, paused
 ```
 
-- **Expenses point at a ledger category**, not at a ledger and a category separately. That is what keeps "Food" in Travel apart from "Food" in Everyday, and it makes moving a category a single update.
+- **Expenses point at a ledger category**, not at a ledger and a category separately. That is what keeps "Food" in Travel apart from "Food" in Everyday. A move reuses or creates a destination placement and archives the source, so history can stay in its original ledger.
+- **Moving a category is atomic.** Tapping it in the ledger editor opens a destination picker with Leave past expenses selected by default. Future-dated expenses and recurring rules follow the category; past expenses move only when requested. Recurring IDs and schedules stay unchanged, and due payments are caught up in the source before the move. Existing destination categories are reused. Earlier budgets stay in the source, its budget stops from the current period, and destination budgets stay unchanged. Undo restores the moved records and exact source budget rows, including planned changes. No schema change is needed.
 - **Hidden ledgers stay active.** `Ledger.hidden` only puts them under More ledgers in the switcher; spending, budgets, Reports and Transactions work as usual. At least one active ledger stays shown. Archiving or deleting the last shown ledger promotes the first hidden active ledger in display order, in the same transaction.
 - **Totals are calculated, not stored.** Spent, left, per-day and report figures are worked out from expenses by `domain` functions. A year is about a thousand expenses, so this is fast, and stored totals can never drift out of date.
 - **Templates are code, not data.** They live in `domain` and are copied into real ledgers when used.

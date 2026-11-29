@@ -34,6 +34,8 @@ export interface LedgerEditScreenProps {
   onUndoable: (message: string, undo: () => Promise<void>) => void;
   /** Opens the New category sheet, ready to add it to this ledger. */
   onNewCategory: (ledgerId: Id) => void;
+  /** Opens the Move category sheet. */
+  onMoveCategory: (ledgerCategoryId: Id) => void;
   /** After archiving, so the app can go back to the list with Undo. */
   onArchived: (ledgerId: Id, name: string) => void;
   /** After deleting one never used; `stamp` undoes it. */
@@ -83,6 +85,7 @@ export function LedgerEditScreen({
   onBack,
   onUndoable,
   onNewCategory,
+  onMoveCategory,
   onArchived,
   onDeleted,
 }: LedgerEditScreenProps) {
@@ -246,8 +249,17 @@ export function LedgerEditScreen({
                   <Icon name="minus" size={14} strokeWidth={3.5} />
                 </span>
               </HapticButton>
-              <CategoryIcon icon={category.icon} colour={category.colour} size="small" />
-              <span className={styles.catName}>{category.name}</span>
+              <HapticButton
+                wrapClassName={styles.moveCategoryWrap}
+                className={styles.moveCategory}
+                aria-label={`Move ${category.name} to another ledger`}
+                disabled={ledger.archived}
+                onClick={() => onMoveCategory(ledgerCategory.id)}
+              >
+                <CategoryIcon icon={category.icon} colour={category.colour} size="small" />
+                <span className={styles.catName}>{category.name}</span>
+                <Icon name="chevron-right" size={14} className={styles.chevron} />
+              </HapticButton>
             </div>
           )}
         />
@@ -275,7 +287,8 @@ export function LedgerEditScreen({
       </div>
       {problemAt('categories')}
       <p className={styles.hint}>
-        Taking a category out keeps its past spending here: it still shows in earlier months and in Reports.
+        {ledger.archived ? 'Bring this ledger back to move its categories. ' : 'Tap a category to move it to another ledger. '}
+        Taking one out with − keeps its past spending here: it still shows in earlier months and in Reports.
       </p>
 
       <div className={`${styles.card} ${styles.after}`}>
