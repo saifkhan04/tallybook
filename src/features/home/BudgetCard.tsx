@@ -20,7 +20,7 @@ const PACE_CLASS: Record<Pace, string | undefined> = {
   over: styles.overPill,
 };
 
-/** One ring shows spending; the tick marks an even pace through the period. */
+/** Spending and the amount left, with a percentage inside the ring. */
 export function BudgetCard({ progress, unit, periodName, onSetBudget }: BudgetCardProps) {
   const over = progress.left < 0;
   const past = progress.daysLeft === 0;
@@ -29,19 +29,17 @@ export function BudgetCard({ progress, unit, periodName, onSetBudget }: BudgetCa
   const ringStyle = {
     '--amount-length': Math.max(formatPence(Math.abs(progress.left)).length, 9),
     '--spent-angle': `${Math.min(progress.spentShare, 1) * 360}deg`,
-    '--average-angle': `${progress.elapsedShare * 360}deg`,
   } as CSSProperties;
 
   return (
-    <section className={`${styles.card} ${past ? styles.past : ''}`} aria-label={`Budget for ${periodName}`}>
+    <section className={styles.card} aria-label={`Budget for ${periodName}`}>
       <div className={styles.main}>
         <div
           className={`${styles.ring} ${over ? styles.over : ''}`}
           style={ringStyle}
           role="img"
-          aria-label={`${percentage}% of the budget spent; ${formatPence(Math.abs(progress.left))} ${over ? 'over budget' : 'left'}${past ? '' : `; average pace is ${Math.round(progress.elapsedShare * 100)}% of the ${unit} budget`}`}
+          aria-label={`${percentage}% of the budget spent; ${formatPence(Math.abs(progress.left))} ${over ? 'over budget' : 'left'}`}
         >
-          {!past && <span className={styles.marker} aria-hidden="true"><span /></span>}
           <span className={styles.centre} aria-hidden="true">
             <strong>{formatPence(Math.abs(progress.left))}</strong>
             <span>{over ? 'over budget' : 'left'}</span>
@@ -58,16 +56,13 @@ export function BudgetCard({ progress, unit, periodName, onSetBudget }: BudgetCa
               {paceLabel}
             </span>
           </div>
+          {onSetBudget && (
+            <HapticButton className={styles.set} onClick={onSetBudget} aria-label={`Set ${unit === 'month' ? 'monthly' : 'yearly'} budget`}>
+              <Icon name="pencil" size={15} />Set budget
+            </HapticButton>
+          )}
         </div>
       </div>
-      {(!past || onSetBudget) && (
-        <div className={styles.footer}>
-          {!past && <span className={styles.legend}><span aria-hidden="true" />Average today</span>}
-          {onSetBudget && <HapticButton className={styles.set} onClick={onSetBudget} aria-label={`Set ${unit === 'month' ? 'monthly' : 'yearly'} budget`}>
-            <Icon name="pencil" size={15} />Set budget
-          </HapticButton>}
-        </div>
-      )}
     </section>
   );
 }

@@ -19,7 +19,7 @@ it.each([
   expect(screen.getByRole('img').getAttribute('aria-label')).toContain(balance);
   if (onSetBudget) {
     expect(screen.getByText('2 days left')).toBeTruthy();
-    expect(screen.getByText('Average today')).toBeTruthy();
+    expect(screen.queryByText('Average today')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Set monthly budget' }));
     expect(onSetBudget).toHaveBeenCalledOnce();
   } else {
@@ -28,9 +28,9 @@ it.each([
   }
 });
 
-it('uses yearly progress for the ring and its average marker', () => {
+it('uses yearly progress for the ring', () => {
   render(<BudgetCard progress={progress('year', '2026', 300000, 134000, '2026-11-29')} unit="year" periodName="2026" onSetBudget={vi.fn()} />);
   expect(screen.getByText('45% spent')).toBeTruthy();
   expect(screen.getByText('33 days left')).toBeTruthy();
-  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('91% of the year budget');
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe('45% of the budget spent; £1,660.00 left');
 });
