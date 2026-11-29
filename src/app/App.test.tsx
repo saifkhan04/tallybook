@@ -376,15 +376,31 @@ it('sets a budget from home and shows what is left to spend', async () => {
   const addUp = sheet.getByRole('switch', { name: /Add up category budgets/ }) as HTMLInputElement;
   expect(total.value).toBe('');
   expect(addUp.checked).toBe(false);
-  expect(sheet.getByText('Categories add up to £400')).toBeTruthy();
+  // The ring shows the categories with no total yet, and the sheet suggests using their sum.
+  expect(sheet.getByRole('img', { name: 'Categories add up to £400, with no total' })).toBeTruthy();
+  expect(sheet.getByRole('button', { name: 'Use £400' })).toBeTruthy();
   fireEvent.click(addUp);
   expect(total.value).toBe('£400');
+  expect(sheet.getByRole('img', { name: /^100% of the total is in category budgets/ })).toBeTruthy();
+  expect(sheet.queryByRole('button', { name: /£400$/ })).toBeNull();
   // Typing a total of your own turns the switch off.
   fireEvent.focus(total);
   fireEvent.change(total, { target: { value: '2,000' } });
   fireEvent.blur(total);
   expect(total.value).toBe('£2,000');
   expect(addUp.checked).toBe(false);
+  expect(sheet.getByRole('img', { name: /^20% of the total is in category budgets/ })).toBeTruthy();
+  expect(sheet.getByText("£1,600 of the total isn't in any category.")).toBeTruthy();
+  expect(sheet.getByRole('button', { name: 'Lower to £400' })).toBeTruthy();
+  // Over the total: the fix offered is to raise it.
+  fireEvent.focus(total);
+  fireEvent.change(total, { target: { value: '300' } });
+  fireEvent.blur(total);
+  fireEvent.click(sheet.getByRole('button', { name: 'Raise to £400' }));
+  expect(total.value).toBe('£400');
+  fireEvent.focus(total);
+  fireEvent.change(total, { target: { value: '2000' } });
+  fireEvent.blur(total);
 
   await act(async () => {
     fireEvent.click(save);

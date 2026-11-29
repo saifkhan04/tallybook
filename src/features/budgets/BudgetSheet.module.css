@@ -276,3 +276,97 @@
 .appliesRow .segment {
   min-height: 36px;
 }
+
+/* The total card: the split ring on the left, the total on the right. */
+.totalRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.totalText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ring {
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+}
+
+.ring::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.ringOver {
+  box-shadow: 0 0 0 2px var(--danger);
+}
+
+.ringCentre {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.ringCentre strong {
+  font-size: 1.0625rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ringOver .ringCentre strong {
+  color: var(--danger-text);
+}
+
+.ringCentre span {
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+/* A nudge when the categories and the total don't match, with a one-tap fix. */
+.suggestion {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--control);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.suggestionText {
+  flex: 1;
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.suggestionButton {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}

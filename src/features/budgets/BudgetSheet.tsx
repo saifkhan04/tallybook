@@ -6,7 +6,7 @@ import { getLedgerView } from '../../data/ledgers.ts';
 import { listRecurring } from '../../data/recurring.ts';
 import { ledgerBudget, ledgerTotal, nextPeriodKey, periodKey } from '../../domain/budget.ts';
 import { formatMonth, type IsoDate } from '../../domain/dates.ts';
-import type { Id } from '../../domain/model.ts';
+import type { CategoryColour, Id } from '../../domain/model.ts';
 import { formatPence, parseAmount, type Pence } from '../../domain/money.ts';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
@@ -125,27 +125,53 @@ function BudgetForm({ view, budgets, totals, recurring, today, onClose }: FormPr
       </header>
 
       <section className={styles.card} aria-label="Total">
-        <p className={styles.totalLabel}>
-          {period === 'month' ? 'Total you can spend each month' : 'Total you can spend in the year'}
-        </p>
-        <AmountField
-          className={styles.totalAmount}
-          label="Total budget"
-          empty="No total"
-          amount={total}
-          onChange={(value) => {
-            // Typing a total of your own stops adding up the categories.
-            setOwnTotal(value);
-            setAuto(false);
-          }}
-        />
+        <div className={styles.totalRow}>
+          <SplitRing
+            segments={view.categories.map(({ ledgerCategory, category }) => ({
+              id: ledgerCategory.id,
+              colour: category.colour,
+              amount: amounts.get(ledgerCategory.id) ?? 0,
+            }))}
+            total={total}
+          />
+          <div className={styles.totalText}>
+            <p className={styles.totalLabel}>
+              {period === 'month' ? 'Total you can spend each month' : 'Total you can spend in the year'}
+            </p>
+            <AmountField
+              className={styles.totalAmount}
+              label="Total budget"
+              empty="No total"
+              amount={total}
+              onChange={(value) => {
+                // Typing a total of your own stops adding up the categories.
+                setOwnTotal(value);
+                setAuto(false);
+              }}
+            />
+          </div>
+        </div>
+        {!auto && categoriesTotal > 0 && categoriesTotal !== total && (
+          <div className={styles.suggestion} role="status">
+            <p className={styles.suggestionText}>
+              {total === 0
+                ? `No total yet. Categories add up to ${shortPounds(categoriesTotal)}.`
+                : categoriesTotal > total
+                  ? `Categories are ${shortPounds(categoriesTotal - total)} over the total.`
+                  : `${shortPounds(total - categoriesTotal)} of the total isn't in any category.`}
+            </p>
+            <HapticButton className={styles.suggestionButton} onClick={() => setOwnTotal(categoriesTotal)}>
+              {total === 0 ? 'Use' : categoriesTotal > total ? 'Raise to' : 'Lower to'} {shortPounds(categoriesTotal)}
+            </HapticButton>
+          </div>
+        )}
         <label className={styles.autoRow}>
           <span className={styles.autoText}>
             <span className={styles.autoName}>Add up category budgets</span>
             <span className={styles.hint}>
               {auto
                 ? `${withBudget === 1 ? '1 category' : `${withBudget} categories`} · updates as you change them`
-                : `Categories add up to ${shortPounds(categoriesTotal)}`}
+                : 'Off: the total stays as you set it'}
             </span>
           </span>
           <input
@@ -223,11 +249,48 @@ function BudgetForm({ view, budgets, totals, recurring, today, onClose }: FormPr
       <p className={styles.footer}>
         Each is the most that category can take; they don't have to add up to the total.
         {withBudget > 0 && ` Set: ${shortPounds(categoriesTotal)} across ${withBudget} of ${ids.length}.`}
-        {!auto && total > 0 && categoriesTotal > total && ' That\u2019s more than the total, which is fine.'}
       </p>
       <p className={styles.footer}>
         Tap an amount to type it. Clear it, or type 0, for no budget. Past {unit}s keep the budgets they had.
       </p>
+    </div>
+  );
+}
+
+interface SplitRingProps {
+  segments: { id: Id; colour: CategoryColour; amount: Pence }[];
+  total: Pence;
+}
+
+/**
+ * The total as a ring, split into each category's budget in its own colour.
+ * The grey part is the total no category has; when the categories add up to
+ * more than the total, the ring is drawn against their sum and turns red.
+ */
+function SplitRing({ segments, total }: SplitRingProps) {
+  const sum = segments.reduce((s, x) => s + x.amount, 0);
+  const scale = Math.max(total, sum);
+  let at = 0;
+  const stops = segments
+    .filter((s) => s.amount > 0)
+    .map((s) => {
+      const from = at;
+      at += (s.amount / scale) * 360;
+      return `var(--cat-${s.colour}-ink) ${from}deg ${at}deg`;
+    });
+  const background = scale > 0 ? `conic-gradient(${[...stops, `var(--control) ${at}deg 360deg`].join(', ')})` : 'var(--control)';
+  const percent = total > 0 ? Math.round((sum / total) * 100) : null;
+  const over = total > 0 && sum > total;
+  const label =
+    percent === null
+      ? `Categories add up to ${shortPounds(sum)}, with no total`
+      : `${percent}% of the total is in category budgets (${shortPounds(sum)} of ${shortPounds(total)})`;
+  return (
+    <div className={`${styles.ring} ${over ? styles.ringOver : ''}`} style={{ background }} role="img" aria-label={label}>
+      <span className={styles.ringCentre} aria-hidden="true">
+        <strong>{percent === null ? shortPounds(sum) : `${percent}%`}</strong>
+        <span>in categories</span>
+      </span>
     </div>
   );
 }
