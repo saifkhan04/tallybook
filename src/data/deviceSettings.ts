@@ -75,3 +75,31 @@ export function setAppearance(appearance: Appearance): void {
     // Not saved; the choice still applies until the app is closed.
   }
 }
+
+const HOME_PERIOD_KEY = 'tally.homePeriod';
+
+/**
+ * The month (or year) last chosen on Home, for a ledger. Kept in session
+ * storage: iOS may reload the app after it has been in the background, and
+ * this brings the reader back to the same month, while closing the app
+ * fully starts again on the current one.
+ */
+export function getHomePeriod(): { ledgerId: string; key: string } | null {
+  try {
+    const saved: unknown = JSON.parse(window.sessionStorage.getItem(HOME_PERIOD_KEY) ?? 'null');
+    if (typeof saved !== 'object' || saved === null) return null;
+    const { ledgerId, key } = saved as Record<string, unknown>;
+    if (typeof ledgerId !== 'string' || typeof key !== 'string' || !/^\d{4}(-\d{2})?$/.test(key)) return null;
+    return { ledgerId, key };
+  } catch {
+    return null;
+  }
+}
+
+export function setHomePeriod(period: { ledgerId: string; key: string }): void {
+  try {
+    window.sessionStorage.setItem(HOME_PERIOD_KEY, JSON.stringify(period));
+  } catch {
+    // Not saved; after a reload Home just shows the current month.
+  }
+}

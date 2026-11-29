@@ -18,6 +18,7 @@ beforeEach(async () => {
 afterEach(async () => {
   cleanup();
   window.history.replaceState(null, '', '/');
+  window.sessionStorage.clear();
   const db = getDatabase();
   await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
 });
@@ -498,6 +499,11 @@ it('shows category tiles and goes back to earlier months', async () => {
   expect(screen.getByText(`Spent in ${monthName.split(' ')[0]}`)).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
   expect(screen.queryByRole('button', { name: /^(Set|Edit) budget$/ })).toBeNull();
+
+  // iOS may reload the app when it comes back from the background: the month stays.
+  cleanup();
+  render(<App />);
+  expect(await screen.findByText(monthName)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
   expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
 });
