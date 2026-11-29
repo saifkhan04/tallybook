@@ -141,7 +141,7 @@ Category detail's **Breakdown** has two views, remembered only while the app is 
 - **Items:** each bill/subscription and each subcategory, plus No subcategory, ordered by the expenses' actual spending in the selected period. A payment takes precedence over an expense's old subcategory.
 - **Type:** Bills, Subscriptions and Other spending, with totals from those same expenses. Unpaid schedules contribute nothing.
 
-Both views show a stacked bar and percentages; each row has a solid colour square matching its slice, with a white icon for a payment. The Subscriptions page's breakdown is always by each subscription, without the switch. Tapping a row shows its expenses below. Archived or removed subcategories and old schedules are loaded for historical names, including schedules replaced by an edit. The screen loads all tables in one live query; the grouping is pure domain logic. Home and Reports retain their existing summaries.
+Both views show a stacked bar and percentages; each row has a small solid colour square matching its slice. The Subscriptions page's breakdown is always by each subscription, without the switch. Tapping a row shows its expenses below. Archived or removed subcategories and old schedules are loaded for historical names, including schedules replaced by an edit. The screen loads all tables in one live query; the grouping is pure domain logic. Home and Reports retain their existing summaries.
 
 ## Recurring payments
 

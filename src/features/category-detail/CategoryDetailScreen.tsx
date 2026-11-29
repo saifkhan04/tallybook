@@ -303,11 +303,7 @@ export function CategoryDetailScreen({
                     <HapticButton className={styles.splitRow} aria-pressed={pickedShare?.id === share.id}
                       onClick={() => setPicked(pickedShare?.id === share.id ? null : { context, id: share.id })}>
                       {/* A solid square in the row's own colour, matching its slice of the bar above. */}
-                      <span className={styles.shareSquare} style={{ background: shareColour(share, index) }}>
-                        {(share.kind === 'bill' || share.kind === 'subscription') && (
-                          <Icon name={share.kind === 'bill' ? 'receipt' : 'repeat'} size={14} strokeWidth={2.5} />
-                        )}
-                      </span>
+                      <span className={styles.shareSquare} style={{ background: shareColour(share, index) }} />
                       <span className={styles.splitText}>
                         <span className={styles.splitName}>{share.name}</span>
                         <span className={styles.splitCount}>{share.detail}</span>

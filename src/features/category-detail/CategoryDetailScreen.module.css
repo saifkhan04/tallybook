@@ -395,14 +395,10 @@
 }
 
 .shareSquare {
-  width: 28px;
-  height: 28px;
+  width: 12px;
+  height: 12px;
   flex: none;
-  border-radius: 8px;
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: 4px;
 }
 
 /* Subscriptions page rows. */
