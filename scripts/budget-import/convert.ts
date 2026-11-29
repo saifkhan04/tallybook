@@ -5,6 +5,8 @@ import { monthOf, type IsoDate } from '../../src/domain/dates.ts';
 import { cleanNote } from '../../src/domain/expense.ts';
 import type { Category, Expense, Id, Ledger, LedgerCategory, Subcategory } from '../../src/domain/model.ts';
 import { dueDates, recurringExpenseId, type Recurring, type RecurringEvery } from '../../src/domain/recurring.ts';
+import { RENAMED_IN_V9 } from '../../src/domain/paymentsV9.ts';
+import type { RecurringKind } from '../../src/domain/model.ts';
 import { uuidV5 } from '../../src/domain/uuid.ts';
 import type { BudgetInput } from './budgetsFile.ts';
 import { mapCategory, type Target, type TallyLedger } from './mapping.ts';
@@ -128,7 +130,9 @@ export async function convertBudget(
   const sync = { ownerId: null, updatedAt: now.toISOString(), deletedAt: null };
 
   const ledgerByName = new Map(tables.ledgers.rows.map((l) => [l.name, l]));
-  const categoryByName = new Map(tables.categories.rows.map((c) => [c.name, c]));
+  const byName = new Map(tables.categories.rows.map((c) => [c.name, c]));
+  // Bills and Subscriptions are Home & utilities and Apps & services now; older names still work (budgets file).
+  const categoryByName = { get: (name: string) => byName.get(RENAMED_IN_V9[name] ?? name) };
   const resolve = (target: Target) => {
     const ledger = ledgerByName.get(target.ledger);
     const category = categoryByName.get(target.category);
@@ -234,27 +238,27 @@ export async function convertBudget(
    */
   const addSeries = (input: {
     id: Id;
+    /** For the report, such as "Home & utilities > Rent". */
+    label: string;
+    /** The payment's own name, such as Rent or Netflix. */
     name: string;
+    kind: RecurringKind;
     target: Target;
     every: RecurringEvery;
     startDate: IsoDate;
     endDate: IsoDate | null;
     payments: Payment[];
   }) => {
-    const { ledgerCategoryId, subcategoryId, category } = resolve(input.target);
-    if (category.recurring === null) {
-      problems.push(`${input.name}: ${category.name} payments can't repeat.`);
-      return;
-    }
+    const { ledgerCategoryId, subcategoryId } = resolve(input.target);
     const payments = [...input.payments].sort((a, b) => a.date.localeCompare(b.date));
     const last = payments.at(-1);
     const rule: Recurring = {
       id: input.id,
+      name: input.name,
+      kind: input.kind,
       ledgerCategoryId,
       subcategoryId,
       amount: last?.amount ?? 0,
-      note: null,
-      kind: category.recurring,
       every: input.every,
       startDate: input.startDate,
       endDate: input.endDate,
@@ -262,7 +266,7 @@ export async function convertBudget(
       ...sync,
     };
     if (rule.amount <= 0) {
-      problems.push(`${input.name}: no payments to take the amount from.`);
+      problems.push(`${input.label}: no payments to take the amount from.`);
       return;
     }
     recurring.push(rule);
@@ -284,7 +288,8 @@ export async function convertBudget(
         subcategoryId,
         amount: payment.amount,
         date: payment.date,
-        note: payment.note,
+        // Its own note, else the payment's name, as the catch-up gives the payments it adds.
+        note: payment.note ?? rule.name,
         recurringId: rule.id,
         ...sync,
       });
@@ -297,15 +302,15 @@ export async function convertBudget(
         subcategoryId,
         amount: rule.amount,
         date,
-        note: null,
+        note: rule.name,
         recurringId: rule.id,
         ...sync,
         deletedAt: now.toISOString(),
       });
     }
     series.push({
-      name: input.name,
-      kind: category.recurring,
+      name: input.label,
+      kind: input.kind,
       amount: rule.amount,
       every: rule.every,
       startDate: rule.startDate,
@@ -325,7 +330,9 @@ export async function convertBudget(
     const ended = lastMonth < previousMonth(exportMonth);
     addSeries({
       id: importedId('booking', bookingId),
-      name: `${target.category}${target.subcategory ? ` > ${target.subcategory}` : ''}`,
+      label: `${target.category}${target.subcategory ? ` > ${target.subcategory}` : ''}`,
+      name: target.payment ?? target.subcategory ?? target.category,
+      kind: 'bill',
       target,
       every: 'month',
       startDate: first.date,
@@ -364,19 +371,17 @@ export async function convertBudget(
       problems.push(`Subscription ${name}: unknown cycle ${cycle}.`);
       continue;
     }
-    // Monthly subscriptions go to Everyday; yearly ones (annual plans) to Life.
-    const target: Target = { ledger: every === 'month' ? 'Everyday' : 'Life', category: 'Subscriptions', subcategory: name };
-    if (!tables.subcategories.rows.some((s) => s.name === name && s.categoryId === categoryByName.get('Subscriptions')?.id)) {
-      problems.push(`Subscription ${name} has no subcategory in Subscriptions.`);
-      continue;
-    }
+    // Monthly subscriptions go to Everyday; yearly ones (annual plans) to Life. Each is named after itself.
+    const target: Target = { ledger: every === 'month' ? 'Everyday' : 'Life', category: 'Apps & services', subcategory: null };
     const payments = subscriptionPayments.get(id) ?? [];
     const firstDate = dateIn(firstBill, timeZone);
     const earliest = payments.reduce((min, p) => (p.date < min ? p.date : min), firstDate);
     const end = text(row['end_date_utc']);
     addSeries({
       id: importedId('subscription', id),
-      name: `Subscriptions > ${name}`,
+      label: `Apps & services > ${name}`,
+      name,
+      kind: 'subscription',
       target,
       every,
       startDate: earliest,

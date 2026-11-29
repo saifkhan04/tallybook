@@ -103,38 +103,7 @@ it('springs back when the drag is too short', async () => {
   expect(screen.getByRole('dialog', { name: 'Add expense' })).toBe(dialog);
 });
 
-it('always repeats a subscription, with no Repeat button, and adds its first payment', async () => {
-  render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
-  const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
-
-  for (const key of ['2', '0']) fireEvent.click(sheet.getByRole('button', { name: key }));
-  fireEvent.click(await sheet.findByRole('button', { name: /Subscriptions/ }));
-  fireEvent.click(sheet.getByRole('button', { name: 'ChatGPT' }));
-
-  expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
-  expect(sheet.getByRole('button', { name: 'Monthly' }).getAttribute('aria-pressed')).toBe('true');
-  const save = sheet.getByRole('button', { name: /^Add £|^Add$/ });
-  expect(save.textContent).toMatch(/^Add £20\.00 every month on the \d+(st|nd|rd|th)$/);
-
-  fireEvent.click(sheet.getByRole('button', { name: 'Yearly' }));
-  expect(save.textContent).toMatch(/^Add £20\.00 every year on \d+ \w+$/);
-  fireEvent.click(sheet.getByRole('button', { name: 'Monthly' }));
-
-  await act(async () => {
-    fireEvent.click(save);
-  });
-
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
-  expect(await screen.findByText('Subscriptions · Repeats monthly')).toBeTruthy();
-  const db = getDatabase();
-  const [recurring] = await db.recurring.toArray();
-  expect(recurring).toMatchObject({ amount: 2000, kind: 'subscription', every: 'month', endDate: null });
-  expect((await db.expenses.toArray()).map((e) => e.recurringId)).toEqual([recurring!.id]);
-});
-
-it('lets a bill be one-off or repeating, and offers no Repeat for other categories', async () => {
+it('has no Repeat in quick add, for any category', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
@@ -142,23 +111,56 @@ it('lets a bill be one-off or repeating, and offers no Repeat for other categori
   const save = sheet.getByRole('button', { name: /^Add £|^Add$/ });
 
   fireEvent.click(await sheet.findByRole('button', { name: /Dining/ }));
-  expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
   expect(save.textContent).toBe('Add £9.00');
-
   // Dining's subcategories now fill the picker; the back chip shows the grid again.
   expect(sheet.getByRole('button', { name: 'Restaurants' })).toBeTruthy();
   fireEvent.click(sheet.getByRole('button', { name: 'Change category (now Dining)' }));
-  fireEvent.click(sheet.getByRole('button', { name: /Bills/ }));
-  expect(sheet.getByRole('button', { name: 'Rent' })).toBeTruthy();
-  const repeat = sheet.getByRole('button', { name: 'Repeat' });
-  expect(repeat.getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(sheet.getByRole('button', { name: /Apps & services/ }));
+  expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
+  expect(sheet.queryByLabelText('How often')).toBeNull();
   expect(save.textContent).toBe('Add £9.00');
+});
 
-  fireEvent.click(repeat);
-  expect(repeat.getAttribute('aria-pressed')).toBe('true');
-  expect(save.textContent).toMatch(/^Add £9\.00 every month on the/);
-  fireEvent.click(repeat);
-  expect(save.textContent).toBe('Add £9.00');
+it('adds a named subscription from Recurring payments, in any category and every 6 months', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Recurring payments/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add recurring payment' }));
+
+  const sheet = within(await screen.findByRole('dialog', { name: 'New payment' }));
+  // Every category is offered, not just bills and subscriptions.
+  const grid = within(await sheet.findByRole('group', { name: 'Category' }));
+  await waitFor(() => expect(grid.getAllByRole('button').length).toBeGreaterThan(2));
+  expect(sheet.getByRole('radio', { name: 'Subscription' }).getAttribute('aria-checked')).toBe('true');
+
+  for (const key of ['1', '0', 'Decimal point', '9', '9']) fireEvent.click(sheet.getByRole('button', { name: key }));
+  fireEvent.click(grid.getByRole('button', { name: /Entertainment/ }));
+  const save = sheet.getByRole('button', { name: /^Add/ }) as HTMLButtonElement;
+  // It needs a name.
+  expect(save.disabled).toBe(true);
+  fireEvent.change(sheet.getByLabelText('Name'), { target: { value: 'Netflix' } });
+  expect(save.textContent).toBe('Add Netflix · £10.99 monthly');
+  expect(save.disabled).toBe(false);
+
+  // Not monthly in a monthly ledger: a warning, but allowed.
+  fireEvent.change(sheet.getByLabelText('How often'), { target: { value: '6-months' } });
+  expect(sheet.getByText(/Everyday is monthly, so each payment counts in full/)).toBeTruthy();
+  expect(save.textContent).toBe('Add Netflix · £10.99 every 6 months');
+
+  await act(async () => {
+    fireEvent.click(save);
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const [rule] = await db.recurring.toArray();
+  expect(rule).toMatchObject({ name: 'Netflix', kind: 'subscription', every: '6-months', amount: 1099 });
+  expect(await screen.findByText(/Subscription · Entertainment · every 6 months/)).toBeTruthy();
+
+  // Its first payment (today) is listed under its own name, in its category.
+  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
+  expect(await screen.findByText('Netflix')).toBeTruthy();
+  expect(screen.getByText('Entertainment · Repeats every 6 months')).toBeTruthy();
 });
 
 it('switches ledger from the home title and adds to that ledger by default', async () => {
@@ -181,9 +183,7 @@ it('switches ledger from the home title and adds to that ledger by default', asy
   const ledger = (await sheet.findByLabelText('Ledger')) as HTMLSelectElement;
   expect(ledger.selectedOptions[0]!.textContent).toBe('Life');
 
-  // An annual plan in Life repeats yearly unless changed.
-  fireEvent.click(await sheet.findByRole('button', { name: /Subscriptions/ }));
-  expect(sheet.getByRole('button', { name: 'Yearly' }).getAttribute('aria-pressed')).toBe('true');
+  expect(await sheet.findByRole('button', { name: /Gifts/ })).toBeTruthy();
 
   // Switching ledger in quick add starts the category choice again.
   const everydayOption = [...ledger.options].find((o) => o.textContent === 'Everyday')!;
@@ -424,23 +424,25 @@ it('opens a category from its tile, changes month there, and goes back to the sa
 it('manages a recurring payment from Settings: pause, resume, edit and delete', async () => {
   const db = getDatabase();
   render(<App />);
-  // Add a monthly bill through quick add.
-  fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
-  let sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
+  // Add a monthly bill from Settings › Recurring payments.
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Recurring payments/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add recurring payment' }));
+  let sheet = within(await screen.findByRole('dialog', { name: 'New payment' }));
+  fireEvent.click(sheet.getByRole('radio', { name: 'Bill' }));
   for (const key of ['5', '0']) fireEvent.click(sheet.getByRole('button', { name: key }));
-  fireEvent.click(await sheet.findByRole('button', { name: /Bills/ }));
+  fireEvent.click(await sheet.findByRole('button', { name: /Home & utilities/ }));
   fireEvent.click(await sheet.findByRole('button', { name: 'Internet' }));
-  fireEvent.click(sheet.getByRole('button', { name: 'Repeat' }));
+  fireEvent.change(sheet.getByLabelText('Name'), { target: { value: 'Internet' } });
   await act(async () => {
-    fireEvent.click(sheet.getByRole('button', { name: /^Add £50\.00 every month/ }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Add Internet · £50.00 monthly' }));
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-  // Settings › Recurring payments.
-  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
-  fireEvent.click(await screen.findByRole('button', { name: /Recurring payments.*1 bill, 0 subscriptions/ }));
   expect(await screen.findByRole('heading', { name: 'Recurring payments', level: 1 })).toBeTruthy();
-  expect(within(screen.getByRole('region', { name: 'What goes out' })).getByText('£50.00')).toBeTruthy();
+  await waitFor(() =>
+    expect(within(screen.getByRole('region', { name: 'What goes out' })).getByText('£50.00')).toBeTruthy(),
+  );
 
   // Pause and resume in the details sheet.
   fireEvent.click(await screen.findByRole('button', { name: /Internet/ }));
@@ -462,7 +464,7 @@ it('manages a recurring payment from Settings: pause, resume, edit and delete', 
   const editor = within(await screen.findByRole('dialog', { name: 'Edit payment' }));
   fireEvent.click(editor.getByRole('button', { name: 'Delete' }));
   fireEvent.click(editor.getByRole('button', { name: '5' }));
-  const saveButton = editor.getByRole('button', { name: /^Save £55\.00 every month/ }) as HTMLButtonElement;
+  const saveButton = editor.getByRole('button', { name: 'Save £55.00' }) as HTMLButtonElement;
   // Save turns on once the ledger's categories have loaded.
   await waitFor(() => expect(saveButton.disabled).toBe(false));
   await act(async () => {
@@ -675,31 +677,6 @@ it('switches Appearance and exports every expense as CSV from Settings', async (
   click.mockRestore();
 });
 
-it('adds a recurring payment from Recurring payments, offering only bills and subscriptions', async () => {
-  const db = getDatabase();
-  render(<App />);
-  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
-  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
-  fireEvent.click(await screen.findByRole('button', { name: /Recurring payments/ }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Add recurring payment' }));
-
-  const sheet = within(await screen.findByRole('dialog', { name: 'Add payment' }));
-  const grid = within(await sheet.findByRole('group', { name: 'Category' }));
-  await waitFor(() => expect(grid.getAllByRole('button')).toHaveLength(2));
-  expect(grid.getByRole('button', { name: /Bills/ })).toBeTruthy();
-  expect(grid.getByRole('button', { name: /Subscriptions/ })).toBeTruthy();
-
-  // A bill repeats without turning on Repeat.
-  for (const key of ['4', '0']) fireEvent.click(sheet.getByRole('button', { name: key }));
-  fireEvent.click(grid.getByRole('button', { name: /Bills/ }));
-  expect(sheet.queryByRole('button', { name: 'Repeat' })).toBeNull();
-  await act(async () => {
-    fireEvent.click(sheet.getByRole('button', { name: /^Add £40\.00 every month/ }));
-  });
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(await db.recurring.count()).toBe(1);
-});
-
 it('edits the shared categories from Settings: rename, subcategories with Undo, archive, and a new one', async () => {
   const db = getDatabase();
   render(<App />);
@@ -854,35 +831,6 @@ it('manages ledgers from Settings: rename, categories with Undo, archive and del
   expect(await screen.findByRole('button', { name: /^Travel/ })).toBeTruthy();
 });
 
-it('names a new bill while adding its recurring payment', async () => {
-  const db = getDatabase();
-  render(<App />);
-  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
-  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
-  fireEvent.click(await screen.findByRole('button', { name: /Recurring payments/ }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Add recurring payment' }));
-
-  const sheet = within(await screen.findByRole('dialog', { name: 'Add payment' }));
-  for (const key of ['2', '5']) fireEvent.click(sheet.getByRole('button', { name: key }));
-  fireEvent.click(await sheet.findByRole('button', { name: /Bills/ }));
-  fireEvent.click(await sheet.findByRole('button', { name: 'New bill' }));
-  const field = sheet.getByLabelText('Name of the new bill');
-  fireEvent.change(field, { target: { value: 'Insurance' } });
-  await act(async () => {
-    fireEvent.blur(field);
-  });
-  // The new bill is chosen, ready for the payment.
-  expect((await sheet.findByRole('button', { name: 'Insurance' })).getAttribute('aria-pressed')).toBe('true');
-  await act(async () => {
-    fireEvent.click(sheet.getByRole('button', { name: /^Add £25\.00 every month/ }));
-  });
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-  const insurance = (await db.subcategories.toArray()).find((s) => s.name === 'Insurance')!;
-  const [rule] = await db.recurring.toArray();
-  expect(rule).toMatchObject({ amount: 2500, subcategoryId: insurance.id, kind: 'bill' });
-});
-
 it('saves switcher ticks immediately, opens hidden ledgers under More, and keeps them usable', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Everyday' }));
@@ -1032,13 +980,13 @@ it('saves Home layout order and uses it in quick add', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Edit layout' }));
   const list = within(screen.getByRole('list', { name: 'Categories' }));
   const before = list.getAllByRole('listitem').map((item) => item.textContent);
-  await act(async () => { fireEvent.keyDown(list.getByRole('button', { name: 'Move Bills' }), { key: 'ArrowRight' }); });
+  await act(async () => { fireEvent.keyDown(list.getByRole('button', { name: 'Move Home & utilities' }), { key: 'ArrowRight' }); });
   await waitFor(() => expect(list.getAllByRole('listitem')[1]!.textContent).toBe(before[0]));
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
   const choices = await sheet.findByRole('group', { name: 'Category' });
-  expect((await within(choices).findAllByRole('button')).map((button) => button.textContent).slice(0, 2)).toEqual(['Subscriptions', 'Bills']);
+  expect((await within(choices).findAllByRole('button')).map((button) => button.textContent).slice(0, 2)).toEqual(['Apps & services', 'Home & utilities']);
 });
 
 it('shows Welcome on a new device and sets up the starter ledgers only when chosen', async () => {
@@ -1107,4 +1055,45 @@ it('erases all data from Settings after showing what goes, then shows Welcome', 
   expect(window.localStorage.getItem('tally.budgetPromptHidden.some-ledger')).toBeNull();
   expect(window.localStorage.getItem('tally.theme')).toBe('dark');
   window.localStorage.clear();
+});
+
+it("manages a category's bills and subscriptions from its page, and links an expense back to its payment", async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Categories/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Apps & services/ }));
+  expect(await screen.findByRole('heading', { name: 'Bills and subscriptions' })).toBeTruthy();
+
+  // Add one here: the editor starts in this category.
+  fireEvent.click(screen.getByRole('button', { name: 'Add bill or subscription' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'New payment' }));
+  expect(await sheet.findByRole('button', { name: 'Change category (now Apps & services)' })).toBeTruthy();
+  fireEvent.click(sheet.getByRole('button', { name: 'Streaming' }));
+  for (const key of ['8', 'Decimal point', '9', '9']) fireEvent.click(sheet.getByRole('button', { name: key }));
+  fireEvent.change(sheet.getByLabelText('Name'), { target: { value: 'Netflix' } });
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: 'Add Netflix · £8.99 monthly' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByRole('button', { name: /^Netflix/ })).toBeTruthy();
+
+  // Removing the subcategory it uses asks first; Cancel keeps everything.
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Streaming' }));
+  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  expect(confirm.mock.calls[0]![0]).toContain('Netflix uses it');
+  const [rule] = await db.recurring.toArray();
+  expect(rule!.subcategoryId).not.toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Streaming' }));
+  await waitFor(async () => expect((await db.recurring.get(rule!.id))!.subcategoryId).toBeNull());
+
+  // The payment it added today opens with a link back to Netflix.
+  fireEvent.click(tabs().getByRole('button', { name: 'Transactions' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Netflix/ }));
+  const edit = within(await screen.findByRole('dialog', { name: 'Edit expense' }));
+  expect(await edit.findByText('Added by Netflix')).toBeTruthy();
+  fireEvent.click(edit.getByRole('button', { name: /Edit Netflix/ }));
+  expect(await screen.findByRole('dialog', { name: 'Edit payment' })).toBeTruthy();
 });

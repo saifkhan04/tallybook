@@ -40,8 +40,8 @@ describe('seedIfEmpty', () => {
     const view = await everyday();
     expect(view.ledger).toMatchObject({ name: 'Everyday', period: 'month', currency: 'GBP', hidden: false });
     expect(view.categories.map((c) => c.category.name)).toEqual([
-      'Bills',
-      'Subscriptions',
+      'Home & utilities',
+      'Apps & services',
       'Dining',
       'Food on the go',
       'Groceries',
@@ -61,13 +61,8 @@ describe('seedIfEmpty', () => {
   it('saves the whole starter category list with sync fields', async () => {
     const categories = await db.categories.toArray();
     expect(categories).toHaveLength(20);
-    const recurring = [...categories]
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .filter((c) => c.recurring !== null).map((c) => [c.name, c.recurring]);
-    expect(recurring).toEqual([
-      ['Bills', 'bill'],
-      ['Subscriptions', 'subscription'],
-    ]);
+    // Bills and subscriptions are payment types now, so no category has a type of its own.
+    expect(categories.every((c) => !('recurring' in c))).toBe(true);
     expect(categories[0]).toMatchObject({ ownerId: null, deletedAt: null, updatedAt: now.toISOString() });
   });
 
@@ -87,7 +82,7 @@ describe('seedIfEmpty', () => {
     ]);
     const names = async (index: number) =>
       (await getLedgerView(db, ledgers[index]!.id))!.categories.map((c) => c.category.name);
-    expect(await names(1)).toEqual(['Gifts', 'Self care', 'Charity', 'Subscriptions']);
+    expect(await names(1)).toEqual(['Gifts', 'Self care', 'Charity', 'Apps & services']);
     expect((await getLedgerView(db, ledgers[1]!.id))!.categories.map((c) => c.category.colour)).toEqual(['rose', 'sky', 'green', 'violet']);
     expect(await names(2)).toEqual(['Clothes', 'Electronics', 'Tech accessories', 'Home', 'Fitness']);
     expect(await names(3)).toEqual([
@@ -104,7 +99,7 @@ describe('seedIfEmpty', () => {
   it('shares one category between ledgers but places it separately in each', async () => {
     const [everydayLedger, life] = await listLedgers(db);
     const subscriptions = async (ledgerId: string) =>
-      (await getLedgerView(db, ledgerId))!.categories.find((c) => c.category.name === 'Subscriptions')!;
+      (await getLedgerView(db, ledgerId))!.categories.find((c) => c.category.name === 'Apps & services')!;
     const inEveryday = await subscriptions(everydayLedger!.id);
     const inLife = await subscriptions(life!.id);
     expect(inLife.category.id).toBe(inEveryday.category.id);

@@ -22,14 +22,16 @@ These are the words used in code, the database and the UI.
 | **Template** | A ready-made ledger (name, period, categories) used to create a new ledger, which can then be changed. |
 | **Budget** | The amount for one ledger category in one period, saved with the period it starts from. A ledger's budget is the sum of its categories' budgets. |
 | **Expense** | An amount spent on a date, in a ledger category, with an optional subcategory and note. There is no income and no balance. |
-| **Recurring payment** | A rule that adds the same expense every month or every year, with a type of **Bill** or **Subscription**. |
+| **Recurring payment** | A named bill or subscription (Rent, Netflix) that adds the same expense to its category every month, 3 months, 6 months or year. |
 
 ### Rules
 
 - **Periods are calendar periods.** Months start on the 1st and years on 1 January. Nothing carries over from one period to the next.
 - **Budgets never rewrite history.** Each budget row has a `startsFrom` period. A period is judged against the latest budget that started on or before it. Changing a budget applies from this period or the next one, never earlier.
 - **Moving a category to another ledger** asks whether past expenses move too. If they do, those expenses are re-pointed to the new ledger. If not, only expenses from now on go there.
-- **Only bills and subscriptions repeat.** Each category says whether it's a subscription category (always recurring, since a subscription is recurring by definition), a bill category (one-off or recurring, the user's choice) or neither (never recurring). A recurring payment's type, Bill or Subscription, comes from its category.
+- **Bills and subscriptions belong to payments, not categories.** Each recurring payment has its own name and type (**Bill** or **Subscription**) and can sit in any category, with an optional subcategory. They're set up in Settings › Recurring payments or on a category's page, in the quick add layout; quick add itself only records spending that happened. "Bill(s)" and "Subscription(s)" can't be used as names for categories, subcategories or ledgers.
+- **A payment that isn't monthly can go in a monthly ledger**, but the editor and the Move category sheet warn that each payment counts in full in its month.
+- **Removing or archiving what a payment uses says so first.** Removing a subcategory takes it off the payments still running (their past expenses keep it). Archiving a category, or taking it out of a ledger, ends its running payments. Undo puts both back.
 - **Recurring payments are added at the start of their day.** A monthly payment due on the 29th, 30th or 31st falls on the last day of shorter months.
 
 ## Tech stack
@@ -79,8 +81,7 @@ Quick add is opened from several screens. The `app` layer owns the sheet's open 
 All amounts are whole pence. All rows have the sync fields listed under [Sync](#sync).
 
 ```
-Category        id, name, icon, colour, sortOrder, archived,
-                recurring ('subscription' | 'bill' | null)
+Category        id, name, icon, colour, sortOrder, archived
 Subcategory     id, categoryId, name, sortOrder, archived
 Ledger          id, name, icon, period ('month' | 'year'), currency ('GBP'),
                 sortOrder, archived, hidden
@@ -88,8 +89,9 @@ LedgerCategory  id, ledgerId, categoryId, sortOrder
 Budget          id, ledgerCategoryId, startsFrom ('2026-12' or '2026'), amount
 Expense         id, ledgerCategoryId, subcategoryId?, amount, date, note?,
                 recurringId?
-Recurring       id, ledgerCategoryId, subcategoryId?, amount, note?,
-                kind ('bill' | 'subscription'), every ('month' | 'year'),
+Recurring       id, name, kind ('bill' | 'subscription'), ledgerCategoryId,
+                subcategoryId?, amount,
+                every ('month' | '3-months' | '6-months' | 'year'),
                 startDate, endDate?, paused
 ```
 

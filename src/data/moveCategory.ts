@@ -3,7 +3,7 @@ import { budgetInForce, periodKey } from '../domain/budget.ts';
 import type { IsoDate } from '../domain/dates.ts';
 import type { Category, Id, Ledger, LedgerCategory } from '../domain/model.ts';
 import { sumPence, type Pence } from '../domain/money.ts';
-import { recurringStatus } from '../domain/recurring.ts';
+import { recurringStatus, type Recurring } from '../domain/recurring.ts';
 import { zeroBudgets } from './budgets.ts';
 import type { TallyDatabase } from './db.ts';
 import { newId } from './ids.ts';
@@ -28,6 +28,8 @@ export interface MoveCategoryView {
   futureExpenseCount: number;
   budget: Pence;
   recurringCount: number;
+  /** Running payments that aren't monthly: each would land whole in one month of a monthly ledger. */
+  notMonthly: { name: string; every: Recurring['every'] }[];
 }
 
 async function getSource(db: TallyDatabase, id: Id) {
@@ -69,6 +71,9 @@ export async function getMoveCategoryView(db: TallyDatabase, id: Id, today: IsoD
     futureExpenseCount: expenses.length - past.length,
     budget: budgetInForce(budgets, id, periodKey(source.ledger.period, today)),
     recurringCount: recurring.filter((r) => live(r) && recurringStatus(r, today) !== 'ended').length,
+    notMonthly: recurring
+      .filter((r) => live(r) && r.every !== 'month' && recurringStatus(r, today) !== 'ended')
+      .map((r) => ({ name: r.name, every: r.every })),
   };
 }
 

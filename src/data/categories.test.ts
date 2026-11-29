@@ -69,14 +69,14 @@ describe('checkName', () => {
 describe('categories', () => {
   it('lists the shared list with the ledgers each category is in', async () => {
     const list = await listCategories(db);
-    const subscriptions = list.find((c) => c.category.name === 'Subscriptions')!;
+    const subscriptions = list.find((c) => c.category.name === 'Apps & services')!;
     expect(subscriptions.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life']);
     expect(list.find((c) => c.category.name === 'Charity')!.subcategoryCount).toBe(0);
   });
 
   it('creates a category at the end of the list, refusing a name already used', async () => {
     const created = await createCategory(db, { name: ' Pets ', icon: 'heart', colour: 'lime' }, [], now);
-    expect(created).toMatchObject({ name: 'Pets', recurring: null });
+    expect(created).toMatchObject({ name: 'Pets' });
     const list = await listCategories(db);
     expect(list.at(-1)!.category.id).toBe(created.id);
     expect(await refusal(createCategory(db, { name: 'pets', icon: 'heart', colour: 'lime' }, [], now))).toEqual({
@@ -86,27 +86,51 @@ describe('categories', () => {
   });
 
   it('renames a category, refusing a name already used', async () => {
-    const bills = await everydayCategory('Bills');
+    const bills = await everydayCategory('Home & utilities');
     await updateCategory(db, bills.category.id, { name: 'Household bills', icon: 'zap' }, now);
-    expect(await db.categories.get(bills.category.id)).toMatchObject({ name: 'Household bills', icon: 'zap', recurring: 'bill' });
+    expect(await db.categories.get(bills.category.id)).toMatchObject({ name: 'Household bills', icon: 'zap' });
     expect(await refusal(updateCategory(db, bills.category.id, { name: 'dining' }, now))).toMatchObject({ problem: 'name-taken' });
   });
 
-  it("won't archive a category while a recurring payment runs in it", async () => {
-    const bills = await everydayCategory('Bills');
-    const rule = await addRecurring(
-      db,
-      { ledgerCategoryId: bills.ledgerCategory.id, subcategoryId: null, amount: 5000, note: null, every: 'month', startDate: '2026-12-01', endDate: null },
-      today,
-      now,
-    );
-    expect(await refusal(archiveCategory(db, bills.category.id, today, now))).toEqual({ problem: 'recurring-running', count: 1 });
-    expect((await getCategoryEditView(db, bills.category.id, today))!.runningRecurring).toBe(1);
+  it('archiving ends the payments still running in it, and Undo starts them again', async () => {
+    const bills = await everydayCategory('Home & utilities');
+    const input = {
+      ledgerCategoryId: bills.ledgerCategory.id,
+      subcategoryId: null,
+      amount: 5000,
+      name: 'Rent',
+      kind: 'bill' as const,
+      every: 'month' as const,
+      startDate: '2026-12-01',
+      endDate: null,
+    };
+    const running = await addRecurring(db, input, today, now);
+    const ending = await addRecurring(db, { ...input, name: 'Water', endDate: '2027-06-01' }, today, now);
+    const ended = await addRecurring(db, { ...input, name: 'Old phone', startDate: '2026-01-01' }, today, now);
+    await setRecurringEndDate(db, ended.id, '2026-02-01', now);
+    expect((await getCategoryEditView(db, bills.category.id, today))!.payments.map((p) => p.name)).toEqual(['Rent', 'Water']);
 
-    // Once it has ended, archiving is allowed.
-    await setRecurringEndDate(db, rule.id, '2026-11-01', now);
-    await archiveCategory(db, bills.category.id, today, now);
+    const snapshot = await archiveCategory(db, bills.category.id, today, now);
     expect((await db.categories.get(bills.category.id))!.archived).toBe(true);
+    expect((await db.recurring.get(running.id))!.endDate).toBe(today);
+    expect((await db.recurring.get(ending.id))!.endDate).toBe(today);
+    expect((await db.recurring.get(ended.id))!.endDate).toBe('2026-02-01');
+    expect(snapshot.endedPayments).toHaveLength(2);
+
+    await restoreCategory(db, bills.category.id, now, snapshot);
+    expect((await db.recurring.get(running.id))!.endDate).toBeNull();
+    expect((await db.recurring.get(ending.id))!.endDate).toBe('2027-06-01');
+  });
+
+  it('refuses Bill and Subscription as names: they are payment types', async () => {
+    for (const name of ['Bills', 'subscription', ' Subscriptions ']) {
+      expect(await refusal(createCategory(db, { name, icon: 'heart', colour: 'lime' }, [], now))).toMatchObject({
+        problem: 'name-reserved',
+      });
+    }
+    const dining = await everydayCategory('Dining');
+    expect(await refusal(addSubcategory(db, dining.category.id, 'Bill', now))).toMatchObject({ problem: 'name-reserved' });
+    expect(checkName('Billing', [])).toBeNull();
   });
 
   it('archives a category with its budget at 0 from this month, and Undo brings the budget back', async () => {
@@ -149,7 +173,7 @@ describe('subcategories', () => {
     expect(view.subcategories.map((s) => s.name)).toEqual(['Health', 'Animal welfare']);
 
     // Never used, so removing deletes it; the same name again is a new one.
-    await removeSubcategory(db, health.id, now);
+    await removeSubcategory(db, health.id, today, now);
     view = (await getCategoryEditView(db, charity.id, today))!;
     expect(view.subcategories.map((s) => s.name)).toEqual(['Animal welfare']);
     expect((await addSubcategory(db, charity.id, 'health', now)).id).not.toBe(health.id);
@@ -203,12 +227,44 @@ describe('deleting', () => {
     const dining = await everydayCategory('Dining');
     const [cafes, restaurants] = dining.subcategories;
     await addExpense(db, { ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: cafes!.id, amount: 450, date: today, note: null }, now);
-    expect(await removeSubcategory(db, cafes!.id, now)).toBe('archived');
+    expect((await removeSubcategory(db, cafes!.id, today, now)).outcome).toBe('archived');
     // Kept for its expenses, so adding the name again brings it back.
     expect((await addSubcategory(db, dining.category.id, 'cafés', now)).id).toBe(cafes!.id);
-    expect(await removeSubcategory(db, restaurants!.id, now)).toBe('deleted');
+    expect((await removeSubcategory(db, restaurants!.id, today, now)).outcome).toBe('deleted');
     expect((await db.subcategories.get(restaurants!.id))!.deletedAt).not.toBeNull();
     await restoreSubcategory(db, restaurants!.id, now);
     expect((await db.subcategories.get(restaurants!.id))!.deletedAt).toBeNull();
+  });
+});
+
+describe('removing a subcategory a payment uses', () => {
+  it('takes it off the payments still running, keeps past expenses on it, and Undo puts it back', async () => {
+    const apps = await everydayCategory('Apps & services');
+    const streaming = apps.subcategories.find((s) => s.name === 'Streaming')!;
+    const netflix = await addRecurring(
+      db,
+      {
+        ledgerCategoryId: apps.ledgerCategory.id,
+        subcategoryId: streaming.id,
+        amount: 1099,
+        name: 'Netflix',
+        kind: 'subscription',
+        every: 'month',
+        startDate: '2026-11-08',
+        endDate: null,
+      },
+      today,
+      now,
+    );
+    const paid = (await db.expenses.where('recurringId').equals(netflix.id).toArray())[0]!;
+
+    const removed = await removeSubcategory(db, streaming.id, today, now);
+    expect(removed).toEqual({ outcome: 'archived', paymentIds: [netflix.id] });
+    expect((await db.recurring.get(netflix.id))!.subcategoryId).toBeNull();
+    expect((await db.expenses.get(paid.id))!.subcategoryId).toBe(streaming.id);
+
+    await restoreSubcategory(db, streaming.id, now, removed.paymentIds);
+    expect((await db.recurring.get(netflix.id))!.subcategoryId).toBe(streaming.id);
+    expect((await db.subcategories.get(streaming.id))!.archived).toBe(false);
   });
 });

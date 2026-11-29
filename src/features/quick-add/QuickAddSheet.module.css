@@ -212,39 +212,6 @@
 }
 
 
-/*
- * The subcategory row slides open (and the sheet grows upward with it) once a
- * category with subcategories is picked. The negative margin cancels the
- * column gap while it's closed.
- */
-.reveal {
-  display: grid;
-  grid-template-rows: 0fr;
-  margin-top: -10px;
-  opacity: 0;
-  transition:
-    grid-template-rows 320ms cubic-bezier(0.32, 0.72, 0, 1),
-    margin-top 320ms cubic-bezier(0.32, 0.72, 0, 1),
-    opacity 200ms ease-out;
-}
-
-.reveal.open {
-  grid-template-rows: 1fr;
-  margin-top: 0;
-  opacity: 1;
-}
-
-.revealInner {
-  min-height: 0;
-  overflow: hidden;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reveal {
-    transition: none;
-  }
-}
-
 
 .subChip {
   height: 40px;
@@ -262,24 +229,6 @@
   border-color: var(--ink);
   background: var(--ink);
   color: var(--on-ink);
-}
-
-.newChip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  border-style: dashed;
-  color: var(--link);
-}
-
-/* The New chip, once tapped: a chip-shaped field for the name. */
-.newInput {
-  width: 140px;
-  border-color: var(--ink);
-  background: var(--card);
-  /* 16px or more stops iOS zooming in. */
-  font-size: 1rem;
-  outline: none;
 }
 
 .row {
@@ -378,37 +327,6 @@
   opacity: 0.4;
 }
 
-.repeatButton {
-  flex: none;
-  height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--control);
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  transition:
-    transform 140ms ease-out,
-    background-color 160ms ease-out,
-    color 160ms ease-out;
-}
-
-.repeatButton.repeatOn {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.repeatButton:active,
-.repeatButton[data-pressed] {
-  transform: scale(0.95);
-  transition-duration: 40ms;
-}
-
 .repeatPanel {
   background: var(--accent-soft);
   border-radius: 16px;
@@ -424,36 +342,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-.segmented {
-  height: 44px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--card);
-  display: flex;
-  gap: 2px;
-}
-
-.segment {
-  height: 38px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  transition:
-    background-color 160ms ease-out,
-    color 160ms ease-out;
-}
-
-.segment.segmentOn {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
 }
 
 .endsButton {
@@ -579,4 +467,138 @@
   .subView {
     animation: none;
   }
+}
+
+/* Bill or Subscription, for a recurring payment. */
+.kinds {
+  height: 44px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--control);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.kind {
+  width: 100%;
+  height: 38px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+
+.kind.kindOn {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* How often a payment repeats: a menu, like the ledger pill. */
+.everyButton {
+  background: var(--accent);
+  color: var(--on-accent);
+  gap: 6px;
+}
+
+/* A payment that isn't monthly, in a monthly ledger. */
+.lumpWarning {
+  margin: 0;
+  padding: 0 2px;
+  display: flex;
+  gap: 6px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--cat-amber-ink);
+}
+
+.lumpWarning > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.movePast {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.movePast input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+/* Editing an expense a payment added: which payment, and a way to it. */
+.sourceWrap {
+  display: block;
+  border-radius: 16px;
+}
+
+.source {
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: opacity 120ms ease;
+}
+
+.source:active,
+.source[data-pressed] {
+  opacity: 0.6;
+}
+
+.sourceIcon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--accent-soft-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sourceText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sourceName {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.sourceDetail {
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.sourceLink {
+  flex: none;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--link);
 }

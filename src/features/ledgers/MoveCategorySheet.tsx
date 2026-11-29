@@ -151,6 +151,15 @@ export function MoveCategorySheet({ ledgerCategoryId, today, onClose, onMoved }:
                 {view.recurringCount} recurring {view.recurringCount === 1 ? 'payment follows' : 'payments follow'} this category. Their schedules stay the same.
               </p>}
               {view.futureExpenseCount > 0 && <p className={styles.hint}>Future-dated expenses move to {target.name} too.</p>}
+              {target.period === 'month' && view.notMonthly.length > 0 && (
+                <p className={`${styles.note} ${styles.lumpNote}`}>
+                  <Icon name="alert" size={16} />
+                  <span>
+                    {view.notMonthly.map((p) => p.name).join(', ')} {view.notMonthly.length === 1 ? 'isn’t' : 'aren’t'}{' '}
+                    monthly. {target.name} is a monthly ledger, so each payment counts in full in the month it’s paid.
+                  </span>
+                </p>
+              )}
             </>
           )}
           <div className={styles.footer}>

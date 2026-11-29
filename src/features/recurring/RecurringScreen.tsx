@@ -5,7 +5,7 @@ import { listRecurringViews, type RecurringView } from '../../data/recurring.ts'
 import { formatShortDay, type IsoDate } from '../../domain/dates.ts';
 import type { Id } from '../../domain/model.ts';
 import { formatPence } from '../../domain/money.ts';
-import { describeDay, nextDueDate, recurringStatus, recurringTotals } from '../../domain/recurring.ts';
+import { describeDay, KIND_LABELS, nextDueDate, recurringStatus, recurringTotals } from '../../domain/recurring.ts';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
@@ -14,7 +14,7 @@ import styles from './RecurringScreen.module.css';
 export interface RecurringScreenProps {
   today: IsoDate;
   onBack: () => void;
-  /** Opens quick add for a new recurring payment: bill and subscription categories only, always repeating. */
+  /** Opens the editor for a new bill or subscription. */
   onAdd: () => void;
   onOpen: (id: Id) => void;
 }
@@ -46,6 +46,7 @@ export function RecurringScreen({ today, onBack, onAdd, onOpen }: RecurringScree
   const ended = shown.filter((v) => recurringStatus(v.recurring, today) === 'ended');
   const running = shown.filter((v) => recurringStatus(v.recurring, today) !== 'ended');
   const monthly = running.filter((v) => v.recurring.every === 'month').sort(sortByNext);
+  const everyFewMonths = running.filter((v) => v.recurring.every === '3-months' || v.recurring.every === '6-months').sort(sortByNext);
   const yearly = running.filter((v) => v.recurring.every === 'year').sort(sortByNext);
   const summaryDetail = [
     `Bills ${formatPence(totals.monthly.bills)}`,
@@ -89,7 +90,7 @@ export function RecurringScreen({ today, onBack, onAdd, onOpen }: RecurringScree
         <p className={styles.summaryDetail}>{summaryDetail}</p>
         {totals.yearly > 0 && (
           <p className={styles.summaryYearly}>
-            <strong>+ {formatPence(totals.yearly)} a year</strong> <span>in yearly payments</span>
+            <strong>+ {formatPence(totals.yearly)} a year</strong> <span>in payments that aren’t monthly</span>
           </p>
         )}
       </section>
@@ -113,6 +114,7 @@ export function RecurringScreen({ today, onBack, onAdd, onOpen }: RecurringScree
             ))}
           </div>
           {group('Every month', 'by next date', monthly)}
+          {group('Every 3 or 6 months', 'by next date', everyFewMonths)}
           {group('Every year', 'by next date', yearly)}
           {group('Ended', 'no more payments', ended, true)}
           {shown.length === 0 && <p className={styles.empty}>None of these yet.</p>}
@@ -125,9 +127,13 @@ export function RecurringScreen({ today, onBack, onAdd, onOpen }: RecurringScree
 function Row({ view, today, onOpen }: { view: RecurringView; today: IsoDate; onOpen: () => void }) {
   const { recurring, category } = view;
   const status = recurringStatus(recurring, today);
-  const kind = recurring.kind === 'bill' ? 'Bill' : 'Subscription';
   const next = nextDueDate(recurring, today);
-  const detail = status === 'paused' ? `${kind} · Paused` : `${kind} · ${describeDay(recurring.every, recurring.startDate)}`;
+  const detail = [
+    KIND_LABELS[recurring.kind],
+    category.name,
+    ...(view.ledger.name !== 'Everyday' ? [view.ledger.name] : []),
+    status === 'paused' ? 'Paused' : describeDay(recurring.every, recurring.startDate),
+  ].join(' · ');
   let when: string;
   if (status === 'paused') when = 'Paused';
   else if (status === 'ended') when = recurring.endDate ? `Ended ${formatShortDay(recurring.endDate, today)}` : 'Ended';
@@ -138,10 +144,7 @@ function Row({ view, today, onOpen }: { view: RecurringView; today: IsoDate; onO
       <CategoryIcon icon={category.icon} colour={category.colour} />
       <span className={styles.rowText}>
         <span className={styles.rowName}>{view.name}</span>
-        <span className={styles.rowDetail}>
-          {detail}
-          {view.ledger.name !== 'Everyday' && ` · ${view.ledger.name}`}
-        </span>
+        <span className={styles.rowDetail}>{detail}</span>
       </span>
       <span className={styles.rowEnd}>
         <span className={styles.rowAmount}>{formatPence(recurring.amount)}</span>

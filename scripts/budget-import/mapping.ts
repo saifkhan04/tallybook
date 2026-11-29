@@ -10,27 +10,30 @@ export interface Target {
   ledger: TallyLedger;
   category: string;
   subcategory: string | null;
+  /** The name a recurring bill here gets, when its subcategory doesn't say it (Gym). */
+  payment?: string;
 }
 
 type Rules = Record<string, Record<string, Record<string, Target>>>;
 
-const to = (ledger: TallyLedger, category: string, subcategory: string | null = null): Target => ({
+const to = (ledger: TallyLedger, category: string, subcategory: string | null = null, payment?: string): Target => ({
   ledger,
   category,
   subcategory,
+  ...(payment ? { payment } : {}),
 });
 
 const RULES: Rules = {
   Everyday: {
     'Home Bills': {
-      Rent: to('Everyday', 'Bills', 'Rent'),
-      'Council Tax': to('Everyday', 'Bills', 'Council tax'),
-      Water: to('Everyday', 'Bills', 'Water'),
-      Internet: to('Everyday', 'Bills', 'Internet'),
-      Phone: to('Everyday', 'Bills', 'Phone'),
-      Electric: to('Everyday', 'Bills', 'Energy'),
-      Fitness: to('Everyday', 'Bills', 'Gym'),
-      '': to('Everyday', 'Bills'),
+      Rent: to('Everyday', 'Home & utilities', 'Rent'),
+      'Council Tax': to('Everyday', 'Home & utilities', 'Council tax'),
+      Water: to('Everyday', 'Home & utilities', 'Water'),
+      Internet: to('Everyday', 'Home & utilities', 'Internet'),
+      Phone: to('Everyday', 'Home & utilities', 'Phone'),
+      Electric: to('Everyday', 'Home & utilities', 'Energy'),
+      Fitness: to('Everyday', 'Home & utilities', null, 'Gym'),
+      '': to('Everyday', 'Home & utilities'),
     },
     'Eating Out': {
       Restaurants: to('Everyday', 'Dining', 'Restaurants'),

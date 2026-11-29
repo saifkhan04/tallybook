@@ -45,7 +45,7 @@ async function categoryNames(ledgerId: string) {
 describe('setting up a new ledger', () => {
   it('offers the shared list in its order, and picks a template’s categories in the template’s order', async () => {
     const view = await getNewLedgerView(db);
-    expect(view.options.map(choiceName).slice(0, 3)).toEqual(['Bills', 'Subscriptions', 'Dining']);
+    expect(view.options.map(choiceName).slice(0, 3)).toEqual(['Home & utilities', 'Apps & services', 'Dining']);
     expect(view.options.every((o) => o.kind === 'saved')).toBe(true);
     expect((await travelChoices()).map(choiceName)).toEqual([
       'Flights',
@@ -149,7 +149,7 @@ describe('creating a ledger', () => {
     );
     expect(await categoryNames(ledger.id)).toEqual(['Venue hire', 'Gifts']);
     const venue = (await db.categories.toArray()).find((c) => c.name === 'Venue hire')!;
-    expect(venue).toMatchObject({ icon: 'target', recurring: null, archived: false });
+    expect(venue).toMatchObject({ icon: 'target', archived: false });
   });
 
   it('keeps a category made earlier in the setup choices', async () => {

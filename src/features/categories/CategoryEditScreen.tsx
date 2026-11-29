@@ -12,13 +12,16 @@ import {
   restoreCategory,
   restoreSubcategory,
   updateCategory,
+  type ArchiveSnapshot,
   type CategoryFields,
 } from '../../data/categories.ts';
-import type { BudgetSnapshot } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
+import { paymentsUsingSubcategory } from '../../data/recurring.ts';
 import { describeNameProblem } from '../../domain/category.ts';
 import type { IsoDate } from '../../domain/dates.ts';
 import { CATEGORY_COLOURS, type Id, type Subcategory } from '../../domain/model.ts';
+import { formatPence } from '../../domain/money.ts';
+import { describeDay, everyAdverb, KIND_LABELS, recurringTotals } from '../../domain/recurring.ts';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
@@ -32,8 +35,12 @@ export interface CategoryEditScreenProps {
   onBack: () => void;
   /** Shows a message with Undo, after removing a subcategory. */
   onUndoable: (message: string, undo: () => Promise<void>) => void;
-  /** After archiving, so the app can go back to the list with Undo; `snapshots` are the budgets it replaced. */
-  onArchived: (categoryId: Id, name: string, snapshots: BudgetSnapshot[]) => void;
+  /** After archiving, so the app can go back to the list with Undo; `snapshot` is what it replaced. */
+  onArchived: (categoryId: Id, name: string, snapshot: ArchiveSnapshot) => void;
+  /** Adds a bill or subscription in this category. */
+  onAddPayment: (categoryId: Id) => void;
+  /** Opens one of its bills or subscriptions. */
+  onOpenPayment: (recurringId: Id) => void;
   /** After deleting one never used; `stamp` undoes it. */
   onDeleted: (categoryId: Id, name: string, stamp: string) => void;
 }
@@ -41,10 +48,6 @@ export interface CategoryEditScreenProps {
 /** Why a change was refused, in words. */
 function describe(error: unknown, what: 'category' | 'subcategory'): string {
   if (!(error instanceof CategoryChangeError)) return "Couldn't save. Please try again.";
-  if (error.problem === 'recurring-running') {
-    const payments = error.count === 1 ? '1 recurring payment' : `${error.count} recurring payments`;
-    return `It still has ${payments}. End or delete ${error.count === 1 ? 'it' : 'them'} first, in Settings › Recurring payments.`;
-  }
   if (error.problem === 'not-found') return 'This category no longer exists.';
   if (error.problem === 'in-use') return 'It has expenses now, so it can be archived but not deleted.';
   return describeNameProblem(error.problem, what);
@@ -65,6 +68,8 @@ export function CategoryEditScreen({
   onUndoable,
   onArchived,
   onDeleted,
+  onAddPayment,
+  onOpenPayment,
 }: CategoryEditScreenProps) {
   const db = getDatabase();
   const view = useLiveQuery(() => getCategoryEditView(db, categoryId, today), [db, categoryId, today]);
@@ -84,7 +89,17 @@ export function CategoryEditScreen({
     );
   }
 
-  const { category, subcategories, ledgers, usage } = view;
+  const { category, subcategories, ledgers, usage, payments } = view;
+  const totals = recurringTotals(
+    payments.map((p) => p.recurring),
+    today,
+  );
+  const totalsText = [
+    ...(totals.monthly.total > 0 ? [`${formatPence(totals.monthly.total)} a month`] : []),
+    ...(totals.yearly > 0 ? [`${formatPence(totals.yearly)} a year`] : []),
+  ].join(' · ');
+  const names = (list: readonly string[]) =>
+    list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
   // A category never used can be deleted; one with spending can only be archived, to keep its history.
   const unused = usage.expenses + usage.recurring === 0;
   const uses = [
@@ -135,8 +150,18 @@ export function CategoryEditScreen({
   };
 
   const removeSub = async (sub: Subcategory) => {
-    await removeSubcategory(db, sub.id, new Date());
-    onUndoable(`${sub.name} removed`, () => restoreSubcategory(db, sub.id, new Date()));
+    // Payments still using it carry on without it: say which, and let it be called off.
+    const using = await paymentsUsingSubcategory(db, sub.id, today);
+    if (
+      using.length > 0 &&
+      !window.confirm(
+        `Remove ${sub.name}?\n\n${names(using)} ${using.length === 1 ? 'uses' : 'use'} it. Their next payments will have no subcategory. Past expenses keep it.`,
+      )
+    ) {
+      return;
+    }
+    const { paymentIds } = await removeSubcategory(db, sub.id, today, new Date());
+    onUndoable(`${sub.name} removed`, () => restoreSubcategory(db, sub.id, new Date(), paymentIds));
   };
 
   const addSub = async () => {
@@ -160,9 +185,19 @@ export function CategoryEditScreen({
   };
 
   const archive = async () => {
+    // Paused payments count too: archiving ends them as well.
+    const running = payments.map((p) => p.name);
+    if (
+      running.length > 0 &&
+      !window.confirm(
+        `Archive ${category.name}?\n\n${names(running)} still ${running.length === 1 ? 'adds payments' : 'add payments'} here. Archiving ends ${running.length === 1 ? 'it' : 'them'}; past expenses stay. To keep ${running.length === 1 ? 'it' : 'them'}, move ${running.length === 1 ? 'it' : 'each'} to another category first.`,
+      )
+    ) {
+      return;
+    }
     try {
-      const snapshots = await archiveCategory(db, categoryId, today, new Date());
-      onArchived(categoryId, category.name, snapshots);
+      const snapshot = await archiveCategory(db, categoryId, today, new Date());
+      onArchived(categoryId, category.name, snapshot);
     } catch (error) {
       setProblem({ where: 'archive', text: describe(error, 'category') });
     }
@@ -277,10 +312,58 @@ export function CategoryEditScreen({
       </div>
       {problemAt('subs')}
       <p className={styles.hint}>
-        {category.recurring &&
-          `Each ${category.recurring} is a subcategory here. New ones can also be added as you go: tap New when adding a payment. `}
         Renaming a subcategory renames it on past expenses too. Removing one keeps its expenses; they show as No
         subcategory.
+      </p>
+
+      <div className={styles.sectionHead}>
+        <h2 className={styles.sectionTitle}>Bills and subscriptions</h2>
+        {totalsText && <span className={styles.sectionNote}>{totalsText}</span>}
+      </div>
+      <div className={styles.card}>
+        {payments.map(({ recurring, subcategory, ledger, name }) => (
+          <HapticButton
+            key={recurring.id}
+            wrapClassName={styles.rowWrap}
+            className={`${styles.payment} ${recurring.paused ? styles.paused : ''}`}
+            onClick={() => onOpenPayment(recurring.id)}
+          >
+            <span className={styles.paymentIcon}>
+              <Icon name={recurring.kind === 'bill' ? 'receipt' : 'repeat'} size={18} />
+            </span>
+            <span className={styles.rowText}>
+              <span className={styles.rowName}>{name}</span>
+              <span className={styles.rowDetail}>
+                {[
+                  KIND_LABELS[recurring.kind],
+                  ...(ledgers.length > 1 ? [ledger.name] : []),
+                  ...(subcategory ? [subcategory.name] : []),
+                  recurring.paused ? 'Paused' : `${describeDay(recurring.every, recurring.startDate)}`,
+                ].join(' · ')}
+              </span>
+            </span>
+            <span className={styles.paymentAmount}>
+              {formatPence(recurring.amount)}
+              <span className={styles.visuallyHidden}> {everyAdverb(recurring.every)}</span>
+            </span>
+            <span className={styles.chevron}>
+              <Icon name="chevron-right" size={16} strokeWidth={2.5} />
+            </span>
+          </HapticButton>
+        ))}
+        {!category.archived && ledgers.length > 0 && (
+          <HapticButton wrapClassName={styles.rowWrap} className={styles.addPayment} onClick={() => onAddPayment(categoryId)}>
+            <span className={`${styles.removeDot} ${styles.addDot}`}>
+              <Icon name="plus" size={14} strokeWidth={3.5} />
+            </span>
+            Add bill or subscription
+          </HapticButton>
+        )}
+      </div>
+      <p className={styles.hint}>
+        {ledgers.length === 0 && !category.archived
+          ? 'Add it to a ledger first, in Settings › Ledgers, to give it bills or subscriptions.'
+          : 'Each is added automatically on its day. All of them are also in Settings › Recurring payments.'}
       </p>
 
       <h2 className={styles.sectionTitle}>Used in</h2>

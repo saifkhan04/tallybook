@@ -13,7 +13,6 @@ export interface CategoriesScreenProps {
   onOpen: (categoryId: Id) => void;
 }
 
-const TYPE = { bill: 'Bill', subscription: 'Subscription' } as const;
 
 const subcategories = (count: number) =>
   count === 0 ? 'no subcategories' : count === 1 ? '1 subcategory' : `${count} subcategories`;
@@ -43,7 +42,6 @@ export function CategoriesScreen({ onBack, onNew, onOpen }: CategoriesScreenProp
                   {subcategories(subcategoryCount)}
                 </span>
               </span>
-              {category.recurring && <span className={styles.type}>{TYPE[category.recurring]}</span>}
               <span className={styles.chevron}>
                 <Icon name="chevron-right" size={16} strokeWidth={2.5} />
               </span>

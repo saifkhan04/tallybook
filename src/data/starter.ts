@@ -1,5 +1,6 @@
 import type { Category, Ledger, LedgerCategory, Subcategory } from '../domain/model.ts';
 import { LEDGER_TEMPLATES, STARTER_CATEGORIES } from '../domain/templates.ts';
+import { RENAMED_IN_V9 } from '../domain/paymentsV9.ts';
 import { newId } from './ids.ts';
 import { live, syncFields } from './rows.ts';
 
@@ -17,6 +18,11 @@ export interface StarterTables {
   ledgerCategories: RowTable<LedgerCategory>;
 }
 
+/** Today's starter names as they were before schema v9. */
+const NAMES_BEFORE_V9: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(RENAMED_IN_V9).map(([before, after]) => [after, before]),
+);
+
 const nextSortOrder = (rows: { sortOrder: number }[]) => Math.max(-1, ...rows.map((r) => r.sortOrder)) + 1;
 
 /**
@@ -25,7 +31,13 @@ const nextSortOrder = (rows: { sortOrder: number }[]) => Math.max(-1, ...rows.ma
  * templates (Subscriptions, Transport) is one category placed in both ledgers.
  * Nothing that already exists is changed.
  */
-export async function addMissingStarterLedgers(tables: StarterTables, now: Date): Promise<void> {
+export async function addMissingStarterLedgers(
+  tables: StarterTables,
+  now: Date,
+  options: { namesBeforeV9?: boolean } = {},
+): Promise<void> {
+  // Schema upgrades before v9 used the names of the time (Bills, Subscriptions), which v9 then renames.
+  const nameOf = (name: string) => (options.namesBeforeV9 ? (NAMES_BEFORE_V9[name] ?? name) : name);
   const sync = syncFields(now);
 
   const savedCategories = (await tables.categories.toArray()).filter(live);
@@ -33,7 +45,8 @@ export async function addMissingStarterLedgers(tables: StarterTables, now: Date)
   let categoryOrder = nextSortOrder(savedCategories);
   const newCategories: Category[] = [];
   const newSubcategories: Subcategory[] = [];
-  for (const template of STARTER_CATEGORIES) {
+  for (const starter of STARTER_CATEGORIES) {
+    const template = { ...starter, name: nameOf(starter.name) };
     if (byName.has(template.name)) continue;
     const category: Category = {
       id: newId(),
@@ -42,7 +55,6 @@ export async function addMissingStarterLedgers(tables: StarterTables, now: Date)
       colour: template.colour,
       sortOrder: categoryOrder++,
       archived: false,
-      recurring: template.recurring ?? null,
       ...sync,
     };
     byName.set(category.name, category);
@@ -73,7 +85,7 @@ export async function addMissingStarterLedgers(tables: StarterTables, now: Date)
     };
     newLedgers.push(ledger);
     template.categories.forEach((name, index) => {
-      const category = byName.get(name);
+      const category = byName.get(nameOf(name));
       if (!category) throw new Error(`Template uses unknown category ${name}`);
       newLedgerCategories.push({
         id: newId(),

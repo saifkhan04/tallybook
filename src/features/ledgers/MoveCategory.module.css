@@ -220,3 +220,9 @@
 .primary[data-pressed] {
   opacity: 0.65;
 }
+
+/* Payments that aren't monthly, moving into a monthly ledger. */
+.lumpNote {
+  color: var(--cat-amber-ink);
+}
+

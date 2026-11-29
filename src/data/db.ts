@@ -3,6 +3,7 @@ import type { Category, Expense, Id, Ledger, LedgerCategory, Subcategory } from 
 import type { Budget } from '../domain/budget.ts';
 import type { Recurring } from '../domain/recurring.ts';
 import { lifePaletteV8 } from '../domain/categoryPalette.ts';
+import { upgradeRowsToV9 } from '../domain/paymentsV9.ts';
 import { LEDGER_TEMPLATES } from '../domain/templates.ts';
 import { addMissingStarterLedgers } from './starter.ts';
 
@@ -35,7 +36,8 @@ export class TallyDatabase extends Dexie {
       tx
         .table<Category>('categories')
         .toCollection()
-        .modify((category) => {
+        // The field was removed in v9 (payments carry their own type), so it's untyped here.
+        .modify((category: Category & { recurring?: string | null }) => {
           category.recurring = category.name === 'Subscriptions' ? 'subscription' : category.name === 'Bills' ? 'bill' : null;
         }),
     );
@@ -56,6 +58,7 @@ export class TallyDatabase extends Dexie {
           ledgerCategories: tx.table<LedgerCategory, Id>('ledgerCategories'),
         },
         new Date(),
+        { namesBeforeV9: true },
       );
     });
     // v5: budgets per ledger category, each from a month (or year) onwards.
@@ -87,6 +90,18 @@ export class TallyDatabase extends Dexie {
         if (colour) category.colour = colour;
       }),
     );
+    // v9: bills and subscriptions belong to payments: each payment gets a name,
+    // categories lose their type, and Bills and Subscriptions are renamed.
+    this.version(9).upgrade(async (tx) => {
+      const [categories, subcategories, ledgerCategories, recurring] = await Promise.all(
+        ['categories', 'subcategories', 'ledgerCategories', 'recurring'].map((name) => tx.table(name).toArray()),
+      );
+      const changed = upgradeRowsToV9({ categories, subcategories, ledgerCategories, recurring } as Parameters<
+        typeof upgradeRowsToV9
+      >[0]);
+      await tx.table('categories').bulkPut(changed.categories);
+      await tx.table('recurring').bulkPut(changed.recurring);
+    });
   }
 }
 

@@ -56,7 +56,7 @@ export function describeExpense(
     category: string;
     subcategory: string | null;
     /** How often its recurring payment repeats, if it was added by one. */
-    repeats: 'month' | 'year' | null;
+    repeats: 'month' | '3-months' | '6-months' | 'year' | null;
     /** Leave the category out of the detail, for a list that only shows one category. */
     withoutCategory?: boolean;
   },
@@ -70,6 +70,9 @@ export function describeExpense(
   } else if (subcategory && !withoutCategory) {
     details.push(category);
   }
-  if (expense.recurringId !== null) details.push(repeats === 'year' ? 'Repeats yearly' : 'Repeats monthly');
+  if (expense.recurringId !== null) {
+    const how = { month: 'monthly', '3-months': 'every 3 months', '6-months': 'every 6 months', year: 'yearly' };
+    details.push(`Repeats ${how[repeats ?? 'month']}`);
+  }
   return { title, detail: details.join(' · ') };
 }

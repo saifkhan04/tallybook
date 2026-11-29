@@ -6,6 +6,7 @@ import type { Pence } from '../domain/money.ts';
 import { recurringStatus } from '../domain/recurring.ts';
 import { restoreBudgets, zeroBudgets, type BudgetSnapshot } from './budgets.ts';
 import type { TallyDatabase } from './db.ts';
+import { endRunningPayments, restoreEndedPayments, type EndedPayment } from './recurring.ts';
 import { live } from './rows.ts';
 
 /** A change to a ledger that can't be made, with why. */
@@ -185,45 +186,52 @@ export async function reorderLedgerCategories(db: TallyDatabase, orderedIds: rea
  * Takes a category out of a ledger. One never used there (no expenses,
  * recurring payments or budgets) is deleted. Otherwise it's kept for its
  * history: it leaves quick add and the home tiles, and its budget is 0 from
- * this month (or year), so earlier periods keep theirs. Refused while a
- * recurring payment runs in it.
+ * this month (or year), so earlier periods keep theirs. Recurring payments
+ * still running in it there end today; what they added stays.
  */
 export async function removeCategoryFromLedger(
   db: TallyDatabase,
   ledgerCategoryId: Id,
   today: IsoDate,
   now: Date,
-): Promise<{ outcome: 'deleted' | 'archived'; snapshots: BudgetSnapshot[] }> {
+): Promise<{ outcome: 'deleted' | 'archived'; snapshots: BudgetSnapshot[]; endedPayments: EndedPayment[] }> {
   const stamp = now.toISOString();
   return db.transaction('rw', [db.ledgers, db.ledgerCategories, db.expenses, db.recurring, db.budgets], async () => {
     const lc = await db.ledgerCategories.get(ledgerCategoryId);
     const ledger = lc && (await db.ledgers.get(lc.ledgerId));
     if (!lc || !live(lc) || !ledger) throw new LedgerChangeError('not-found');
-    const running = await runningRecurring(db, [lc.id], today);
-    if (running > 0) throw new LedgerChangeError('recurring-running', running);
+    const endedPayments = await endRunningPayments(db, [lc.id], today, now);
     const usage = await usageOf(db, [lc.id]);
     const budgets = await db.budgets.where('ledgerCategoryId').equals(lc.id).filter(live).count();
     if (usage.expenses + usage.recurring + budgets === 0) {
       await db.ledgerCategories.update(lc.id, { deletedAt: stamp, updatedAt: stamp });
-      return { outcome: 'deleted', snapshots: [] };
+      return { outcome: 'deleted', snapshots: [], endedPayments };
     }
     const snapshots = await zeroBudgets(db, [{ ledgerCategoryId: lc.id, key: periodKey(ledger.period, today) }], now);
     await db.ledgerCategories.update(lc.id, { archived: true, updatedAt: stamp });
-    return { outcome: 'archived', snapshots };
+    return { outcome: 'archived', snapshots, endedPayments };
   });
 }
 
-/** Undoes `removeCategoryFromLedger`, putting back the budget it replaced. */
+/** Undoes `removeCategoryFromLedger`, putting back the budget it replaced and the payments it ended. */
 export async function restoreCategoryToLedger(
   db: TallyDatabase,
   ledgerCategoryId: Id,
   snapshots: readonly BudgetSnapshot[],
   now: Date,
+  endedPayments: readonly EndedPayment[] = [],
 ): Promise<void> {
-  await db.transaction('rw', db.ledgerCategories, db.budgets, async () => {
+  await db.transaction('rw', db.ledgerCategories, db.budgets, db.recurring, async () => {
     await db.ledgerCategories.update(ledgerCategoryId, { archived: false, deletedAt: null, updatedAt: now.toISOString() });
     await restoreBudgets(db, snapshots, now);
+    await restoreEndedPayments(db, endedPayments, now);
   });
+}
+
+/** Names of the payments still running in a ledger's category, so taking it out can say which will end. */
+export async function runningPaymentNames(db: TallyDatabase, ledgerCategoryId: Id, today: IsoDate): Promise<string[]> {
+  const recurring = await db.recurring.where('ledgerCategoryId').equals(ledgerCategoryId).toArray();
+  return recurring.filter((r) => live(r) && recurringStatus(r, today) !== 'ended').map((r) => r.name);
 }
 
 /** The other ledgers still in use, so the last one can't be archived or deleted. */

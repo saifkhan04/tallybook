@@ -45,7 +45,10 @@ export function NewCategorySheet({ ledgerId, onClose, onCreated }: NewCategorySh
     } catch (error) {
       setProblem(
         error instanceof CategoryChangeError &&
-          (error.problem === 'name-missing' || error.problem === 'name-taken' || error.problem === 'name-too-long')
+          (error.problem === 'name-missing' ||
+            error.problem === 'name-taken' ||
+            error.problem === 'name-too-long' ||
+            error.problem === 'name-reserved')
           ? describeNameProblem(error.problem, 'category')
           : "Couldn't add it. Please try again.",
       );

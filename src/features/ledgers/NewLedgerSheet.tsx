@@ -182,7 +182,10 @@ export function NewLedgerSheet({ onClose, onCreated }: NewLedgerSheetProps) {
     } catch (error) {
       setProblem(
         error instanceof LedgerChangeError &&
-          (error.problem === 'name-missing' || error.problem === 'name-taken' || error.problem === 'name-too-long')
+          (error.problem === 'name-missing' ||
+            error.problem === 'name-taken' ||
+            error.problem === 'name-too-long' ||
+            error.problem === 'name-reserved')
           ? describeNameProblem(error.problem, 'ledger')
           : "Couldn't make it. Please try again.",
       );

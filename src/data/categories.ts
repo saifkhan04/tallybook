@@ -6,12 +6,19 @@ import { recurringStatus } from '../domain/recurring.ts';
 import { dropZeroBudgets, restoreBudgets, zeroBudgets, type BudgetSnapshot } from './budgets.ts';
 import type { TallyDatabase } from './db.ts';
 import { newId } from './ids.ts';
+import {
+  endRunningPayments,
+  listCategoryRecurring,
+  restoreEndedPayments,
+  type EndedPayment,
+  type RecurringView,
+} from './recurring.ts';
 import { live, syncFields } from './rows.ts';
 
 /** A change that can't be made, with why. */
 export class CategoryChangeError extends Error {
-  readonly problem: NameProblem | 'recurring-running' | 'in-use' | 'not-found';
-  /** For 'recurring-running': how many recurring payments still run; for 'in-use', how many expenses it has. */
+  readonly problem: NameProblem | 'in-use' | 'not-found';
+  /** For 'in-use', how many expenses it has. */
   readonly count: number;
   constructor(problem: CategoryChangeError['problem'], count = 0) {
     super(`Category change refused: ${problem}`);
@@ -31,8 +38,8 @@ export interface CategoryListItem {
 /** What the category editor shows. */
 export interface CategoryEditView extends CategoryListItem {
   subcategories: Subcategory[];
-  /** Recurring payments in this category that haven't ended (paused ones count). */
-  runningRecurring: number;
+  /** Its bills and subscriptions that haven't ended (paused ones too), soonest first. */
+  payments: RecurringView[];
   /** Its expenses and recurring payments in any ledger, ended ones included; with none it can be deleted. */
   usage: { expenses: number; recurring: number };
 }
@@ -92,16 +99,6 @@ async function categoryUsage(db: TallyDatabase, categoryId: Id): Promise<{ expen
   return { expenses, recurring };
 }
 
-async function countRunningRecurring(db: TallyDatabase, categoryId: Id, today: IsoDate): Promise<number> {
-  const ledgerCategoryIds = new Set(
-    (await db.ledgerCategories.where('categoryId').equals(categoryId).toArray()).map((lc) => lc.id),
-  );
-  const recurring = await db.recurring.toArray();
-  return recurring.filter(
-    (r) => live(r) && ledgerCategoryIds.has(r.ledgerCategoryId) && recurringStatus(r, today) !== 'ended',
-  ).length;
-}
-
 export async function getCategoryEditView(
   db: TallyDatabase,
   categoryId: Id,
@@ -109,10 +106,10 @@ export async function getCategoryEditView(
 ): Promise<CategoryEditView | undefined> {
   const category = await db.categories.get(categoryId);
   if (!category || !live(category)) return undefined;
-  const [subcategories, ledgers, runningRecurring, usage] = await Promise.all([
+  const [subcategories, ledgers, payments, usage] = await Promise.all([
     db.subcategories.where('categoryId').equals(categoryId).toArray(),
     ledgersByCategory(db),
-    countRunningRecurring(db, categoryId, today),
+    listCategoryRecurring(db, categoryId, today),
     categoryUsage(db, categoryId),
   ]);
   const shown = subcategories.filter((s) => live(s) && !s.archived).sort(bySortOrder);
@@ -122,7 +119,7 @@ export async function getCategoryEditView(
     ledgers: inLedgers,
     subcategoryCount: shown.length,
     subcategories: shown,
-    runningRecurring,
+    payments,
     usage,
   };
 }
@@ -147,7 +144,6 @@ export async function createCategory(
       name: cleanName(fields.name),
       icon: fields.icon,
       colour: fields.colour,
-      recurring: null,
       sortOrder: Math.max(-1, ...all.map((c) => c.sortOrder)) + 1,
       archived: false,
       ...syncFields(now),
@@ -207,32 +203,38 @@ export async function updateCategory(
   });
 }
 
+/** What archiving replaced, so Undo can put it back exactly. */
+export interface ArchiveSnapshot {
+  budgets: BudgetSnapshot[];
+  endedPayments: EndedPayment[];
+}
+
 /**
  * Archives a category: it leaves quick add and every ledger's tiles, and its
  * budget is 0 from this month (or year) on, so earlier periods keep theirs.
- * Refused while it has recurring payments that haven't ended. Returns the
- * budgets it replaced, so Undo can put them back exactly.
+ * Recurring payments still running in it end today; what they added stays.
+ * Returns what it replaced, so Undo can put it back exactly.
  */
 export async function archiveCategory(
   db: TallyDatabase,
   categoryId: Id,
   today: IsoDate,
   now: Date,
-): Promise<BudgetSnapshot[]> {
+): Promise<ArchiveSnapshot> {
   return db.transaction('rw', [db.categories, db.ledgerCategories, db.ledgers, db.recurring, db.budgets], async () => {
-    const running = await countRunningRecurring(db, categoryId, today);
-    if (running > 0) throw new CategoryChangeError('recurring-running', running);
     const ledgerCategories = (await db.ledgerCategories.where('categoryId').equals(categoryId).toArray()).filter(
       (lc) => live(lc) && !lc.archived,
     );
+    const placements = (await db.ledgerCategories.where('categoryId').equals(categoryId).toArray()).filter(live);
+    const endedPayments = await endRunningPayments(db, placements.map((lc) => lc.id), today, now);
     const items = [];
     for (const lc of ledgerCategories) {
       const ledger = await db.ledgers.get(lc.ledgerId);
       if (ledger) items.push({ ledgerCategoryId: lc.id, key: periodKey(ledger.period, today) });
     }
-    const snapshots = await zeroBudgets(db, items, now);
+    const budgets = await zeroBudgets(db, items, now);
     await db.categories.update(categoryId, { archived: true, updatedAt: now.toISOString() });
-    return snapshots;
+    return { budgets, endedPayments };
   });
 }
 
@@ -245,12 +247,13 @@ export async function restoreCategory(
   db: TallyDatabase,
   categoryId: Id,
   now: Date,
-  snapshots?: readonly BudgetSnapshot[],
+  snapshot?: ArchiveSnapshot,
 ): Promise<void> {
   const stamp = now.toISOString();
-  await db.transaction('rw', [db.categories, db.ledgerCategories, db.budgets], async () => {
-    if (snapshots) {
-      await restoreBudgets(db, snapshots, now);
+  await db.transaction('rw', [db.categories, db.ledgerCategories, db.budgets, db.recurring], async () => {
+    if (snapshot) {
+      await restoreBudgets(db, snapshot.budgets, now);
+      await restoreEndedPayments(db, snapshot.endedPayments, now);
     } else {
       // Not where it was taken out of a ledger on its own: that stays out.
       const ids = (await db.ledgerCategories.where('categoryId').equals(categoryId).toArray())
@@ -341,28 +344,56 @@ export async function renameSubcategory(db: TallyDatabase, subcategoryId: Id, na
   });
 }
 
+/** What removing a subcategory changed, so Undo can put it back. */
+export interface RemovedSubcategory {
+  outcome: 'deleted' | 'archived';
+  /** Payments that used it and now have no subcategory. */
+  paymentIds: Id[];
+}
+
 /**
  * Removes a subcategory from the list. One that was never used is deleted;
- * one with expenses or recurring payments is kept out of sight, so they keep
- * pointing at it (they show as No subcategory).
+ * one with expenses or recurring payments is kept out of sight, so past
+ * expenses keep pointing at it (they show as No subcategory). Recurring
+ * payments that still run stop using it: their next payments have no
+ * subcategory.
  */
-export async function removeSubcategory(db: TallyDatabase, subcategoryId: Id, now: Date): Promise<'deleted' | 'archived'> {
+export async function removeSubcategory(
+  db: TallyDatabase,
+  subcategoryId: Id,
+  today: IsoDate,
+  now: Date,
+): Promise<RemovedSubcategory> {
   const stamp = now.toISOString();
   return db.transaction('rw', [db.subcategories, db.expenses, db.recurring], async () => {
     const [expenses, recurring] = await Promise.all([db.expenses.toArray(), db.recurring.toArray()]);
+    const running = recurring.filter(
+      (r) => live(r) && r.subcategoryId === subcategoryId && recurringStatus(r, today) !== 'ended',
+    );
+    for (const r of running) await db.recurring.update(r.id, { subcategoryId: null, updatedAt: stamp });
+    const paymentIds = running.map((r) => r.id);
     const used = [...expenses, ...recurring].some((row) => live(row) && row.subcategoryId === subcategoryId);
     if (used) {
       await db.subcategories.update(subcategoryId, { archived: true, updatedAt: stamp });
-      return 'archived';
+      return { outcome: 'archived', paymentIds };
     }
     await db.subcategories.update(subcategoryId, { deletedAt: stamp, updatedAt: stamp });
-    return 'deleted';
+    return { outcome: 'deleted', paymentIds };
   });
 }
 
-/** Brings back a removed subcategory, deleted or not, for Undo. */
-export async function restoreSubcategory(db: TallyDatabase, subcategoryId: Id, now: Date): Promise<void> {
-  await db.subcategories.update(subcategoryId, { archived: false, deletedAt: null, updatedAt: now.toISOString() });
+/** Brings back a removed subcategory, deleted or not, for Undo, and the payments that used it. */
+export async function restoreSubcategory(
+  db: TallyDatabase,
+  subcategoryId: Id,
+  now: Date,
+  paymentIds: readonly Id[] = [],
+): Promise<void> {
+  const stamp = now.toISOString();
+  await db.transaction('rw', [db.subcategories, db.recurring], async () => {
+    await db.subcategories.update(subcategoryId, { archived: false, deletedAt: null, updatedAt: stamp });
+    for (const id of paymentIds) await db.recurring.update(id, { subcategoryId, updatedAt: stamp });
+  });
 }
 
 /** Puts a category's subcategories in the given order. */

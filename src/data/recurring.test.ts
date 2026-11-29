@@ -38,8 +38,8 @@ afterEach(async () => {
 async function subscriptions() {
   const [ledger] = await listLedgers(db);
   const view = (await getLedgerView(db, ledger!.id))!;
-  const subs = view.categories.find((c) => c.category.name === 'Subscriptions')!;
-  return { ledgerId: ledger!.id, subs, chatGpt: subs.subcategories.find((s) => s.name === 'ChatGPT')! };
+  const subs = view.categories.find((c) => c.category.name === 'Apps & services')!;
+  return { ledgerId: ledger!.id, subs, chatGpt: subs.subcategories.find((s) => s.name === 'Software')! };
 }
 
 async function chatGptMonthly(startDate: string): Promise<NewRecurring> {
@@ -48,7 +48,8 @@ async function chatGptMonthly(startDate: string): Promise<NewRecurring> {
     ledgerCategoryId: subs.ledgerCategory.id,
     subcategoryId: chatGpt.id,
     amount: 2000,
-    note: null,
+    name: 'ChatGPT',
+    kind: 'subscription',
     every: 'month',
     startDate,
     endDate: null,
@@ -71,29 +72,64 @@ describe('addRecurring', () => {
     });
   });
 
-  it('takes the kind from the category', async () => {
-    const subscription = await addRecurring(db, await chatGptMonthly('2026-11-28'), '2026-11-28', now);
-    expect(subscription.kind).toBe('subscription');
-
-    const [ledger] = await listLedgers(db);
-    const bills = (await getLedgerView(db, ledger!.id))!.categories.find((c) => c.category.name === 'Bills')!;
-    const rent = await addRecurring(
+  it('saves its own name and type, in any category', async () => {
+    const subscription = await addRecurring(
       db,
-      { ...(await chatGptMonthly('2026-11-01')), ledgerCategoryId: bills.ledgerCategory.id, subcategoryId: null },
+      { ...(await chatGptMonthly('2026-11-28')), name: '  ChatGPT   Plus ' },
       '2026-11-28',
       now,
     );
-    expect(rent.kind).toBe('bill');
-  });
+    expect(subscription).toMatchObject({ name: 'ChatGPT Plus', kind: 'subscription' });
+    // The expense it adds carries its name, so lists show it.
+    expect((await db.expenses.where('recurringId').equals(subscription.id).toArray())[0]!.note).toBe('ChatGPT Plus');
 
-  it("refuses a category that never repeats, such as Dining", async () => {
     const [ledger] = await listLedgers(db);
     const dining = (await getLedgerView(db, ledger!.id))!.categories.find((c) => c.category.name === 'Dining')!;
-    const input = { ...(await chatGptMonthly('2026-11-28')), ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: null };
-    await expect(addRecurring(db, input, '2026-11-28', now)).rejects.toMatchObject({
-      problems: ['category-not-recurring'],
-    });
+    const club = await addRecurring(
+      db,
+      { ...(await chatGptMonthly('2026-11-01')), name: 'Supper club', kind: 'bill', ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: null },
+      '2026-11-28',
+      now,
+    );
+    expect(club).toMatchObject({ kind: 'bill', ledgerCategoryId: dining.ledgerCategory.id });
+  });
+
+  it('needs a name', async () => {
+    const input = { ...(await chatGptMonthly('2026-11-28')), name: '   ' };
+    await expect(addRecurring(db, input, '2026-11-28', now)).rejects.toMatchObject({ problems: ['name-missing'] });
     expect(await db.recurring.count()).toBe(0);
+  });
+
+  it('repeats every 3 or 6 months from its first payment', async () => {
+    const hinge = await addRecurring(
+      db,
+      { ...(await chatGptMonthly('2026-01-31')), name: 'Hinge', every: '6-months' },
+      '2026-11-28',
+      now,
+    );
+    const dates = (await db.expenses.where('recurringId').equals(hinge.id).toArray()).map((e) => e.date).sort();
+    expect(dates).toEqual(['2026-01-31', '2026-07-31']);
+    await addRecurring(db, { ...(await chatGptMonthly('2026-02-15')), name: 'Quarterly', every: '3-months' }, '2026-11-28', now);
+    const quarterly = (await db.expenses.toArray()).filter((e) => e.note === 'Quarterly').map((e) => e.date).sort();
+    expect(quarterly).toEqual(['2026-02-15', '2026-05-15', '2026-08-15', '2026-11-15']);
+  });
+
+  it('moves the payments it added to its new category only when asked', async () => {
+    const rule = await addRecurring(db, await chatGptMonthly('2026-09-01'), '2026-11-28', now);
+    const [ledger] = await listLedgers(db);
+    const dining = (await getLedgerView(db, ledger!.id))!.categories.find((c) => c.category.name === 'Dining')!;
+    const next = { ...(await chatGptMonthly('2026-12-01')), ledgerCategoryId: dining.ledgerCategory.id, subcategoryId: null };
+
+    await updateRecurring(db, rule.id, next, '2026-11-28', now);
+    let past = await db.expenses.where('recurringId').equals(rule.id).toArray();
+    expect(past.every((e) => e.ledgerCategoryId !== dining.ledgerCategory.id)).toBe(true);
+
+    const { subs } = await subscriptions();
+    await updateRecurring(db, rule.id, { ...next, ledgerCategoryId: subs.ledgerCategory.id }, '2026-11-28', now);
+    await updateRecurring(db, rule.id, next, '2026-11-28', now, { movePast: true });
+    past = await db.expenses.where('recurringId').equals(rule.id).toArray();
+    expect(past).toHaveLength(3);
+    expect(past.every((e) => e.ledgerCategoryId === dining.ledgerCategory.id && e.subcategoryId === null)).toBe(true);
   });
 
   it('adds nothing yet when it starts in the future', async () => {
@@ -182,9 +218,9 @@ describe('schema upgrades', () => {
     });
     await v1.table('expenses').add({ id: 'e1', date: '2026-11-01', ledgerCategoryId: 'lc', recurringId: null });
     await v1.table('categories').bulkAdd([
-      { id: 'c1', name: 'Bills' },
-      { id: 'c2', name: 'Subscriptions' },
-      { id: 'c3', name: 'Dining' },
+      { id: 'c1', name: 'Bills', deletedAt: null },
+      { id: 'c2', name: 'Subscriptions', deletedAt: null },
+      { id: 'c3', name: 'Dining', deletedAt: null },
     ]);
     v1.close();
 
@@ -192,9 +228,10 @@ describe('schema upgrades', () => {
     expect(await upgraded.expenses.get('e1')).toMatchObject({ id: 'e1', date: '2026-11-01' });
     expect(await upgraded.recurring.count()).toBe(0);
     const rules = Object.fromEntries(
-      (await upgraded.categories.bulkGet(['c1', 'c2', 'c3'])).map((c) => [c!.name, c!.recurring]),
+      (await upgraded.categories.bulkGet(['c1', 'c2', 'c3'])).map((c) => [c!.name, 'recurring' in c!]),
     );
-    expect(rules).toEqual({ Bills: 'bill', Subscriptions: 'subscription', Dining: null });
+    // Version 3 gave them a type; version 9 moved the type to payments and renamed the two.
+    expect(rules).toEqual({ 'Home & utilities': false, 'Apps & services': false, Dining: false });
     await upgraded.delete();
   });
 
@@ -210,17 +247,17 @@ describe('schema upgrades', () => {
       recurring: 'id, ledgerCategoryId, updatedAt',
     });
     await v2.table('categories').bulkAdd([
-      { id: 'c1', name: 'Bills' },
-      { id: 'c2', name: 'Subscriptions' },
-      { id: 'c3', name: 'Groceries' },
+      { id: 'c1', name: 'Bills', deletedAt: null },
+      { id: 'c2', name: 'Subscriptions', deletedAt: null },
+      { id: 'c3', name: 'Groceries', deletedAt: null },
     ]);
     v2.close();
 
     const upgraded = new TallyDatabase(name);
     const rules = Object.fromEntries(
-      (await upgraded.categories.bulkGet(['c1', 'c2', 'c3'])).map((c) => [c!.name, c!.recurring]),
+      (await upgraded.categories.bulkGet(['c1', 'c2', 'c3'])).map((c) => [c!.name, 'recurring' in c!]),
     );
-    expect(rules).toEqual({ Bills: 'bill', Subscriptions: 'subscription', Groceries: null });
+    expect(rules).toEqual({ 'Home & utilities': false, 'Apps & services': false, Groceries: false });
     await upgraded.delete();
   });
 
@@ -240,12 +277,12 @@ describe('schema upgrades', () => {
     await v3.table('categories').bulkAdd(
       STARTER_CATEGORIES.map((c, index) => ({
         id: `c${index}`,
-        name: c.name,
+        // The names of the time: version 9 renamed these two.
+        name: ({ 'Home & utilities': 'Bills', 'Apps & services': 'Subscriptions' } as Record<string, string>)[c.name] ?? c.name,
         icon: c.icon,
         colour: c.colour,
         sortOrder: index,
         archived: false,
-        recurring: c.recurring ?? null,
         ...sync,
       })),
     );
@@ -272,8 +309,9 @@ describe('schema upgrades', () => {
     expect(await upgraded.categories.count()).toBe(STARTER_CATEGORIES.length);
     expect(await upgraded.expenses.get('e1')).toMatchObject({ ledgerCategoryId: 'lc0', amount: 100 });
     const life = await getLedgerView(upgraded, ledgers[1]!.id);
-    const subscriptionsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Subscriptions');
-    expect(life!.categories.find((c) => c.category.name === 'Subscriptions')!.category.id).toBe(`c${subscriptionsId}`);
+    const subscriptionsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Apps & services');
+    // The Subscriptions that version 3 saved, renamed by version 9.
+    expect(life!.categories.find((c) => c.category.name === 'Apps & services')!.category.id).toBe(`c${subscriptionsId}`);
     expect((await upgraded.ledgerCategories.get('lc0'))!.archived).toBe(false);
     await upgraded.delete();
   });
