@@ -22,6 +22,7 @@ import { LedgersScreen } from '../features/ledgers/LedgersScreen.tsx';
 import { NEW_LEDGER_TITLE_ID, NewLedgerSheet } from '../features/ledgers/NewLedgerSheet.tsx';
 import { WelcomeScreen } from '../features/welcome/WelcomeScreen.tsx';
 import { getDatabase, requestPersistentStorage } from '../data/db.ts';
+import { getHomePeriod, setHomePeriod } from '../data/deviceSettings.ts';
 import { hasLedgers } from '../data/erase.ts';
 import { listLedgers } from '../data/ledgers.ts';
 import { deleteExpense, restoreExpense } from '../data/expenses.ts';
@@ -68,8 +69,13 @@ export default function App() {
   const db = getDatabase();
   const today = useToday();
   const screen = useScreen();
-  // Home's chosen month lives here, so it's still there after visiting a category.
-  const [homePeriod, setHomePeriod] = useState<PickedPeriod | null>(null);
+  // Home's chosen month lives here, so it's still there after visiting a category,
+  // and in session storage, so it's still there when iOS reloads the app on return.
+  const [homePeriod, setHomePeriodState] = useState<PickedPeriod | null>(getHomePeriod);
+  const pickHomePeriod = useCallback((picked: PickedPeriod) => {
+    setHomePeriodState(picked);
+    setHomePeriod(picked);
+  }, []);
   // Transactions' filters, for the home ledger they started from; a different home ledger starts afresh.
   const [transactions, setTransactions] = useState<{ homeLedgerId: Id; choice: TransactionsChoice } | null>(null);
   // Reports' ledger and year, kept the same way.
@@ -231,7 +237,7 @@ export default function App() {
           onSwitchLedger={() => setSwitching(true)}
           onSetBudget={() => setBudgeting(ledgerId)}
           picked={homePeriod}
-          onPick={setHomePeriod}
+          onPick={pickHomePeriod}
           onOpenCategory={(ledgerCategoryId, period) => navigate(paths.category(ledgerCategoryId, period))}
         />
       )}
