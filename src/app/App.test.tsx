@@ -840,3 +840,32 @@ it('manages ledgers from Settings: rename, categories with Undo, archive and del
   });
   expect(await screen.findByRole('button', { name: /^Travel/ })).toBeTruthy();
 });
+
+it('names a new bill while adding its recurring payment', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Recurring payments/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add recurring payment' }));
+
+  const sheet = within(await screen.findByRole('dialog', { name: 'Add payment' }));
+  for (const key of ['2', '5']) fireEvent.click(sheet.getByRole('button', { name: key }));
+  fireEvent.click(await sheet.findByRole('button', { name: /Bills/ }));
+  fireEvent.click(await sheet.findByRole('button', { name: 'New bill' }));
+  const field = sheet.getByLabelText('Name of the new bill');
+  fireEvent.change(field, { target: { value: 'Insurance' } });
+  await act(async () => {
+    fireEvent.blur(field);
+  });
+  // The new bill is chosen, ready for the payment.
+  expect((await sheet.findByRole('button', { name: 'Insurance' })).getAttribute('aria-pressed')).toBe('true');
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: /^Add £25\.00 every month/ }));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  const insurance = (await db.subcategories.toArray()).find((s) => s.name === 'Insurance')!;
+  const [rule] = await db.recurring.toArray();
+  expect(rule).toMatchObject({ amount: 2500, subcategoryId: insurance.id, kind: 'bill' });
+});

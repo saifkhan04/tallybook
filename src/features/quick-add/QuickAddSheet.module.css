@@ -264,6 +264,24 @@
   color: var(--on-ink);
 }
 
+.newChip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-style: dashed;
+  color: var(--link);
+}
+
+/* The New chip, once tapped: a chip-shaped field for the name. */
+.newInput {
+  width: 140px;
+  border-color: var(--ink);
+  background: var(--card);
+  /* 16px or more stops iOS zooming in. */
+  font-size: 1rem;
+  outline: none;
+}
+
 .row {
   display: flex;
   gap: 8px;

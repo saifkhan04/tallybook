@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { addExpense, deleteExpense, updateExpense } from '../../data/expenses.ts';
 import { getLedgerView, listLedgers, listLedgersWithRepeating } from '../../data/ledgers.ts';
+import { addSubcategory } from '../../data/categories.ts';
 import { addRecurring, updateRecurring } from '../../data/recurring.ts';
 import { addDays, formatDay, isIsoDate, type IsoDate } from '../../domain/dates.ts';
 import { cleanNote, MAX_NOTE_LENGTH } from '../../domain/expense.ts';
@@ -124,7 +125,32 @@ export function QuickAddSheet({
   // space, like picking a category and then a subcategory. "Back" shows the grid.
   const [picking, setPicking] = useState(!existing);
   const hasSubcategories = selected !== undefined && selected.subcategories.length > 0;
-  const showGrid = picking || !hasSubcategories;
+  // Each bill or subscription is a subcategory (Rent, Netflix), so a new one can be named right here.
+  const canAddSubcategory = selected !== undefined && selected.category.recurring !== null && !editing;
+  const showGrid = picking || !(hasSubcategories || canAddSubcategory);
+  // The name typed into the New chip, or null while it shows as a button.
+  const [newSubName, setNewSubName] = useState<string | null>(null);
+
+  const addNewSubcategory = async () => {
+    const name = newSubName ?? '';
+    setNewSubName(null);
+    if (!selected || name.trim() === '') return;
+    // One with that name already: just choose it.
+    const same = selected.subcategories.find(
+      (s) => s.name.toLocaleLowerCase('en-GB') === name.trim().toLocaleLowerCase('en-GB'),
+    );
+    if (same) {
+      setSubcategoryId(same.id);
+      return;
+    }
+    try {
+      const created = await addSubcategory(db, selected.category.id, name, new Date());
+      setSubcategoryId(created.id);
+      setError(null);
+    } catch {
+      setError(`Couldn't add "${name.trim()}". Try a shorter name.`);
+    }
+  };
 
   const chooseCategory = (id: Id, alreadyChosen: boolean) => {
     setLedgerCategoryId(id);
@@ -305,6 +331,35 @@ export function QuickAddSheet({
                   </HapticButton>
                 );
               })}
+              {canAddSubcategory &&
+                (newSubName === null ? (
+                  <HapticButton
+                    className={`${styles.subChip} ${styles.newChip}`}
+                    aria-label={`New ${selected.category.recurring === 'subscription' ? 'subscription' : 'bill'}`}
+                    onClick={() => setNewSubName('')}
+                  >
+                    <Icon name="plus" size={14} strokeWidth={3} />
+                    New
+                  </HapticButton>
+                ) : (
+                  <input
+                    // Opened by a tap on New, so the keyboard comes up for the name.
+                    autoFocus
+                    className={`${styles.subChip} ${styles.newInput}`}
+                    aria-label={`Name of the new ${selected.category.recurring === 'subscription' ? 'subscription' : 'bill'}`}
+                    placeholder={selected.category.recurring === 'subscription' ? 'e.g. Netflix' : 'e.g. Rent'}
+                    value={newSubName}
+                    maxLength={40}
+                    autoComplete="off"
+                    enterKeyHint="done"
+                    onChange={(event) => setNewSubName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') event.currentTarget.blur();
+                      if (event.key === 'Escape') setNewSubName(null);
+                    }}
+                    onBlur={() => void addNewSubcategory()}
+                  />
+                ))}
               </div>
             </div>
           )
