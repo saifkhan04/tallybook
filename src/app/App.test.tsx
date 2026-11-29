@@ -601,7 +601,7 @@ it('lists a category\'s latest 5 expenses and opens the rest in Transactions', a
   });
 
   fireEvent.click(within(screen.getByRole('list', { name: 'Categories' })).getByRole('button', { name: /Dining/ }));
-  expect(await screen.findByRole('heading', { name: 'Latest expenses' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Recent' })).toBeTruthy();
   // Newest first: the first one added is the one left out.
   expect(screen.getByText('Meal 6')).toBeTruthy();
   expect(screen.queryByText('Meal 1')).toBeNull();
