@@ -163,26 +163,27 @@ function BudgetForm({ view, budgets, totals, recurring, today, onClose }: FormPr
         </label>
       </section>
 
-      <section className={styles.card} aria-labelledby="applies-from">
-        <p id="applies-from" className={styles.cardLabel}>
+      {/* One slim row: the period the changes start from. */}
+      <section className={`${styles.card} ${styles.appliesRow}`} aria-labelledby="applies-from">
+        <p id="applies-from" className={styles.appliesLabel}>
           Applies from
         </p>
         <div role="group" aria-labelledby="applies-from" className={styles.segmented}>
           {[
-            [thisKey, `This ${unit} · ${label(thisKey)}`],
-            [nextKey, `Next ${unit} · ${label(nextKey)}`],
+            [thisKey, `This ${unit}, ${label(thisKey)}`],
+            [nextKey, `Next ${unit}, ${label(nextKey)}`],
           ].map(([key, text]) => (
             <HapticButton
               key={key}
               aria-pressed={startsFrom === key}
+              aria-label={text}
               className={`${styles.segment} ${startsFrom === key ? styles.segmentOn : ''}`}
               onClick={() => setStartsFrom(key!)}
             >
-              {text}
+              {label(key!)}
             </HapticButton>
           ))}
         </div>
-        <p className={styles.note}>Past {unit}s keep the budgets they had.</p>
       </section>
 
       <div className={styles.sectionHead}>
@@ -224,7 +225,9 @@ function BudgetForm({ view, budgets, totals, recurring, today, onClose }: FormPr
         {withBudget > 0 && ` Set: ${shortPounds(categoriesTotal)} across ${withBudget} of ${ids.length}.`}
         {!auto && total > 0 && categoriesTotal > total && ' That\u2019s more than the total, which is fine.'}
       </p>
-      <p className={styles.footer}>Tap an amount to type it. Clear it, or type 0, for no budget.</p>
+      <p className={styles.footer}>
+        Tap an amount to type it. Clear it, or type 0, for no budget. Past {unit}s keep the budgets they had.
+      </p>
     </div>
   );
 }

@@ -252,3 +252,27 @@
   font-size: 1.0625rem;
   font-weight: 800;
 }
+
+/* Applies from as one row: the label on the left, a small switch of two periods on the right. */
+.appliesRow {
+  padding: 8px 8px 8px 16px;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.appliesLabel {
+  flex: 1;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.appliesRow .segmented {
+  flex: none;
+  width: 156px;
+}
+
+.appliesRow .segment {
+  min-height: 36px;
+}
