@@ -950,11 +950,17 @@ it('saves switcher ticks immediately and returns to the ledger list on Done', as
   expect(switcher.getByRole('button', { name: /^Everyday\s*Monthly/ })).toBeTruthy();
   expect(switcher.getByRole('button', { name: /^Life\s*Yearly/ })).toBeTruthy();
   fireEvent.click(edit);
+  const visibleList = within(switcher.getByRole('region', { name: 'In the switcher' }));
+  fireEvent.keyDown(visibleList.getByRole('button', { name: 'Move Life' }), { key: 'ArrowUp' });
+  await waitFor(async () => {
+    const names = (await getDatabase().ledgers.orderBy('sortOrder').toArray()).map((ledger) => ledger.name);
+    expect(names.slice(0, 2)).toEqual(['Life', 'Everyday']);
+  });
   for (const name of ['Life', 'Shopping', 'Travel']) {
-    const tick = await switcher.findByRole('checkbox', { name: `${name}, Yearly` });
+    const tick = await switcher.findByRole('checkbox', { name: `${name}, Yearly`, checked: true });
     await waitFor(() => expect((tick as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(tick);
-    await waitFor(() => expect(tick.getAttribute('aria-checked')).toBe('false'));
+    expect(await switcher.findByRole('checkbox', { name: `${name}, Yearly`, checked: false })).toBeTruthy();
   }
   expect((switcher.getByRole('checkbox', { name: 'Everyday, Monthly' }) as HTMLButtonElement).disabled).toBe(true);
   expect((await getDatabase().ledgers.toArray()).filter((l) => l.hidden)).toHaveLength(3);
@@ -980,7 +986,7 @@ it('saves switcher ticks immediately and returns to the ledger list on Done', as
   expect(await screen.findByRole('dialog', { name: /budget/i })).toBeTruthy();
 });
 
-it('shows hidden ledgers in Settings and reorders within each group', async () => {
+it('reorders ledgers in Settings and changes which ledgers appear in the Home switcher', async () => {
   render(<App />);
   await screen.findByRole('heading', { name: 'Everyday', level: 1 });
   const db = getDatabase();
@@ -997,6 +1003,7 @@ it('shows hidden ledgers in Settings and reorders within each group', async () =
   fireEvent.click(await screen.findByRole('button', { name: /^Ledgers/ }));
   const shown = within(await screen.findByRole('region', { name: 'In the switcher' }));
   expect(shown.getByRole('button', { name: /^Everyday/ })).toBeTruthy();
+  expect((shown.getByRole('checkbox', { name: 'Show Everyday in the switcher', checked: true }) as HTMLButtonElement).disabled).toBe(true);
   const hidden = within(screen.getByRole('region', { name: 'Under More ledgers' }));
   expect(hidden.getByRole('button', { name: /^Life/ })).toBeTruthy();
   expect(hidden.getByRole('button', { name: /^Travel/ })).toBeTruthy();
@@ -1007,6 +1014,13 @@ it('shows hidden ledgers in Settings and reorders within each group', async () =
     expect(saved.filter((l) => !l.archived && l.hidden).map((l) => l.name)).toEqual(['Travel', 'Life']);
     expect(saved.find((l) => l.name === 'Everyday')!.hidden).toBe(false);
   });
+  fireEvent.click(hidden.getByRole('checkbox', { name: 'Show Life in the switcher', checked: false }));
+  expect(await shown.findByRole('checkbox', { name: 'Show Life in the switcher', checked: true })).toBeTruthy();
+  fireEvent.click(tabs().getByRole('button', { name: 'Home' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Everyday' }));
+  const switcher = within(await screen.findByRole('dialog', { name: 'Ledgers' }));
+  expect(await switcher.findByRole('button', { name: /^Life\s*Yearly/ })).toBeTruthy();
+  expect(switcher.queryByRole('button', { name: /^Travel/ })).toBeNull();
 });
 
 it('opens Move from a category row, keeps history by default, and restores the move with Undo', async () => {

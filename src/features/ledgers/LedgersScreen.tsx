@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDatabase } from '../../data/db.ts';
-import { listLedgerItems, reorderLedgers, type LedgerListItem } from '../../data/ledgerSettings.ts';
+import { listLedgerItems, type LedgerListItem } from '../../data/ledgerSettings.ts';
 import type { IsoDate } from '../../domain/dates.ts';
 import type { Id } from '../../domain/model.ts';
 import { formatPounds } from '../../domain/money.ts';
@@ -9,6 +9,8 @@ import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 import { ReorderList } from '../../ui/ReorderList.tsx';
 import styles from './LedgerSettings.module.css';
+import { LedgerVisibilityMark } from './LedgerVisibilityMark.tsx';
+import { useLedgerSwitcherEdits } from './useLedgerSwitcherEdits.ts';
 
 export interface LedgersScreenProps {
   today: IsoDate;
@@ -29,6 +31,7 @@ function describe({ ledger, categoryCount, budget }: LedgerListItem): string {
 export function LedgersScreen({ today, onBack, onOpen, onNew }: LedgersScreenProps) {
   const db = getDatabase();
   const items = useLiveQuery(() => listLedgerItems(db, today), [db, today]);
+  const { toggle, reorder, saving, problem, orderReset } = useLedgerSwitcherEdits(db);
   if (!items) return null;
 
   const active = items.filter((i) => !i.ledger.archived);
@@ -48,6 +51,27 @@ export function LedgersScreen({ today, onBack, onOpen, onNew }: LedgersScreenPro
     </HapticButton>
   );
 
+  const editableRow = (item: LedgerListItem) => {
+    const { ledger } = item;
+    const lastShown = !ledger.hidden && shown.length === 1;
+    return (
+      <div className={styles.visibilityRow}>
+        <HapticButton
+          className={styles.visibility}
+          role="checkbox"
+          aria-label={`Show ${ledger.name} in the switcher`}
+          aria-checked={!ledger.hidden}
+          aria-describedby={lastShown ? 'settings-ledger-visibility-hint' : undefined}
+          disabled={saving || lastShown}
+          onClick={() => void toggle(ledger)}
+        >
+          <LedgerVisibilityMark shown={!ledger.hidden} />
+        </HapticButton>
+        {row(item)}
+      </div>
+    );
+  };
+
   return (
     <main className={styles.screen}>
       <div className={styles.topBar}>
@@ -61,20 +85,22 @@ export function LedgersScreen({ today, onBack, onOpen, onNew }: LedgersScreenPro
       </div>
       <h1 className={styles.title}>Ledgers</h1>
       <p className={styles.caption}>
-        Tap a ledger to rename it or change its categories. Drag to change their order.
-        Choose which ledgers show using Edit in the ledger switcher.
+        Tap a ledger to edit it. Tick to show it in the switcher, or drag to reorder within each list.
+        <span id="settings-ledger-visibility-hint"> Keep at least one ledger ticked.</span>
       </p>
+      {problem && <p role="alert" className={styles.problem}>{problem}</p>}
       {[{ title: 'In the switcher', rows: shown }, { title: 'Under More ledgers', rows: hidden }].map(({ title, rows }) =>
         rows.length > 0 && (
           <section key={title} aria-label={title}>
             <h2 className={`${styles.sectionTitle} ${styles.groupTitle}`}>{title}</h2>
             <div className={styles.card}>
               <ReorderList
+                key={orderReset}
                 items={rows}
                 getKey={(i) => i.ledger.id}
                 handleLabel={(i) => `Move ${i.ledger.name}`}
-                onReorder={(ids) => void reorderLedgers(db, ids, new Date())}
-                renderItem={row}
+                onReorder={reorder}
+                renderItem={editableRow}
               />
             </div>
           </section>
