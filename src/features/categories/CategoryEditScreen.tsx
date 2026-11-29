@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type KeyboardEvent } from 'react';
 import {
-  addCategoryToLedger,
   addSubcategory,
   archiveCategory,
   CategoryChangeError,
@@ -23,7 +22,6 @@ import { CATEGORY_COLOURS, type Id, type Subcategory } from '../../domain/model.
 import { categoryStyle } from '../../ui/categoryStyle.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
-import { MenuChip } from '../../ui/MenuChip.tsx';
 import { ColourPicker, IconPicker } from '../../ui/Pickers.tsx';
 import { ReorderList } from '../../ui/ReorderList.tsx';
 import styles from './Categories.module.css';
@@ -86,7 +84,7 @@ export function CategoryEditScreen({
     );
   }
 
-  const { category, subcategories, ledgers, otherLedgers, usage } = view;
+  const { category, subcategories, ledgers, usage } = view;
   // A category never used can be deleted; one with spending can only be archived, to keep its history.
   const unused = usage.expenses + usage.recurring === 0;
   const uses = [
@@ -290,25 +288,14 @@ export function CategoryEditScreen({
         {ledgers.map((ledger) => (
           <span key={ledger.id} className={styles.chip} style={categoryStyle(ledger.colour)}>
             <span className={styles.chipDot} />
-            {ledger.name}
+            <span className={styles.chipLabel}>{ledger.name}</span>
           </span>
         ))}
-        {otherLedgers.length > 0 && !category.archived && (
-          <MenuChip
-            label="Add to a ledger"
-            value=""
-            shown={ledgers.length === 0 ? 'Add to a ledger' : 'Add to another'}
-            options={[{ value: '', label: 'Choose a ledger' }, ...otherLedgers.map((l) => ({ value: l.id, label: l.name }))]}
-            onChange={(ledgerId) => {
-              if (ledgerId) void addCategoryToLedger(db, categoryId, ledgerId, new Date());
-            }}
-          />
-        )}
       </div>
       <p className={styles.hint}>
         {ledgers.length === 0
-          ? 'In no ledger yet, so it isn’t in quick add. Add it to one to use it.'
-          : `Each ledger keeps its own ${category.name} spending. Set its budget on the ledger’s home.`}
+          ? 'Not in any ledger yet. Add it from Settings › Ledgers.'
+          : 'Manage which ledgers use this category in Settings › Ledgers.'}
       </p>
 
       <div className={styles.card}>

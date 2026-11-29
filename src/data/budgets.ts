@@ -46,33 +46,48 @@ export interface BudgetSnapshot {
   ledgerCategoryId: Id;
   key: PeriodKey;
   amount: Pence;
+  /** Exact active rows from this period onwards, including future plans. */
+  rows: Budget[];
 }
 
 /**
  * Sets each ledger category's budget to 0 from its period onwards, and
- * returns the budgets that were in force, for Undo.
+ * returns the current and planned budget rows for Undo.
  */
 export async function zeroBudgets(
   db: TallyDatabase,
   items: readonly { ledgerCategoryId: Id; key: PeriodKey }[],
   now: Date,
 ): Promise<BudgetSnapshot[]> {
-  const ids = items.map((i) => i.ledgerCategoryId);
-  const existing = (await db.budgets.where('ledgerCategoryId').anyOf(ids).toArray()).filter(live);
-  const snapshots = items.map(({ ledgerCategoryId, key }) => ({
-    ledgerCategoryId,
-    key,
-    amount: budgetInForce(existing, ledgerCategoryId, key),
-  }));
-  for (const { ledgerCategoryId, key } of items) await saveBudgets(db, new Map([[ledgerCategoryId, 0]]), key, now);
-  return snapshots;
+  return db.transaction('rw', db.budgets, async () => {
+    const ids = items.map((i) => i.ledgerCategoryId);
+    const existing = (await db.budgets.where('ledgerCategoryId').anyOf(ids).toArray()).filter(live);
+    const snapshots = items.map(({ ledgerCategoryId, key }) => ({
+      ledgerCategoryId,
+      key,
+      amount: budgetInForce(existing, ledgerCategoryId, key),
+      rows: existing.filter((b) => b.ledgerCategoryId === ledgerCategoryId && b.startsFrom >= key),
+    }));
+    for (const { ledgerCategoryId, key } of items) await saveBudgets(db, new Map([[ledgerCategoryId, 0]]), key, now);
+    return snapshots;
+  });
 }
 
 /** Puts back budgets saved by `zeroBudgets`. */
 export async function restoreBudgets(db: TallyDatabase, snapshots: readonly BudgetSnapshot[], now: Date): Promise<void> {
-  for (const { ledgerCategoryId, key, amount } of snapshots) {
-    await saveBudgets(db, new Map([[ledgerCategoryId, amount]]), key, now);
-  }
+  const stamp = now.toISOString();
+  await db.transaction('rw', db.budgets, async () => {
+    for (const { ledgerCategoryId, key, rows } of snapshots) {
+      const savedIds = new Set(rows.map((b) => b.id));
+      const current = await db.budgets.where('ledgerCategoryId').equals(ledgerCategoryId).toArray();
+      for (const row of current) {
+        if (live(row) && row.startsFrom >= key && !savedIds.has(row.id)) {
+          await db.budgets.update(row.id, { deletedAt: stamp, updatedAt: stamp });
+        }
+      }
+      for (const row of rows) await db.budgets.put({ ...row, updatedAt: stamp });
+    }
+  });
 }
 
 /**

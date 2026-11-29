@@ -361,8 +361,9 @@
 }
 
 .chip {
-  height: 36px;
-  padding: 0 12px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 12px;
   border-radius: 999px;
   background: var(--card);
   display: flex;
@@ -493,4 +494,9 @@
   .screen {
     animation: none;
   }
+}
+
+.chipLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
