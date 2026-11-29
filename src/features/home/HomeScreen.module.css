@@ -1,4 +1,4 @@
-/* Switching ledger fades the new one in, so the change of card colour isn't abrupt. */
+/* Home fades in on arrival. Switching ledger or period swaps the content below the header at once. */
 @keyframes ledger-in {
   from {
     opacity: 0;

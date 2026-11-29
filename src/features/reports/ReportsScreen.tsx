@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { CSSProperties, ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { listBudgets } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { firstExpenseDateAnywhere, listTransactions } from '../../data/expenses.ts';
@@ -102,7 +102,6 @@ export function ReportsScreen({ today, homeLedgerId, choice, onChoose, onOpenCat
 
   return (
     <main
-      key={`${ledger?.id ?? 'all'}/${year}`}
       className={styles.screen}
       style={ledger ? categoryStyle(ledger.colour) : undefined}
     >
@@ -143,13 +142,16 @@ export function ReportsScreen({ today, homeLedgerId, choice, onChoose, onOpenCat
         </div>
       </div>
 
-      {ledger === null ? (
-        <AllLedgers data={view} onChooseLedger={(id) => choose({ ledgerId: id })} />
-      ) : ledger.period === 'month' ? (
-        <MonthlyLedger data={view} ledger={ledger} />
-      ) : (
-        <YearlyLedger data={view} ledger={ledger} />
-      )}
+      {/* Only the report is rebuilt for another ledger or year, at once: the title and controls stay still. */}
+      <Fragment key={`${ledger?.id ?? 'all'}/${year}`}>
+        {ledger === null ? (
+          <AllLedgers data={view} onChooseLedger={(id) => choose({ ledgerId: id })} />
+        ) : ledger.period === 'month' ? (
+          <MonthlyLedger data={view} ledger={ledger} />
+        ) : (
+          <YearlyLedger data={view} ledger={ledger} />
+        )}
+      </Fragment>
     </main>
   );
 }
