@@ -4,10 +4,11 @@
   list-style: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .cell {
+  flex: 1;
   display: flex;
   min-width: 0;
 }
@@ -29,17 +30,17 @@
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-card);
-  padding: 14px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
 }
 
 .head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   min-width: 0;
 }
 
@@ -49,6 +50,7 @@
   font-weight: 700;
   line-height: 1.2;
   /* Long names wrap between words, or with a hyphen if one word doesn't fit. */
+  overflow-wrap: anywhere;
   -webkit-hyphens: auto;
   hyphens: auto;
 }
@@ -84,7 +86,7 @@
 }
 
 .track {
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
   background: var(--control);
   overflow: hidden;
@@ -132,6 +134,9 @@
 }
 
 /* With an odd number of categories, the last tile fills the row instead of leaving a gap. */
-.cell:last-child:nth-child(odd) {
+.tiles > li:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
+
+.foot { min-height: 18px; padding-right: 20px; }
+.chevron[hidden] { display: none; }

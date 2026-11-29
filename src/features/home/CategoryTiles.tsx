@@ -5,6 +5,7 @@ import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
+import { ReorderGrid } from '../../ui/ReorderGrid.tsx';
 import styles from './CategoryTiles.module.css';
 
 export interface CategoryTilesProps {
@@ -13,6 +14,8 @@ export interface CategoryTilesProps {
   spent: ReadonlyMap<Id, Pence>;
   /** Opens a category's detail. */
   onOpen: (ledgerCategoryId: Id) => void;
+  editing: boolean;
+  onReorder: (ids: Id[]) => Promise<void>;
 }
 
 /** Whole pounds without pence when there are none: "£220" or "£64.99". */
@@ -20,10 +23,17 @@ const shortPounds = (amount: Pence) =>
   amount % 100 === 0 ? `£${(amount / 100).toLocaleString('en-GB')}` : formatPence(amount);
 
 /** Each category's spending against its budget, two to a row. Tapping one opens its detail. */
-export function CategoryTiles({ categories, budgets, spent, onOpen }: CategoryTilesProps) {
+export function CategoryTiles({ categories, budgets, spent, onOpen, editing, onReorder }: CategoryTilesProps) {
   return (
-    <ul className={styles.tiles} aria-label="Categories">
-      {categories.map(({ ledgerCategory, category }) => {
+    <ReorderGrid
+      items={categories}
+      getKey={(item) => item.ledgerCategory.id}
+      label="Categories"
+      className={styles.tiles}
+      editing={editing}
+      onReorder={onReorder}
+      handleLabel={(item) => `Move ${item.category.name}`}
+      renderItem={({ ledgerCategory, category }) => {
         const budget = budgets.get(ledgerCategory.id) ?? 0;
         const used = spent.get(ledgerCategory.id) ?? 0;
         const over = budget > 0 && used > budget;
@@ -34,16 +44,15 @@ export function CategoryTiles({ categories, budgets, spent, onOpen }: CategoryTi
         else if (used === budget) left = 'Fully spent';
         else left = `${formatPence(budget - used)} left`;
 
-        return (
-          <li key={ledgerCategory.id} className={styles.cell} style={categoryStyle(category.colour)}>
-            <HapticButton wrapClassName={styles.tileWrap} className={styles.tile} onClick={() => onOpen(ledgerCategory.id)}>
+        const content = (
+          <>
             <span className={styles.head}>
-              <CategoryIcon icon={category.icon} colour={category.colour} size="small" />
+              <CategoryIcon icon={category.icon} colour={category.colour} size="tiny" />
               <span className={styles.name}>{category.name}</span>
             </span>
             <span className={styles.amounts}>
               {formatPence(used)}
-              {budget > 0 && <span className={styles.of}> / {shortPounds(budget)}</span>}
+              {budget > 0 && <span className={styles.of}> of {shortPounds(budget)}</span>}
             </span>
             {budget > 0 && (
               <span
@@ -59,14 +68,22 @@ export function CategoryTiles({ categories, budgets, spent, onOpen }: CategoryTi
                 {over && <Icon name="alert" size={14} strokeWidth={2.5} />}
                 {left}
               </span>
-              <span className={styles.chevron}>
+              <span className={styles.chevron} hidden={editing}>
                 <Icon name="chevron-right" size={16} strokeWidth={2.5} />
               </span>
             </span>
-            </HapticButton>
-          </li>
+          </>
         );
-      })}
-    </ul>
+        return (
+          <div className={styles.cell} style={categoryStyle(category.colour)}>
+            {editing ? <div className={styles.tile}>{content}</div> : (
+              <HapticButton wrapClassName={styles.tileWrap} className={styles.tile} onClick={() => onOpen(ledgerCategory.id)}>
+                {content}
+              </HapticButton>
+            )}
+          </div>
+        );
+      }}
+    />
   );
 }
