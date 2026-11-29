@@ -7,6 +7,7 @@ import { TallyDatabase } from './db.ts';
 import { addExpense } from './expenses.ts';
 import { newId } from './ids.ts';
 import { getLedgerView, listLedgers } from './ledgers.ts';
+import { setLedgerHidden } from './ledgerSettings.ts';
 import { addRecurring } from './recurring.ts';
 import { seedIfEmpty } from './seed.ts';
 
@@ -51,8 +52,10 @@ describe('backup and restore', () => {
 
   it('restores every row, deleted ones included, through a JSON file', async () => {
     const { gone } = await addSampleData(source);
+    const travel = (await listLedgers(source)).find((l) => l.name === 'Travel')!;
+    await setLedgerHidden(source, travel.id, true, now);
     const backup = await createBackup(source, now);
-    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 6, createdAt: now.toISOString() });
+    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 7, createdAt: now.toISOString() });
 
     const parsed = readBackup(target, JSON.stringify(backup));
     expect(parsed.ok).toBe(true);
@@ -62,6 +65,7 @@ describe('backup and restore', () => {
     for (const table of BACKUP_TABLES) {
       expect(sortById(await target.table(table).toArray())).toEqual(sortById(await source.table(table).toArray()));
     }
+    expect((await target.ledgers.get(travel.id))!.hidden).toBe(true);
     expect((await target.expenses.get(gone.id))?.deletedAt).toBe(now.toISOString());
     expect(summariseBackup(parsed.backup)).toEqual({ createdAt: now.toISOString(), ledgers: 4, expenses: 2, recurring: 1 });
   });

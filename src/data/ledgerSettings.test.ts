@@ -18,6 +18,7 @@ import {
   reorderLedgers,
   restoreCategoryToLedger,
   restoreLedger,
+  setLedgerHidden,
   undoDeleteLedger,
   updateLedger,
 } from './ledgerSettings.ts';
@@ -175,5 +176,103 @@ describe('archiving and deleting ledgers', () => {
     const lc = (await getLedgerView(db, travel.id))!.categories.find((c) => c.category.id === pets.id)!;
     await addExpense(db, { ledgerCategoryId: lc.ledgerCategory.id, subcategoryId: null, amount: 100, date: today, note: null }, now);
     expect(await refusal(deleteLedger(db, travel.id, now))).toEqual({ problem: 'in-use', count: 1 });
+  });
+});
+
+
+describe('switcher visibility', () => {
+  const changed = new Date('2026-11-29T12:00:00Z');
+
+  it('keeps hidden ledgers usable, saves timestamps, and can show them again', async () => {
+    const life = await ledger('Life');
+    await setLedgerHidden(db, life.id, true, changed);
+    expect(await db.ledgers.get(life.id)).toMatchObject({ hidden: true, updatedAt: changed.toISOString(), archived: false });
+    expect((await listLedgers(db)).map((l) => l.id)).toContain(life.id);
+    expect((await getLedgerView(db, life.id))!.categories).toHaveLength(4);
+    const gifts = await inLedger('Life', 'Gifts');
+    await addExpense(db, { ledgerCategoryId: gifts.ledgerCategory.id, subcategoryId: null, amount: 500, date: today, note: null }, changed);
+    await saveBudgets(db, new Map([[gifts.ledgerCategory.id, 10000]]), '2026', changed);
+    expect((await listLedgerItems(db, today)).find((i) => i.ledger.id === life.id)!.budget).toBe(10000);
+    await setLedgerHidden(db, life.id, false, changed);
+    expect((await db.ledgers.get(life.id))!.hidden).toBe(false);
+  });
+
+  it('serialises simultaneous hides so the last visible ledger stays shown', async () => {
+    const ledgers = await listLedgers(db);
+    const results = await Promise.all(ledgers.map((l) => refusal(setLedgerHidden(db, l.id, true, changed))));
+    expect(results.filter((r) => r?.problem === 'last-visible-ledger')).toHaveLength(1);
+    const [last] = (await listLedgers(db)).filter((l) => !l.hidden);
+    expect(last).toBeDefined();
+    await setLedgerHidden(db, last!.id, false, changed); // An unchanged value is allowed.
+    expect(await refusal(setLedgerHidden(db, last!.id, true, changed))).toMatchObject({ problem: 'last-visible-ledger' });
+  });
+
+  it('refuses changes to archived, deleted or missing ledgers', async () => {
+    const life = await ledger('Life');
+    const travel = await ledger('Travel');
+    await archiveLedger(db, life.id, today, now);
+    await deleteLedger(db, travel.id, now);
+    for (const id of [life.id, travel.id, 'missing']) {
+      expect(await refusal(setLedgerHidden(db, id, true, changed))).toMatchObject({ problem: 'not-found' });
+    }
+  });
+
+  it.each(['archive', 'delete'] as const)('%s promotes the first hidden active ledger in display order, and supports Undo', async (action) => {
+    const ledgers = await listLedgers(db);
+    const [everyday, life, shopping, travel] = ledgers;
+    await archiveLedger(db, life!.id, today, now);
+    await deleteLedger(db, shopping!.id, now);
+    await setLedgerHidden(db, travel!.id, true, now);
+    // Archived and deleted rows sort before Travel and must never be promoted.
+    await db.ledgers.update(life!.id, { hidden: true });
+    await db.ledgers.update(shopping!.id, { hidden: true });
+    const stamp = action === 'archive'
+      ? await archiveLedger(db, everyday!.id, today, changed)
+      : await deleteLedger(db, everyday!.id, changed);
+    expect(await listLedgers(db)).toEqual([expect.objectContaining({ id: travel!.id, hidden: false, updatedAt: changed.toISOString() })]);
+    expect((await db.ledgers.get(life!.id))!.hidden).toBe(true);
+    expect((await db.ledgers.get(shopping!.id))!.hidden).toBe(true);
+    if (action === 'archive') await restoreLedger(db, everyday!.id, changed);
+    else await undoDeleteLedger(db, everyday!.id, stamp!, changed);
+    expect((await listLedgers(db)).filter((l) => !l.hidden).map((l) => l.id)).toEqual([everyday!.id, travel!.id]);
+  });
+
+  it.each(['archive', 'delete'] as const)('%s follows reordered ledgers when promoting, and leaves other hidden ledgers alone', async (action) => {
+    const [everyday, life, shopping, travel] = await listLedgers(db);
+    for (const l of [life!, shopping!, travel!]) await setLedgerHidden(db, l.id, true, now);
+    await reorderLedgers(db, [travel!.id, shopping!.id, life!.id, everyday!.id], now);
+    if (action === 'archive') await archiveLedger(db, everyday!.id, today, changed);
+    else await deleteLedger(db, everyday!.id, changed);
+    expect((await listLedgers(db)).map((l) => [l.name, l.hidden])).toEqual([
+      ['Travel', false], ['Shopping', true], ['Life', true],
+    ]);
+  });
+
+  it('does not promote on a refused archive or delete, or while another visible ledger exists', async () => {
+    const [everyday, life, shopping, travel] = await listLedgers(db);
+    for (const l of [life!, shopping!, travel!]) await setLedgerHidden(db, l.id, true, now);
+    const bills = await inLedger('Everyday', 'Bills');
+    await addRecurring(db, { ledgerCategoryId: bills.ledgerCategory.id, subcategoryId: null, amount: 999, note: null, every: 'month', startDate: '2026-12-01', endDate: null }, today, now);
+    expect(await refusal(archiveLedger(db, everyday!.id, today, changed))).toMatchObject({ problem: 'recurring-running' });
+    expect(await refusal(deleteLedger(db, everyday!.id, changed))).toMatchObject({ problem: 'in-use' });
+    expect((await listLedgers(db)).filter((l) => !l.hidden).map((l) => l.id)).toEqual([everyday!.id]);
+    await setLedgerHidden(db, life!.id, false, now);
+    await archiveLedger(db, life!.id, today, changed);
+    expect((await db.ledgers.get(travel!.id))!.hidden).toBe(true);
+    expect((await db.ledgers.get(shopping!.id))!.hidden).toBe(true);
+  });
+
+  it('reorders each Settings group without disturbing the order or visibility of the others', async () => {
+    const [everyday, life, shopping, travel] = await listLedgers(db);
+    await setLedgerHidden(db, life!.id, true, now);
+    await setLedgerHidden(db, travel!.id, true, now);
+    await reorderLedgers(db, [shopping!.id, everyday!.id], changed);
+    expect((await listLedgers(db)).map((l) => [l.name, l.hidden])).toEqual([
+      ['Shopping', false], ['Life', true], ['Everyday', false], ['Travel', true],
+    ]);
+    await reorderLedgers(db, [travel!.id, life!.id], changed);
+    expect((await listLedgers(db)).map((l) => [l.name, l.sortOrder, l.hidden])).toEqual([
+      ['Shopping', 0, false], ['Travel', 1, true], ['Everyday', 2, false], ['Life', 3, true],
+    ]);
   });
 });

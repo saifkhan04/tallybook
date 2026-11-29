@@ -7,7 +7,7 @@ import type { Recurring } from './recurring.ts';
 export const BACKUP_FORMAT = 'tally-backup';
 
 /** The database schema version this app saves; must match the newest version in `data/db.ts`. */
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 /** Every saved table, in the order they're restored (parents before the rows that point at them). */
 export const BACKUP_TABLES = [
@@ -75,7 +75,7 @@ function rowIsValid(table: BackupTable, row: Row): boolean {
     case 'subcategories':
       return isString(row['categoryId']) && isString(row['name']);
     case 'ledgers':
-      return isString(row['name']) && (row['period'] === 'month' || row['period'] === 'year');
+      return isString(row['name']) && (row['period'] === 'month' || row['period'] === 'year') && typeof row['hidden'] === 'boolean';
     case 'ledgerCategories':
       return isString(row['ledgerId']) && isString(row['categoryId']) && typeof row['archived'] === 'boolean';
     case 'budgets':
@@ -128,6 +128,10 @@ export function parseBackup(text: string, currentVersion: number): ParsedBackup 
   // Version 6 lets a ledger's category be archived; older ones never are.
   if ((version as number) < 6 && Array.isArray(tables['ledgerCategories'])) {
     for (const row of tables['ledgerCategories']) if (isObject(row) && row['archived'] === undefined) row['archived'] = false;
+  }
+  // Version 7 puts hidden ledgers under More; older ledgers all start shown.
+  if ((version as number) < 7 && Array.isArray(tables['ledgers'])) {
+    for (const row of tables['ledgers']) if (isObject(row) && row['hidden'] === undefined) row['hidden'] = false;
   }
   for (const table of BACKUP_TABLES) {
     const rows = tables[table];

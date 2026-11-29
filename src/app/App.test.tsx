@@ -869,3 +869,71 @@ it('names a new bill while adding its recurring payment', async () => {
   const [rule] = await db.recurring.toArray();
   expect(rule).toMatchObject({ amount: 2500, subcategoryId: insurance.id, kind: 'bill' });
 });
+
+it('saves switcher ticks immediately, opens hidden ledgers under More, and keeps them usable', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Everyday' }));
+  const switcher = within(await screen.findByRole('dialog', { name: 'Ledgers' }));
+  const edit = switcher.getByRole('button', { name: 'Edit' });
+  await waitFor(() => expect((edit as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(edit);
+  for (const name of ['Life', 'Shopping', 'Travel']) {
+    const tick = await switcher.findByRole('checkbox', { name });
+    await waitFor(() => expect((tick as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(tick);
+    await waitFor(() => expect(tick.getAttribute('aria-checked')).toBe('false'));
+  }
+  expect((switcher.getByRole('checkbox', { name: 'Everyday' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((await getDatabase().ledgers.toArray()).filter((l) => l.hidden)).toHaveLength(3);
+  fireEvent.click(switcher.getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Everyday' }));
+  const reopened = within(await screen.findByRole('dialog', { name: 'Ledgers' }));
+  const more = await reopened.findByRole('button', { name: /^More ledgers/ });
+  expect(reopened.queryByRole('button', { name: /^Life/ })).toBeNull();
+  expect(more.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(more);
+  expect(more.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(reopened.getByRole('button', { name: /^Life/ }));
+  expect(await screen.findByRole('heading', { name: 'Life', level: 1 })).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // Hiding changes only the switcher: quick add and the budget sheet still open.
+  fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+  const add = within(await screen.findByRole('dialog', { name: 'Add expense' }));
+  const ledger = (await add.findByLabelText('Ledger')) as HTMLSelectElement;
+  expect(ledger.selectedOptions[0]!.textContent).toBe('Life');
+  fireEvent.click(add.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Set budget' }));
+  expect(await screen.findByRole('dialog', { name: /budget/i })).toBeTruthy();
+});
+
+it('shows hidden ledgers in Settings and reorders within each group', async () => {
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Everyday', level: 1 });
+  const db = getDatabase();
+  const ledgers = await db.ledgers.orderBy('sortOrder').toArray();
+  const travel = ledgers.find((l) => l.name === 'Travel')!;
+  const life = ledgers.find((l) => l.name === 'Life')!;
+  const shopping = ledgers.find((l) => l.name === 'Shopping')!;
+  await act(async () => {
+    await db.ledgers.update(travel.id, { hidden: true });
+    await db.ledgers.update(life.id, { hidden: true });
+    await db.ledgers.update(shopping.id, { archived: true });
+  });
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Ledgers/ }));
+  const shown = within(await screen.findByRole('region', { name: 'In the switcher' }));
+  expect(shown.getByRole('button', { name: /^Everyday/ })).toBeTruthy();
+  const hidden = within(screen.getByRole('region', { name: 'Under More ledgers' }));
+  expect(hidden.getByRole('button', { name: /^Life/ })).toBeTruthy();
+  expect(hidden.getByRole('button', { name: /^Travel/ })).toBeTruthy();
+  expect(within(screen.getByRole('region', { name: 'Archived' })).getByRole('button', { name: /^Shopping/ })).toBeTruthy();
+  fireEvent.keyDown(hidden.getByRole('button', { name: 'Move Travel' }), { key: 'ArrowUp' });
+  await waitFor(async () => {
+    const saved = await db.ledgers.orderBy('sortOrder').toArray();
+    expect(saved.filter((l) => !l.archived && l.hidden).map((l) => l.name)).toEqual(['Travel', 'Life']);
+    expect(saved.find((l) => l.name === 'Everyday')!.hidden).toBe(false);
+  });
+});

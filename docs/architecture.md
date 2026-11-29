@@ -83,7 +83,7 @@ Category        id, name, icon, colour, sortOrder, archived,
                 recurring ('subscription' | 'bill' | null)
 Subcategory     id, categoryId, name, sortOrder, archived
 Ledger          id, name, icon, period ('month' | 'year'), currency ('GBP'),
-                sortOrder, archived
+                sortOrder, archived, hidden
 LedgerCategory  id, ledgerId, categoryId, sortOrder
 Budget          id, ledgerCategoryId, startsFrom ('2026-12' or '2026'), amount
 Expense         id, ledgerCategoryId, subcategoryId?, amount, date, note?,
@@ -94,6 +94,7 @@ Recurring       id, ledgerCategoryId, subcategoryId?, amount, note?,
 ```
 
 - **Expenses point at a ledger category**, not at a ledger and a category separately. That is what keeps "Food" in Travel apart from "Food" in Everyday, and it makes moving a category a single update.
+- **Hidden ledgers stay active.** `Ledger.hidden` only puts them under More ledgers in the switcher; spending, budgets, Reports and Transactions work as usual. At least one active ledger stays shown. Archiving or deleting the last shown ledger promotes the first hidden active ledger in display order, in the same transaction.
 - **Totals are calculated, not stored.** Spent, left, per-day and report figures are worked out from expenses by `domain` functions. A year is about a thousand expenses, so this is fast, and stored totals can never drift out of date.
 - **Templates are code, not data.** They live in `domain` and are copied into real ledgers when used.
 - **Imported rows have stable IDs.** The Budget import script makes each row's ID a UUID v5 of Budget's own ID, so importing the same export twice creates no duplicates and no `source` field is needed.

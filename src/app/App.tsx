@@ -118,8 +118,8 @@ export default function App() {
     });
   const ledgers = useLiveQuery(() => (ready ? listLedgers(db) : undefined), [db, ready]);
   const [chosenLedgerId, setChosenLedgerId] = useLedgerParam();
-  // The ledger in the URL if it still exists, otherwise the first one (Everyday).
-  const ledgerId = ledgers?.find((l) => l.id === chosenLedgerId)?.id ?? ledgers?.[0]?.id;
+  // The ledger in the URL if it still exists, otherwise the first shown one (initially Everyday).
+  const ledgerId = ledgers?.find((l) => l.id === chosenLedgerId)?.id ?? ledgers?.find((l) => !l.hidden)?.id;
 
   useSystemTheme();
 
