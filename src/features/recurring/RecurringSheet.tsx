@@ -28,7 +28,7 @@ export interface RecurringSheetProps {
   today: IsoDate;
   onClose: () => void;
   /** Opens the editor for this payment, starting from its next payment. */
-  onEdit: (view: RecurringView, nextDate: IsoDate) => void;
+  onEdit: (view: RecurringView & { payments: number }, nextDate: IsoDate) => void;
   /** After End now, with the end date it had before, for Undo. */
   onEnded: (view: RecurringView, previousEndDate: IsoDate | null) => void;
   /** After Delete (past payments are kept), for Undo. */

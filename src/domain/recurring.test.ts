@@ -8,7 +8,6 @@ import {
   recurringExpenseId,
   recurringStatus,
   recurringTotals,
-  repeatRule,
   validateRecurring,
   type NewRecurring,
 } from './recurring.ts';
@@ -98,9 +97,9 @@ describe('dueDates', () => {
 describe('validateRecurring', () => {
   const valid: NewRecurring = {
     ledgerCategoryId: 'lc-1',
-    subcategoryId: null,
     amount: 2000,
-    note: null,
+    name: 'ChatGPT',
+    kind: 'subscription',
     every: 'month',
     startDate: '2026-11-28',
     endDate: null,
@@ -142,11 +141,6 @@ describe('wording', () => {
     expect(describeSchedule('year', '2026-03-14')).toBe('every year on 14 March');
   });
 
-  it('repeats subscriptions always, bills optionally and nothing else', () => {
-    expect(repeatRule({ recurring: 'subscription' })).toBe('always');
-    expect(repeatRule({ recurring: 'bill' })).toBe('optional');
-    expect(repeatRule({ recurring: null })).toBe('never');
-  });
 });
 
 describe('next payment and status', () => {
@@ -186,5 +180,52 @@ describe('next payment and status', () => {
       '2026-11-29',
     );
     expect(totals).toEqual({ monthly: { bills: 130000, subscriptions: 2000, total: 132000 }, yearly: 5999 });
+  });
+});
+
+describe('every 3 or 6 months', () => {
+  it('falls due that many months apart, on the last day of shorter months', () => {
+    expect(dueDates({ every: '3-months', startDate: '2026-01-31', endDate: null }, '2026-12-31')).toEqual([
+      '2026-01-31',
+      '2026-04-30',
+      '2026-07-31',
+      '2026-10-31',
+    ]);
+    expect(dueDates({ every: '6-months', startDate: '2026-02-14', endDate: null }, '2027-02-14')).toEqual([
+      '2026-02-14',
+      '2026-08-14',
+      '2027-02-14',
+    ]);
+  });
+
+  it('describes them and counts them over a year', () => {
+    expect(describeSchedule('6-months', '2026-02-14')).toBe('every 6 months from 14 February');
+    expect(describeDay('3-months', '2026-02-14')).toBe('every 3 months');
+    const base = { startDate: '2026-01-01', endDate: null, paused: false, deletedAt: null, kind: 'subscription' as const };
+    const totals = recurringTotals(
+      [
+        { ...base, every: 'month', amount: 1000 },
+        { ...base, every: '6-months', amount: 3000 },
+        { ...base, every: '3-months', amount: 500 },
+        { ...base, every: 'year', amount: 6000 },
+      ],
+      '2026-11-29',
+    );
+    expect(totals.monthly.total).toBe(1000);
+    expect(totals.yearly).toBe(3000 * 2 + 500 * 4 + 6000);
+  });
+
+  it('needs a name', () => {
+    const payment: NewRecurring = {
+      ledgerCategoryId: 'lc-1',
+      amount: 2000,
+      name: ' ',
+      kind: 'bill',
+      every: '6-months',
+      startDate: '2026-11-28',
+      endDate: null,
+    };
+    expect(validateRecurring(payment)).toEqual(['name-missing']);
+    expect(validateRecurring({ ...payment, name: 'x'.repeat(41) })).toEqual(['name-too-long']);
   });
 });

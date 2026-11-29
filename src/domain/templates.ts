@@ -1,4 +1,4 @@
-import type { CategoryColour, Period, RecurringKind } from './model.ts';
+import type { CategoryColour, Period } from './model.ts';
 
 /** A category in the starter list, before it's saved. */
 export interface CategoryTemplate {
@@ -6,8 +6,6 @@ export interface CategoryTemplate {
   icon: string;
   colour: CategoryColour;
   subcategories: readonly string[];
-  /** See `Category.recurring`; left out for categories that never repeat. */
-  recurring?: RecurringKind;
 }
 
 /** A ready-made ledger: a name, a period and the categories it starts with. */
@@ -24,18 +22,16 @@ export interface LedgerTemplate {
 /** The shared starter category list. Everything here can be changed in the app later. */
 export const STARTER_CATEGORIES: readonly CategoryTemplate[] = [
   {
-    name: 'Bills',
+    name: 'Utilities',
     icon: 'receipt',
     colour: 'indigo',
-    subcategories: ['Rent', 'Council tax', 'Energy', 'Water', 'Internet', 'Phone', 'Gym'],
-    recurring: 'bill',
+    subcategories: ['Rent', 'Council tax', 'Energy', 'Water', 'Internet', 'Phone'],
   },
   {
     name: 'Subscriptions',
     icon: 'repeat',
     colour: 'violet',
-    subcategories: ['Amazon Prime', 'ChatGPT', 'Claude', 'Hinge', 'iCloud'],
-    recurring: 'subscription',
+    subcategories: [],
   },
   {
     name: 'Dining',
@@ -124,7 +120,7 @@ export const LEDGER_TEMPLATES: readonly LedgerTemplate[] = [
     icon: 'wallet',
     colour: 'indigo',
     period: 'month',
-    categories: ['Bills', 'Subscriptions', 'Dining', 'Food on the go', 'Groceries', 'Transport', 'Entertainment'],
+    categories: ['Utilities', 'Subscriptions', 'Dining', 'Food on the go', 'Groceries', 'Transport', 'Entertainment'],
   },
   {
     key: 'life',

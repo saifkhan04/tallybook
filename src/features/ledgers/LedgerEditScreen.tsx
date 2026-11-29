@@ -10,6 +10,7 @@ import {
   removeCategoryFromLedger,
   reorderLedgerCategories,
   restoreCategoryToLedger,
+  runningPaymentNames,
   restoreLedger,
   updateLedger,
   type LedgerFields,
@@ -133,11 +134,22 @@ export function LedgerEditScreen({
   };
 
   const takeOut = async (ledgerCategory: LedgerCategory, category: Category) => {
+    // Payments still running there end with it: say which, and let it be called off.
+    const running = await runningPaymentNames(db, ledgerCategory.id, today);
+    const list = running.length <= 1 ? (running[0] ?? '') : `${running.slice(0, -1).join(', ')} and ${running.at(-1)}`;
+    if (
+      running.length > 0 &&
+      !window.confirm(
+        `Take ${category.name} out of ${ledger.name}?\n\n${list} still ${running.length === 1 ? 'adds payments' : 'add payments'} here. This ends ${running.length === 1 ? 'it' : 'them'}; past expenses stay. To keep ${running.length === 1 ? 'it' : 'them'}, move ${running.length === 1 ? 'it' : 'each'} to another category first.`,
+      )
+    ) {
+      return;
+    }
     try {
-      const { snapshots } = await removeCategoryFromLedger(db, ledgerCategory.id, today, new Date());
+      const { snapshots, endedPayments } = await removeCategoryFromLedger(db, ledgerCategory.id, today, new Date());
       setProblem(null);
       onUndoable(`${category.name} taken out of ${ledger.name}`, () =>
-        restoreCategoryToLedger(db, ledgerCategory.id, snapshots, new Date()),
+        restoreCategoryToLedger(db, ledgerCategory.id, snapshots, new Date(), endedPayments),
       );
     } catch (error) {
       setProblem({ where: 'categories', text: describe(error) });

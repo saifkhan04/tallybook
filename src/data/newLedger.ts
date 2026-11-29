@@ -89,7 +89,8 @@ export async function createLedger(
   choices: readonly CategoryChoice[],
   now: Date,
 ): Promise<Ledger> {
-  const tables = [db.ledgers, db.ledgerCategories, db.categories, db.subcategories, db.budgets];
+  // Bringing back an archived category restores the payments archiving ended, so recurring is in too.
+  const tables = [db.ledgers, db.ledgerCategories, db.categories, db.subcategories, db.budgets, db.recurring];
   return db.transaction('rw', tables, async () => {
     const ledgers = (await db.ledgers.toArray()).filter(live);
     const problem = checkName(fields.name, ledgers.map((l) => l.name));
@@ -123,7 +124,7 @@ export async function createLedger(
       }
       if (choice.kind === 'saved') return undefined;
       const name = cleanName(choiceName(choice));
-      if (checkName(name, []) !== null) return undefined;
+      if (checkName(name, [], 'category') !== null) return undefined;
       const template = choice.kind === 'starter' ? choice.template : null;
       const colour: CategoryColour = template?.colour ?? CATEGORY_COLOURS[categoryOrder % CATEGORY_COLOURS.length]!;
       const category: Category = {
@@ -131,7 +132,6 @@ export async function createLedger(
         name,
         icon: template?.icon ?? TYPED_CATEGORY_ICON,
         colour,
-        recurring: template?.recurring ?? null,
         sortOrder: categoryOrder++,
         archived: false,
         ...syncFields(now),

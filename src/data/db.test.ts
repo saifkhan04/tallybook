@@ -90,9 +90,14 @@ it('upgrades v7 Life defaults once, preserving customisations, visibility and fi
     await old.table('budgets').add(budget);
     old.close();
     await upgraded.open();
-    expect(upgraded.verno).toBe(8);
-    for (const row of categories) {
-      expect(await upgraded.categories.get(row.id)).toEqual({ ...row, colour: row.id === 'self' ? 'sky' : row.id === 'charity' ? 'green' : row.colour });
+    expect(upgraded.verno).toBe(9);
+    for (const { recurring: _type, ...row } of categories) {
+      expect(await upgraded.categories.get(row.id)).toEqual({
+        ...row,
+        colour: row.id === 'self' ? 'sky' : row.id === 'charity' ? 'green' : row.colour,
+        // v9: categories lose their type; Subscriptions keeps its name.
+        name: row.id === 'subs' ? 'Subscriptions' : row.name,
+      });
     }
     expect(await upgraded.ledgers.get('life')).toEqual(ledger);
     expect(await upgraded.ledgerCategories.get('lc')).toEqual(lc);
@@ -103,6 +108,111 @@ it('upgrades v7 Life defaults once, preserving customisations, visibility and fi
     upgraded.close();
     await upgraded.open();
     expect((await upgraded.categories.get('self'))!.colour).toBe('pink');
+  } finally {
+    old.close();
+    await upgraded.delete();
+  }
+});
+
+it('upgrades version 8 payments and archives old Subscriptions subcategories', async () => {
+  const name = `test-${newId()}`;
+  const old = new Dexie(name);
+  old.version(8).stores({
+    categories: 'id, sortOrder, updatedAt',
+    subcategories: 'id, categoryId, updatedAt',
+    ledgers: 'id, sortOrder, updatedAt',
+    ledgerCategories: 'id, ledgerId, categoryId, updatedAt',
+    expenses: 'id, date, ledgerCategoryId, [ledgerCategoryId+date], recurringId, updatedAt',
+    recurring: 'id, ledgerCategoryId, updatedAt',
+    budgets: 'id, ledgerCategoryId, updatedAt',
+  });
+  const sync = { ownerId: null, updatedAt: '2026-11-01T10:00:00.000Z', deletedAt: null };
+  const category = { icon: 'receipt', colour: 'indigo', sortOrder: 0, archived: false, ...sync };
+  const lc = { ledgerId: 'everyday', sortOrder: 0, archived: false, ...sync };
+  const rule = {
+    subcategoryId: null,
+    amount: 1000,
+    kind: 'subscription',
+    every: 'month',
+    startDate: '2026-01-01',
+    endDate: null,
+    paused: false,
+    ...sync,
+  };
+  const upgraded = new TallyDatabase(name);
+  try {
+    await old.table('categories').bulkAdd([
+      { ...category, id: 'bills', name: 'Bills', recurring: 'bill' },
+      { ...category, id: 'subs', name: 'Subscriptions', recurring: 'subscription' },
+      { ...category, id: 'dining', name: 'Dining', recurring: null },
+      { ...category, id: 'old-subs', name: 'Subscriptions', recurring: 'subscription', deletedAt: sync.updatedAt },
+    ]);
+    await old.table('subcategories').bulkAdd([
+      { id: 'netflix', categoryId: 'subs', name: 'Netflix', sortOrder: 0, archived: false, ...sync },
+      { id: 'cafes', categoryId: 'dining', name: 'Cafés', sortOrder: 0, archived: false, ...sync },
+    ]);
+    await old.table('ledgerCategories').bulkAdd([
+      { ...lc, id: 'lc-bills', categoryId: 'bills' },
+      { ...lc, id: 'lc-subs', categoryId: 'subs' },
+    ]);
+    await old.table('recurring').bulkAdd([
+      { ...rule, id: 'r-note', ledgerCategoryId: 'lc-bills', kind: 'bill', note: '  Rent  ' },
+      { ...rule, id: 'r-sub', ledgerCategoryId: 'lc-subs', subcategoryId: 'netflix', note: null },
+      { ...rule, id: 'r-bare', ledgerCategoryId: 'lc-subs', note: null },
+    ]);
+    await old.table('expenses').add({ id: 'paid', ledgerCategoryId: 'lc-subs', subcategoryId: 'netflix', amount: 1000,
+      date: '2026-10-01', note: 'Past payment', recurringId: 'r-sub', ...sync });
+    old.close();
+    await upgraded.open();
+    expect(upgraded.verno).toBe(9);
+
+    const categories = Object.fromEntries((await upgraded.categories.toArray()).map((c) => [c.id, c]));
+    expect(categories['bills']!.name).toBe('Utilities');
+    expect(categories['subs']!.name).toBe('Subscriptions');
+    expect(categories['dining']!.name).toBe('Dining');
+    // A deleted one keeps its old name, so it never clashes with the live one.
+    expect(categories['old-subs']!.name).toBe('Subscriptions');
+    expect(Object.values(categories).some((c) => 'recurring' in c)).toBe(false);
+
+    const payments = Object.fromEntries((await upgraded.recurring.toArray()).map((r) => [r.id, r]));
+    expect(payments['r-note']).toMatchObject({ name: 'Rent', kind: 'bill' });
+    expect(payments['r-sub']).toMatchObject({ name: 'Netflix', kind: 'subscription' });
+    // No note or subcategory: named after its category as it was.
+    expect(payments['r-bare']!.name).toBe('Subscriptions');
+    expect(Object.values(payments).some((r) => 'note' in r || 'subcategoryId' in r)).toBe(false);
+    expect(await upgraded.subcategories.get('netflix')).toMatchObject({ name: 'Netflix', archived: true, deletedAt: null });
+    expect(await upgraded.subcategories.get('cafes')).toMatchObject({ archived: false });
+    expect((await upgraded.expenses.get('paid'))!.subcategoryId).toBe('netflix');
+  } finally {
+    old.close();
+    await upgraded.delete();
+  }
+});
+
+it("doesn't rename Bills when a category already has the new name", async () => {
+  const name = `test-${newId()}`;
+  const old = new Dexie(name);
+  old.version(8).stores({
+    categories: 'id, sortOrder, updatedAt',
+    subcategories: 'id, categoryId, updatedAt',
+    ledgers: 'id, sortOrder, updatedAt',
+    ledgerCategories: 'id, ledgerId, categoryId, updatedAt',
+    expenses: 'id, date, ledgerCategoryId, [ledgerCategoryId+date], recurringId, updatedAt',
+    recurring: 'id, ledgerCategoryId, updatedAt',
+    budgets: 'id, ledgerCategoryId, updatedAt',
+  });
+  const sync = { ownerId: null, updatedAt: '2026-11-01T10:00:00.000Z', deletedAt: null };
+  const category = { icon: 'receipt', colour: 'indigo', sortOrder: 0, archived: false, recurring: null, ...sync };
+  const upgraded = new TallyDatabase(name);
+  try {
+    await old.table('categories').bulkAdd([
+      { ...category, id: 'bills', name: 'Bills', recurring: 'bill' },
+      { ...category, id: 'mine', name: 'uTiLiTiEs' },
+    ]);
+    old.close();
+    await upgraded.open();
+    expect((await upgraded.categories.get('bills'))!.name).toBe('Bills');
+    expect((await upgraded.categories.get('mine'))!.name).toBe('uTiLiTiEs');
   } finally {
     old.close();
     await upgraded.delete();

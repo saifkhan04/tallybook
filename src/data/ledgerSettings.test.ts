@@ -17,13 +17,14 @@ import {
   reorderLedgerCategories,
   reorderLedgers,
   restoreCategoryToLedger,
+  runningPaymentNames,
   restoreLedger,
   setLedgerHidden,
   undoDeleteLedger,
   updateLedger,
 } from './ledgerSettings.ts';
 import { getLedgerView, listLedgers } from './ledgers.ts';
-import { addRecurring, setRecurringEndDate } from './recurring.ts';
+import { addRecurring } from './recurring.ts';
 import { seedIfEmpty } from './seed.ts';
 
 const now = new Date('2026-11-28T09:30:00Z');
@@ -135,21 +136,26 @@ describe('taking a category out of a ledger', () => {
     expect(back.ledgerCategory.id).toBe(gifts.ledgerCategory.id);
   });
 
-  it('is refused while a recurring payment runs in it', async () => {
+  it('ends the payments still running in it there, and Undo starts them again', async () => {
     const subs = await inLedger('Everyday', 'Subscriptions');
     const rule = await addRecurring(
       db,
-      { ledgerCategoryId: subs.ledgerCategory.id, subcategoryId: null, amount: 999, note: null, every: 'month', startDate: '2026-12-01', endDate: null },
+      { ledgerCategoryId: subs.ledgerCategory.id, amount: 999, name: 'Sample', kind: 'subscription', every: 'month', startDate: '2026-12-01', endDate: null },
       today,
       now,
     );
-    expect(await refusal(removeCategoryFromLedger(db, subs.ledgerCategory.id, today, now))).toEqual({
-      problem: 'recurring-running',
-      count: 1,
-    });
+    expect(await runningPaymentNames(db, subs.ledgerCategory.id, today)).toEqual(['Sample']);
+    // A ledger can't be archived while payments run in it.
     expect(await refusal(archiveLedger(db, subs.ledgerCategory.ledgerId, today, now))).toMatchObject({ problem: 'recurring-running' });
-    await setRecurringEndDate(db, rule.id, '2026-11-01', now);
-    expect((await removeCategoryFromLedger(db, subs.ledgerCategory.id, today, now)).outcome).toBe('archived');
+
+    const removed = await removeCategoryFromLedger(db, subs.ledgerCategory.id, today, now);
+    expect(removed.outcome).toBe('archived');
+    expect((await db.recurring.get(rule.id))!.endDate).toBe(today);
+    expect(await runningPaymentNames(db, subs.ledgerCategory.id, today)).toEqual([]);
+
+    await restoreCategoryToLedger(db, subs.ledgerCategory.id, removed.snapshots, now, removed.endedPayments);
+    expect((await db.recurring.get(rule.id))!.endDate).toBeNull();
+    expect((await db.ledgerCategories.get(subs.ledgerCategory.id))!.archived).toBe(false);
   });
 });
 
@@ -251,8 +257,8 @@ describe('switcher visibility', () => {
   it('does not promote on a refused archive or delete, or while another visible ledger exists', async () => {
     const [everyday, life, shopping, travel] = await listLedgers(db);
     for (const l of [life!, shopping!, travel!]) await setLedgerHidden(db, l.id, true, now);
-    const bills = await inLedger('Everyday', 'Bills');
-    await addRecurring(db, { ledgerCategoryId: bills.ledgerCategory.id, subcategoryId: null, amount: 999, note: null, every: 'month', startDate: '2026-12-01', endDate: null }, today, now);
+    const bills = await inLedger('Everyday', 'Utilities');
+    await addRecurring(db, { ledgerCategoryId: bills.ledgerCategory.id, amount: 999, name: 'Sample', kind: 'subscription', every: 'month', startDate: '2026-12-01', endDate: null }, today, now);
     expect(await refusal(archiveLedger(db, everyday!.id, today, changed))).toMatchObject({ problem: 'recurring-running' });
     expect(await refusal(deleteLedger(db, everyday!.id, changed))).toMatchObject({ problem: 'in-use' });
     expect((await listLedgers(db)).filter((l) => !l.hidden).map((l) => l.id)).toEqual([everyday!.id]);

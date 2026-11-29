@@ -9,7 +9,7 @@ function sample(): Backup {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     createdAt: '2026-11-28T09:30:00.000Z',
     tables: {
-      categories: [{ id: 'c1', name: 'Groceries', icon: 'cart', colour: 'green', sortOrder: 0, archived: false, recurring: null, ...sync }],
+      categories: [{ id: 'c1', name: 'Groceries', icon: 'cart', colour: 'green', sortOrder: 0, archived: false, ...sync }],
       subcategories: [{ id: 's1', categoryId: 'c1', name: 'Supermarket', sortOrder: 0, archived: false, ...sync }],
       ledgers: [
         { id: 'l1', name: 'Everyday', icon: 'wallet', colour: 'indigo', period: 'month', currency: 'GBP', sortOrder: 0, archived: false, hidden: false, ...sync },
@@ -155,11 +155,45 @@ it.each([4, 5, 6, 7])('refreshes old Life defaults when restoring a v%i backup w
     ...original.tables,
     categories: original.tables.categories.map((row) => ({ ...row, colour: row.id === 'c1' ? 'sky' : row.id === 'c2' ? 'green' : row.colour })),
   });
-  expect(result.backup.schemaVersion).toBe(8);
+  expect(result.backup.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
 });
 
 it('keeps a current backup’s chosen pink and rose colours on restore', () => {
   const original = sample();
   original.tables.categories[0] = { ...original.tables.categories[0]!, name: 'Self care', icon: 'sparkles', colour: 'pink' };
   expect(parse(original)).toEqual({ ok: true, backup: original });
+});
+
+it('upgrades a version 8 backup and archives old Subscriptions subcategories', () => {
+  const original = sample();
+  const v8 = JSON.parse(JSON.stringify(original)) as Record<string, any>;
+  v8['schemaVersion'] = 8;
+  v8['tables'].categories = [
+    { id: 'c1', name: 'Subscriptions', icon: 'repeat', colour: 'violet', sortOrder: 0, archived: false, recurring: 'subscription', ...sync },
+    { id: 'c2', name: 'Bills', icon: 'receipt', colour: 'indigo', sortOrder: 1, archived: false, recurring: 'bill', ...sync },
+  ];
+  v8['tables'].subcategories = [{ id: 's1', categoryId: 'c1', name: 'iCloud', sortOrder: 0, archived: false, ...sync }];
+  v8['tables'].recurring = [
+    { id: 'r1', ledgerCategoryId: 'lc1', subcategoryId: 's1', amount: 299, note: null, kind: 'subscription', every: 'month', startDate: '2026-01-26', endDate: null, paused: false, ...sync },
+  ];
+  const result = parse(v8);
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  expect(result.backup.tables.categories.map((c) => [c.name, 'recurring' in c])).toEqual([
+    ['Subscriptions', false],
+    ['Utilities', false],
+  ]);
+  expect(result.backup.tables.recurring[0]).toMatchObject({ name: 'iCloud', kind: 'subscription' });
+  expect('note' in result.backup.tables.recurring[0]!).toBe(false);
+  expect('subcategoryId' in result.backup.tables.recurring[0]!).toBe(false);
+  expect(result.backup.tables.subcategories[0]).toMatchObject({ name: 'iCloud', archived: true, deletedAt: null });
+  expect(result.backup.tables.expenses[0]!.subcategoryId).toBe('s1');
+});
+
+it('refuses a backup whose payment has no name or an unknown frequency', () => {
+  const original = sample();
+  const payment = { id: 'r1', ledgerCategoryId: 'lc1', amount: 299, kind: 'subscription', every: 'month', startDate: '2026-01-26', endDate: null, paused: false, ...sync };
+  expect(problem({ ...original, tables: { ...original.tables, recurring: [{ ...payment }] } })).toBe('damaged');
+  expect(problem({ ...original, tables: { ...original.tables, recurring: [{ ...payment, name: 'iCloud', every: 'fortnight' }] } })).toBe('damaged');
+  expect(parse({ ...original, tables: { ...original.tables, recurring: [{ ...payment, name: 'iCloud', every: '6-months' }] } }).ok).toBe(true);
 });

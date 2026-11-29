@@ -1,9 +1,11 @@
 import type { IsoDate } from '../domain/dates.ts';
-import type { Category, Expense, Id, Ledger, Subcategory } from '../domain/model.ts';
+import type { Category, Expense, Id, Ledger } from '../domain/model.ts';
 import type { Pence } from '../domain/money.ts';
 import {
+  cleanRecurringName,
   dueDates,
   nextDueDate,
+  recurringStatus,
   recurringExpenseId,
   validateRecurring,
   type NewRecurring,
@@ -36,23 +38,26 @@ export async function addRecurring(
   const problems = validateRecurring(input);
   if (problems.length > 0) throw new InvalidRecurringError(problems);
 
-  const tables = [db.recurring, db.expenses, db.ledgerCategories, db.categories, db.subcategories];
+  const tables = [db.recurring, db.expenses, db.ledgerCategories];
   return db.transaction('rw', tables, async () => {
-    const ledgerCategory = await db.ledgerCategories.get(input.ledgerCategoryId);
-    if (!ledgerCategory || ledgerCategory.deletedAt !== null) throw new InvalidRecurringError(['category-missing']);
-    // The category decides the kind; one that never repeats can't have a recurring payment.
-    const category = await db.categories.get(ledgerCategory.categoryId);
-    const kind = category?.recurring ?? null;
-    if (kind === null) throw new InvalidRecurringError(['category-not-recurring']);
-    if (input.subcategoryId !== null) {
-      const sub = await db.subcategories.get(input.subcategoryId);
-      if (!sub || sub.categoryId !== ledgerCategory.categoryId) throw new Error('Subcategory is not in this category');
-    }
-    const recurring: Recurring = { id: newId(), paused: false, kind, ...input, ...syncFields(now) };
+    await checkPlacement(db, input);
+    const recurring: Recurring = {
+      id: newId(),
+      paused: false,
+      ...input,
+      name: cleanRecurringName(input.name),
+      ...syncFields(now),
+    };
     await db.recurring.add(recurring);
     await addDueExpenses(db, recurring, today, now);
     return recurring;
   });
+}
+
+/** The category must still be in its ledger. */
+async function checkPlacement(db: TallyDatabase, input: NewRecurring): Promise<void> {
+  const ledgerCategory = await db.ledgerCategories.get(input.ledgerCategoryId);
+  if (!ledgerCategory || ledgerCategory.deletedAt !== null) throw new InvalidRecurringError(['category-missing']);
 }
 
 /**
@@ -90,10 +95,10 @@ async function addDueExpenses(db: TallyDatabase, recurring: Recurring, today: Is
           {
             id: ids[i]!,
             ledgerCategoryId: recurring.ledgerCategoryId,
-            subcategoryId: recurring.subcategoryId,
+            subcategoryId: null,
             amount: recurring.amount,
             date,
-            note: recurring.note,
+            note: recurring.name,
             recurringId: recurring.id,
             ...syncFields(now),
           },
@@ -145,10 +150,10 @@ export async function resumeRecurring(db: TallyDatabase, id: Id, today: IsoDate,
             {
               id: ids[i]!,
               ledgerCategoryId: recurring.ledgerCategoryId,
-              subcategoryId: recurring.subcategoryId,
+              subcategoryId: null,
               amount: recurring.amount,
               date,
-              note: recurring.note,
+              note: recurring.name,
               recurringId: id,
               ...syncFields(now),
               deletedAt: stamp,
@@ -165,7 +170,7 @@ export async function setRecurringEndDate(db: TallyDatabase, id: Id, endDate: Is
   await db.recurring.update(id, { endDate, updatedAt: now.toISOString() });
 }
 
-/** Removes a recurring payment but keeps the payments it already added, as normal spending. */
+/** Removes a recurring payment but keeps its past expenses and their payment history. */
 export async function removeRecurring(db: TallyDatabase, id: Id, now: Date): Promise<void> {
   const stamp = now.toISOString();
   await db.recurring.update(id, { deletedAt: stamp, updatedAt: stamp });
@@ -185,6 +190,9 @@ export async function restoreRecurring(db: TallyDatabase, id: Id, now: Date): Pr
  * (removed, keeping its past payments) and a new one starts on the given
  * date, which must be after today. Returns the recurring payment that now
  * holds the schedule.
+ *
+ * With `movePast`, the expenses it already added move to its new category
+ * too; otherwise they stay where they were.
  */
 export async function updateRecurring(
   db: TallyDatabase,
@@ -192,43 +200,35 @@ export async function updateRecurring(
   input: NewRecurring,
   today: IsoDate,
   now: Date,
+  options: { movePast?: boolean } = {},
 ): Promise<Recurring> {
   const problems = validateRecurring(input);
   if (problems.length > 0) throw new InvalidRecurringError(problems);
 
-  const tables = [db.recurring, db.ledgerCategories, db.categories, db.subcategories];
+  const tables = [db.recurring, db.expenses, db.ledgerCategories];
   return db.transaction('rw', tables, async () => {
     const existing = await db.recurring.get(id);
     if (!existing || existing.deletedAt !== null) throw new Error('This recurring payment no longer exists');
-    const ledgerCategory = await db.ledgerCategories.get(input.ledgerCategoryId);
-    if (!ledgerCategory || ledgerCategory.deletedAt !== null) throw new InvalidRecurringError(['category-missing']);
-    const kind = (await db.categories.get(ledgerCategory.categoryId))?.recurring ?? null;
-    if (kind === null) throw new InvalidRecurringError(['category-not-recurring']);
-    if (input.subcategoryId !== null) {
-      const sub = await db.subcategories.get(input.subcategoryId);
-      if (!sub || sub.categoryId !== ledgerCategory.categoryId) throw new Error('Subcategory is not in this category');
-    }
+    await checkPlacement(db, input);
 
     const stamp = now.toISOString();
+    if (options.movePast && input.ledgerCategoryId !== existing.ledgerCategoryId) {
+      await db.expenses
+        .where('recurringId')
+        .equals(id)
+        .modify({ ledgerCategoryId: input.ledgerCategoryId, subcategoryId: null, updatedAt: stamp });
+    }
+    const fields = { ...input, name: cleanRecurringName(input.name) };
     const sameSchedule = input.every === existing.every && input.startDate === nextDueDate(existing, today);
     if (sameSchedule) {
-      const changed: Recurring = {
-        ...existing,
-        ledgerCategoryId: input.ledgerCategoryId,
-        subcategoryId: input.subcategoryId,
-        amount: input.amount,
-        note: input.note,
-        kind,
-        endDate: input.endDate,
-        updatedAt: stamp,
-      };
+      const changed: Recurring = { ...existing, ...fields, startDate: existing.startDate, updatedAt: stamp };
       await db.recurring.put(changed);
       return changed;
     }
 
     if (input.startDate <= today) throw new InvalidRecurringError(['date-invalid']);
     await db.recurring.update(id, { deletedAt: stamp, updatedAt: stamp });
-    const replacement: Recurring = { id: newId(), paused: existing.paused, kind, ...input, ...syncFields(now) };
+    const replacement: Recurring = { id: newId(), paused: existing.paused, ...fields, ...syncFields(now) };
     await db.recurring.add(replacement);
     return replacement;
   });
@@ -239,25 +239,21 @@ export interface RecurringView {
   recurring: Recurring;
   ledger: Ledger;
   category: Category;
-  subcategory: Subcategory | null;
-  /** "Rent", from its note, else its subcategory, else its category. */
+  /** "Rent". */
   name: string;
 }
 
 async function toViews(db: TallyDatabase, rules: Recurring[]): Promise<RecurringView[]> {
   const ledgerCategories = await db.ledgerCategories.bulkGet(rules.map((r) => r.ledgerCategoryId));
-  const [ledgers, categories, subcategories] = await Promise.all([
+  const [ledgers, categories] = await Promise.all([
     db.ledgers.bulkGet(ledgerCategories.map((lc) => lc?.ledgerId ?? '')),
     db.categories.bulkGet(ledgerCategories.map((lc) => lc?.categoryId ?? '')),
-    db.subcategories.bulkGet(rules.map((r) => r.subcategoryId ?? '')),
   ]);
   return rules.flatMap((recurring, i) => {
     const ledger = ledgers[i];
     const category = categories[i];
     if (!ledger || !category) return [];
-    const subcategory = recurring.subcategoryId === null ? null : (subcategories[i] ?? null);
-    const name = recurring.note ?? subcategory?.name ?? category.name;
-    return [{ recurring, ledger, category, subcategory, name }];
+    return [{ recurring, ledger, category, name: recurring.name }];
   });
 }
 
@@ -277,4 +273,52 @@ export async function getRecurringView(
   if (!view) return undefined;
   const payments = (await db.expenses.where('recurringId').equals(id).toArray()).filter((e) => e.deletedAt === null);
   return { ...view, paid: payments.reduce((sum, e) => sum + e.amount, 0), payments: payments.length };
+}
+
+/**
+ * The recurring payments in a category, in every ledger it's in, that haven't
+ * ended, soonest first (paused ones last).
+ */
+export async function listCategoryRecurring(db: TallyDatabase, categoryId: Id, today: IsoDate): Promise<RecurringView[]> {
+  const placements = new Set(
+    (await db.ledgerCategories.where('categoryId').equals(categoryId).toArray()).filter(live).map((lc) => lc.id),
+  );
+  const running = (await listRecurring(db)).filter(
+    (r) => placements.has(r.ledgerCategoryId) && recurringStatus(r, today) !== 'ended',
+  );
+  const next = (r: Recurring) => (r.paused ? '9999' : (nextDueDate(r, today) ?? '9999'));
+  running.sort((a, b) => next(a).localeCompare(next(b)) || a.name.localeCompare(b.name));
+  return toViews(db, running);
+}
+
+/** A payment ended on the way to something else, with the end date it had, for Undo. */
+export interface EndedPayment {
+  id: Id;
+  endDate: IsoDate | null;
+}
+
+/**
+ * Ends the payments in these ledger categories that haven't ended yet, today:
+ * no more are added. Expenses they added stay. Returns what they were, for Undo.
+ * Call inside a transaction that includes `db.recurring`.
+ */
+export async function endRunningPayments(
+  db: TallyDatabase,
+  ledgerCategoryIds: readonly Id[],
+  today: IsoDate,
+  now: Date,
+): Promise<EndedPayment[]> {
+  const ids = new Set(ledgerCategoryIds);
+  const running = (await listRecurring(db)).filter(
+    (r) => ids.has(r.ledgerCategoryId) && recurringStatus(r, today) !== 'ended',
+  );
+  const stamp = now.toISOString();
+  for (const r of running) await db.recurring.update(r.id, { endDate: today, updatedAt: stamp });
+  return running.map((r) => ({ id: r.id, endDate: r.endDate }));
+}
+
+/** Undoes `endRunningPayments`. */
+export async function restoreEndedPayments(db: TallyDatabase, ended: readonly EndedPayment[], now: Date): Promise<void> {
+  const stamp = now.toISOString();
+  for (const e of ended) await db.recurring.update(e.id, { endDate: e.endDate, updatedAt: stamp });
 }

@@ -28,7 +28,12 @@ function cell(text: string): string {
 /** Pence as a plain number a spreadsheet can add up: 1250 → "12.50". */
 const amount = (pence: Pence) => (pence / 100).toFixed(2);
 
-const REPEATS: Record<RecurringEvery, string> = { month: 'Monthly', year: 'Yearly' };
+const REPEATS: Record<RecurringEvery, string> = {
+  month: 'Monthly',
+  '3-months': 'Every 3 months',
+  '6-months': 'Every 6 months',
+  year: 'Yearly',
+};
 
 /**
  * Expenses as CSV, oldest first, with a header row. It starts with a byte

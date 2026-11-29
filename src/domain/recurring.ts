@@ -1,20 +1,52 @@
 import { addDays, isIsoDate, type IsoDate } from './dates.ts';
 import { validateExpense, type ExpenseProblem } from './expense.ts';
-import type { Category, Id, RecurringKind, SyncFields } from './model.ts';
+import type { Id, RecurringKind, SyncFields } from './model.ts';
 import type { Pence } from './money.ts';
 import { uuidV5 } from './uuid.ts';
 
 export type { RecurringKind } from './model.ts';
-export type RecurringEvery = 'month' | 'year';
+/** How often a recurring payment falls due. */
+export type RecurringEvery = 'month' | '3-months' | '6-months' | 'year';
 
-/** A rule that adds the same expense every month or every year. */
+/** Every frequency, in the order a menu offers them. */
+export const RECURRING_EVERY: readonly RecurringEvery[] = ['month', '3-months', '6-months', 'year'];
+
+/** The months between two payments. */
+export const MONTHS_BETWEEN: Readonly<Record<RecurringEvery, number>> = {
+  month: 1,
+  '3-months': 3,
+  '6-months': 6,
+  year: 12,
+};
+
+/** "Every month", "Every 3 months", "Every 6 months" or "Every year". */
+export function describeEvery(every: RecurringEvery): string {
+  return { month: 'Every month', '3-months': 'Every 3 months', '6-months': 'Every 6 months', year: 'Every year' }[every];
+}
+
+/** "monthly", "every 3 months", "every 6 months" or "yearly", after an amount. */
+export function everyAdverb(every: RecurringEvery): string {
+  return { month: 'monthly', '3-months': 'every 3 months', '6-months': 'every 6 months', year: 'yearly' }[every];
+}
+
+/** Payment types, for menus and lists. */
+export const KIND_LABELS: Readonly<Record<RecurringKind, string>> = { bill: 'Bill', subscription: 'Subscription' };
+
+/** The longest name a recurring payment can have. */
+export const MAX_RECURRING_NAME_LENGTH = 40;
+
+/**
+ * A recurring payment: a named bill or subscription that adds the same
+ * expense to its category on a schedule.
+ */
 export interface Recurring extends SyncFields {
   id: Id;
-  ledgerCategoryId: Id;
-  subcategoryId: Id | null;
-  amount: Pence;
-  note: string | null;
+  /** "Netflix" or "Rent". Expenses it adds carry it as their note. */
+  name: string;
+  /** Bill or subscription, chosen for each payment. */
   kind: RecurringKind;
+  ledgerCategoryId: Id;
+  amount: Pence;
   every: RecurringEvery;
   /** The first payment's date; later ones fall on the same day of the month (or year). */
   startDate: IsoDate;
@@ -23,26 +55,22 @@ export interface Recurring extends SyncFields {
   paused: boolean;
 }
 
-/** A new recurring payment as entered. Its kind comes from the category. */
+/** A new recurring payment as entered. */
 export type NewRecurring = Pick<
   Recurring,
-  'ledgerCategoryId' | 'subcategoryId' | 'amount' | 'note' | 'every' | 'startDate' | 'endDate'
+  'name' | 'kind' | 'ledgerCategoryId' | 'amount' | 'every' | 'startDate' | 'endDate'
 >;
 
-export type RecurringProblem = ExpenseProblem | 'end-before-start' | 'category-not-recurring';
+export type RecurringProblem = ExpenseProblem | 'end-before-start' | 'name-missing' | 'name-too-long';
 
-/** How quick add offers Repeat for a category. */
-export type RepeatRule = 'always' | 'optional' | 'never';
-
-/** Subscriptions always repeat, bills may repeat, anything else never does. */
-export function repeatRule(category: Pick<Category, 'recurring'>): RepeatRule {
-  if (category.recurring === 'subscription') return 'always';
-  if (category.recurring === 'bill') return 'optional';
-  return 'never';
-}
+/** A payment name as typed, without spaces at the ends or runs of spaces inside. */
+export const cleanRecurringName = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 export function validateRecurring(recurring: NewRecurring): RecurringProblem[] {
-  const problems: RecurringProblem[] = validateExpense({ ...recurring, date: recurring.startDate });
+  const problems: RecurringProblem[] = validateExpense({ ...recurring, subcategoryId: null, note: null, date: recurring.startDate });
+  const name = cleanRecurringName(recurring.name);
+  if (name === '') problems.push('name-missing');
+  else if (name.length > MAX_RECURRING_NAME_LENGTH) problems.push('name-too-long');
   if (recurring.endDate !== null) {
     if (!isIsoDate(recurring.endDate)) problems.push('date-invalid');
     else if (recurring.endDate < recurring.startDate) problems.push('end-before-start');
@@ -73,8 +101,9 @@ export function dueDates(recurring: Pick<Recurring, 'every' | 'startDate' | 'end
   const last = recurring.endDate !== null && recurring.endDate < upTo ? recurring.endDate : upTo;
   const [y, m, d] = recurring.startDate.split('-').map(Number) as [number, number, number];
   const dates: IsoDate[] = [];
+  const step = MONTHS_BETWEEN[recurring.every];
   for (let i = 0; i < MAX_OCCURRENCES; i++) {
-    const date = recurring.every === 'month' ? occurrence(y, m - 1 + i, d) : occurrence(y + i, m - 1, d);
+    const date = occurrence(y, m - 1 + step * i, d);
     if (date > last) break;
     dates.push(date);
   }
@@ -101,13 +130,16 @@ export function ordinal(n: number): string {
 const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 /**
- * "every month on the 28th" or "every year on 14 March". A monthly payment on
- * the 29th to 31st still says its own day; shorter months use their last day.
+ * "every month on the 28th", "every 6 months from 14 March" or "every year on
+ * 14 March". A monthly payment on the 29th to 31st still says its own day;
+ * shorter months use their last day.
  */
 export function describeSchedule(every: RecurringEvery, startDate: IsoDate): string {
   const [y, m, d] = startDate.split('-').map(Number) as [number, number, number];
-  if (every === 'year') return `every year on ${dayMonth.format(new Date(Date.UTC(y, m - 1, d)))}`;
-  return `every month on the ${ordinal(d)}`;
+  const day = dayMonth.format(new Date(Date.UTC(y, m - 1, d)));
+  if (every === 'year') return `every year on ${day}`;
+  if (every === 'month') return `every month on the ${ordinal(d)}`;
+  return `${describeEvery(every).toLowerCase()} from ${day}`;
 }
 
 /**
@@ -127,14 +159,18 @@ export function recurringStatus(recurring: Pick<Recurring, 'every' | 'startDate'
   return recurring.paused ? 'paused' : 'active';
 }
 
-/** "1st of the month" or "every 14 March", for a list. */
+/** "1st of the month", "every 6 months" or "every 14 March", for a list. */
 export function describeDay(every: RecurringEvery, startDate: IsoDate): string {
   const [y, m, d] = startDate.split('-').map(Number) as [number, number, number];
   if (every === 'year') return `every ${dayMonth.format(new Date(Date.UTC(y, m - 1, d)))}`;
-  return `${ordinal(d)} of the month`;
+  if (every === 'month') return `${ordinal(d)} of the month`;
+  return describeEvery(every).toLowerCase();
 }
 
-/** What active recurring payments cost: each month (bills and subscriptions) and each year. */
+/**
+ * What active recurring payments cost: monthly ones each month (bills and
+ * subscriptions), and the others (every 3 or 6 months, or yearly) over a year.
+ */
 export interface RecurringTotals {
   monthly: { bills: Pence; subscriptions: Pence; total: Pence };
   yearly: Pence;
@@ -147,8 +183,8 @@ export function recurringTotals(
   const totals: RecurringTotals = { monthly: { bills: 0, subscriptions: 0, total: 0 }, yearly: 0 };
   for (const r of recurring) {
     if (r.deletedAt !== null || recurringStatus(r, today) !== 'active') continue;
-    if (r.every === 'year') {
-      totals.yearly += r.amount;
+    if (r.every !== 'month') {
+      totals.yearly += r.amount * (12 / MONTHS_BETWEEN[r.every]);
       continue;
     }
     if (r.kind === 'bill') totals.monthly.bills += r.amount;

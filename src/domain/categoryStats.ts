@@ -9,48 +9,6 @@ interface Spend {
   date: IsoDate;
 }
 
-/** One subcategory's share of a category's spending; `id` is null for expenses with no subcategory. */
-export interface SubcategoryShare {
-  id: Id | null;
-  name: string;
-  spent: Pence;
-  count: number;
-  /** Whole per cent of the category's total. */
-  percent: number;
-}
-
-/**
- * How spending splits between a category's subcategories, biggest first,
- * with "No subcategory" last. Subcategories with no spending are left out.
- */
-export function subcategorySplit(
-  expenses: readonly Spend[],
-  subcategories: readonly { id: Id; name: string }[],
-): SubcategoryShare[] {
-  const total = expenses.reduce((sum, e) => sum + e.amount, 0);
-  const names = new Map(subcategories.map((s) => [s.id, s.name]));
-  const byId = new Map<Id | null, { spent: Pence; count: number }>();
-  for (const e of expenses) {
-    // An expense whose subcategory was removed counts as having none.
-    const id = e.subcategoryId !== null && names.has(e.subcategoryId) ? e.subcategoryId : null;
-    const entry = byId.get(id) ?? { spent: 0, count: 0 };
-    entry.spent += e.amount;
-    entry.count += 1;
-    byId.set(id, entry);
-  }
-  const shares = [...byId.entries()].map(([id, { spent, count }]) => ({
-    id,
-    name: id === null ? 'No subcategory' : names.get(id)!,
-    spent,
-    count,
-    percent: total > 0 ? Math.round((spent / total) * 100) : 0,
-  }));
-  return shares.sort((a, b) => {
-    if ((a.id === null) !== (b.id === null)) return a.id === null ? 1 : -1;
-    return b.spent - a.spent;
-  });
-}
-
 /** The `count` months ending with `month`, oldest first: ("2026-11", 3) → 2026-09, 2026-10, 2026-11. */
 export function monthsEnding(month: string, count: number): string[] {
   const [y, m] = month.split('-').map(Number) as [number, number];

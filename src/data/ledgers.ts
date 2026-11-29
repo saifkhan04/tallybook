@@ -23,20 +23,6 @@ export async function listLedgers(db: TallyDatabase, options: { includeArchived?
   return ledgers.filter((l) => live(l) && (!l.archived || options.includeArchived));
 }
 
-/** The ledgers with at least one bill or subscription category, where a recurring payment can go. */
-export async function listLedgersWithRepeating(db: TallyDatabase): Promise<Ledger[]> {
-  const [ledgers, ledgerCategories, categories] = await Promise.all([
-    listLedgers(db),
-    db.ledgerCategories.toArray(),
-    db.categories.toArray(),
-  ]);
-  const repeating = new Set(categories.filter((c) => live(c) && !c.archived && c.recurring !== null).map((c) => c.id));
-  const withRepeating = new Set(
-    ledgerCategories.filter((lc) => live(lc) && !lc.archived && repeating.has(lc.categoryId)).map((lc) => lc.ledgerId),
-  );
-  return ledgers.filter((l) => withRepeating.has(l.id));
-}
-
 /**
  * A ledger with its categories and their subcategories, or undefined if it
  * doesn't exist. Archived categories, and ones taken out of the ledger, are

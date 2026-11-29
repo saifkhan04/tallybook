@@ -150,6 +150,41 @@
   display: block;
 }
 
+.visibilityRow {
+  display: flex;
+  align-items: center;
+}
+
+.visibilityRow .rowWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.visibilityRow .row {
+  gap: 8px;
+}
+
+.visibilityRow .rowDetail {
+  white-space: normal;
+}
+
+.visibility {
+  width: 44px;
+  min-height: 44px;
+  margin-left: -8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+
+.visibility:active,
+.visibility[data-pressed],
+.visibility:disabled {
+  opacity: 0.55;
+}
+
 .row {
   width: 100%;
   min-height: 62px;

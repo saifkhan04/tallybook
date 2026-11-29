@@ -1,8 +1,7 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDatabase } from '../../data/db.ts';
 import { spentThisPeriod } from '../../data/expenses.ts';
-import { LedgerChangeError, setLedgerHidden } from '../../data/ledgerSettings.ts';
 import { listLedgers } from '../../data/ledgers.ts';
 import type { IsoDate } from '../../domain/dates.ts';
 import type { Id, Ledger } from '../../domain/model.ts';
@@ -12,8 +11,11 @@ import { AutoHeight } from '../../ui/AutoHeight.tsx';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
+import { ReorderList } from '../../ui/ReorderList.tsx';
 import { SHEET_GRAB_ATTRIBUTE } from '../../ui/Sheet.tsx';
+import { LedgerVisibilityMark } from './LedgerVisibilityMark.tsx';
 import styles from './LedgerSwitcher.module.css';
+import { useLedgerSwitcherEdits } from './useLedgerSwitcherEdits.ts';
 
 export const LEDGER_SWITCHER_TITLE_ID = 'ledger-switcher-title';
 
@@ -35,73 +37,55 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
   }, [db, today]);
   const [editing, setEditing] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const writing = useRef(false);
+  const { toggle, reorder, saving, problem, orderReset } = useLedgerSwitcherEdits(db);
   const shown = data?.ledgers.filter((l) => !l.hidden) ?? [];
   const hidden = data?.ledgers.filter((l) => l.hidden) ?? [];
 
-  const toggle = async (ledger: Ledger) => {
-    if (writing.current) return;
-    writing.current = true;
-    setSaving(true);
-    setProblem(null);
-    try {
-      await setLedgerHidden(db, ledger.id, !ledger.hidden, new Date());
-    } catch (error) {
-      setProblem(error instanceof LedgerChangeError && error.problem === 'last-visible-ledger'
-        ? 'Keep at least one ledger in the switcher.'
-        : 'Couldn’t save this change. Try again.');
-    } finally {
-      writing.current = false;
-      setSaving(false);
-    }
-  };
-
   const row = (ledger: Ledger) => {
     const current = ledger.id === currentLedgerId;
+    const type = ledger.period === 'month' ? 'Monthly' : 'Yearly';
     const total = data?.spent.get(ledger.id);
     const lastShown = !ledger.hidden && shown.length === 1;
     return (
-      <li key={ledger.id}>
-        <HapticButton
-          wrapClassName={styles.rowWrap}
-          className={styles.row}
-          role={editing ? 'checkbox' : undefined}
-          aria-checked={editing ? !ledger.hidden : undefined}
-          aria-label={editing ? ledger.name : undefined}
-          aria-current={!editing && current ? 'true' : undefined}
-          aria-describedby={editing && lastShown ? 'ledger-visibility-hint' : undefined}
-          disabled={editing && (saving || lastShown)}
-          onClick={() => editing ? void toggle(ledger) : onChoose(ledger.id)}
-        >
-          {editing && (
-            <span aria-hidden="true" className={`${styles.tick} ${!ledger.hidden ? styles.tickOn : ''}`}>
-              <Icon name="check" size={16} strokeWidth={3} />
-            </span>
-          )}
-          <CategoryIcon icon={ledger.icon} colour={ledger.colour} />
-          <span className={styles.text}>
-            <span className={styles.name}>{ledger.name}</span>
-            <span className={styles.period}>{periodContaining(ledger.period, today).label}</span>
+      <HapticButton
+        wrapClassName={styles.rowWrap}
+        className={styles.row}
+        role={editing ? 'checkbox' : undefined}
+        aria-checked={editing ? !ledger.hidden : undefined}
+        aria-label={editing ? `${ledger.name}, ${type}` : undefined}
+        aria-current={!editing && current ? 'true' : undefined}
+        aria-describedby={editing && lastShown ? 'ledger-visibility-hint' : undefined}
+        disabled={editing && (saving || lastShown)}
+        onClick={() => editing ? void toggle(ledger) : onChoose(ledger.id)}
+      >
+        {editing && <LedgerVisibilityMark shown={!ledger.hidden} />}
+        <CategoryIcon icon={ledger.icon} colour={ledger.colour} />
+        <span className={styles.text}>
+          <span className={styles.name}>{ledger.name}</span>
+          <span className={styles.period}>{type} · {periodContaining(ledger.period, today).label}</span>
+        </span>
+        {!editing && <span className={styles.spent}>{total === undefined ? '' : `${formatPence(total)} spent`}</span>}
+        {!editing && (
+          <span aria-hidden="true" className={`${styles.check} ${current ? styles.checkOn : ''}`}>
+            <Icon name="check" size={20} strokeWidth={3} />
           </span>
-          {!editing && <span className={styles.spent}>{total === undefined ? '' : `${formatPence(total)} spent`}</span>}
-          {!editing && (
-            <span aria-hidden="true" className={`${styles.check} ${current ? styles.checkOn : ''}`}>
-              <Icon name="check" size={20} strokeWidth={3} />
-            </span>
-          )}
-        </HapticButton>
-      </li>
+        )}
+      </HapticButton>
     );
   };
+
+  const browseList = (ledgers: Ledger[], id?: string) => (
+    <ul id={id} className={styles.list}>
+      {ledgers.map((ledger) => <li key={ledger.id}>{row(ledger)}</li>)}
+    </ul>
+  );
 
   return (
     <div className={styles.switcher}>
       <header className={styles.header} {...{ [SHEET_GRAB_ATTRIBUTE]: '' }}>
         <h1 id={LEDGER_SWITCHER_TITLE_ID} className={styles.title}>Ledgers</h1>
         <div className={styles.actions}>
-          <HapticButton className={styles.edit} disabled={!data || saving} onClick={() => editing ? onClose() : setEditing(true)}>
+          <HapticButton className={styles.edit} disabled={!data || saving} onClick={() => setEditing(!editing)}>
             {editing ? 'Done' : 'Edit'}
           </HapticButton>
           {!editing && (
@@ -117,13 +101,28 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
         {editing ? (
           <>
             <p id="ledger-visibility-hint" className={styles.hint}>
-              Tick the ledgers to keep in the switcher. The rest stay under More ledgers. Keep at least one ticked.
+              Tick the ledgers to show in the switcher. Keep at least one ticked. Drag to reorder within each list.
             </p>
-            <ul className={styles.list}>{data?.ledgers.map(row)}</ul>
+            {[{ title: 'In the switcher', ledgers: shown }, { title: 'Under More ledgers', ledgers: hidden }].map(({ title, ledgers }) =>
+              ledgers.length > 0 && (
+                <section key={title} aria-label={title}>
+                  <h2 className={styles.groupTitle}>{title}</h2>
+                  <ReorderList
+                    key={orderReset}
+                    className={styles.editList}
+                    items={ledgers}
+                    getKey={(ledger) => ledger.id}
+                    handleLabel={(ledger) => `Move ${ledger.name}`}
+                    onReorder={reorder}
+                    renderItem={row}
+                  />
+                </section>
+              ),
+            )}
           </>
         ) : (
           <>
-            <ul className={styles.list}>{shown.map(row)}</ul>
+            {browseList(shown)}
             {hidden.length > 0 && (
               <>
                 <HapticButton wrapClassName={styles.rowWrap} className={styles.more}
@@ -133,7 +132,7 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
                   <span className={styles.count}>{hidden.length}</span>
                   <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} />
                 </HapticButton>
-                {expanded && <ul id="more-ledgers" className={styles.list}>{hidden.map(row)}</ul>}
+                {expanded && browseList(hidden, 'more-ledgers')}
               </>
             )}
             <HapticButton wrapClassName={styles.rowWrap} className={styles.newLedger} onClick={onNewLedger}>
@@ -141,7 +140,7 @@ export function LedgerSwitcher({ currentLedgerId, today, onChoose, onClose, onNe
               New ledger
             </HapticButton>
             <p className={`${styles.hint} ${styles.footerHint}`}>
-              Tap Edit to choose which ledgers show here.
+              Tap Edit to choose and reorder ledgers.
               {expanded && hidden.length > 0 && ' Ledgers under More work as usual.'}
             </p>
           </>

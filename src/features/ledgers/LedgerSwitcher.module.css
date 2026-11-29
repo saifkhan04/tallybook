@@ -198,23 +198,15 @@
   text-align: center;
 }
 
-.tick {
-  width: 24px;
-  height: 24px;
-  box-sizing: border-box;
-  flex: none;
-  border: 2px solid var(--rule);
-  border-radius: 50%;
-  color: transparent;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.groupTitle {
+  margin: 12px 0 2px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--text-2);
 }
 
-.tickOn {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+.editList > li {
+  background: var(--sheet);
 }
 
 .more {

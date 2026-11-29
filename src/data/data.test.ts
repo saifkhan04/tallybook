@@ -40,7 +40,7 @@ describe('seedIfEmpty', () => {
     const view = await everyday();
     expect(view.ledger).toMatchObject({ name: 'Everyday', period: 'month', currency: 'GBP', hidden: false });
     expect(view.categories.map((c) => c.category.name)).toEqual([
-      'Bills',
+      'Utilities',
       'Subscriptions',
       'Dining',
       'Food on the go',
@@ -61,13 +61,8 @@ describe('seedIfEmpty', () => {
   it('saves the whole starter category list with sync fields', async () => {
     const categories = await db.categories.toArray();
     expect(categories).toHaveLength(20);
-    const recurring = [...categories]
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .filter((c) => c.recurring !== null).map((c) => [c.name, c.recurring]);
-    expect(recurring).toEqual([
-      ['Bills', 'bill'],
-      ['Subscriptions', 'subscription'],
-    ]);
+    // Bills and subscriptions are payment types now, so no category has a type of its own.
+    expect(categories.every((c) => !('recurring' in c))).toBe(true);
     expect(categories[0]).toMatchObject({ ownerId: null, deletedAt: null, updatedAt: now.toISOString() });
   });
 

@@ -1,4 +1,5 @@
 import { lifePaletteV8 } from './categoryPalette.ts';
+import { upgradeRowsToV9 } from './paymentsV9.ts';
 import type { Budget } from './budget.ts';
 import { isIsoDate } from './dates.ts';
 import type { Category, Expense, Ledger, LedgerCategory, Subcategory } from './model.ts';
@@ -8,7 +9,7 @@ import type { Recurring } from './recurring.ts';
 export const BACKUP_FORMAT = 'tally-backup';
 
 /** The database schema version this app saves; must match the newest version in `data/db.ts`. */
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
 
 /** Every saved table, in the order they're restored (parents before the rows that point at them). */
 export const BACKUP_TABLES = [
@@ -89,6 +90,9 @@ function rowIsValid(table: BackupTable, row: Row): boolean {
       );
     case 'recurring':
       return (
+        isString(row['name']) &&
+        (row['kind'] === 'bill' || row['kind'] === 'subscription') &&
+        ['month', '3-months', '6-months', 'year'].includes(row['every'] as string) &&
         isString(row['ledgerCategoryId']) &&
         isWholeNumber(row['amount']) &&
         isString(row['startDate']) &&
@@ -141,6 +145,16 @@ export function parseBackup(text: string, currentVersion: number): ParsedBackup 
       const colour = lifePaletteV8(row);
       if (colour) row['colour'] = colour;
     }
+  }
+  // v9 names each recurring payment and updates the Bills and Subscriptions categories.
+  if ((version as number) < 9 && currentVersion >= 9) {
+    const list = (name: string) => (Array.isArray(tables[name]) ? (tables[name] as unknown[]).filter(isObject) : []);
+    upgradeRowsToV9({
+      categories: list('categories'),
+      subcategories: list('subcategories'),
+      ledgerCategories: list('ledgerCategories'),
+      recurring: list('recurring'),
+    });
   }
   for (const table of BACKUP_TABLES) {
     const rows = tables[table];

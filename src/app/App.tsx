@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useState } from 'react';
+import type { BreakdownMode } from '../domain/categoryBreakdown.ts';
 import { BackupScreen } from '../features/backup/BackupScreen.tsx';
 import { BUDGET_SHEET_TITLE_ID, BudgetSheet } from '../features/budgets/BudgetSheet.tsx';
 import { CategoryDetailScreen } from '../features/category-detail/CategoryDetailScreen.tsx';
@@ -25,7 +26,14 @@ import { listLedgers } from '../data/ledgers.ts';
 import { deleteExpense, restoreExpense } from '../data/expenses.ts';
 import { restoreCategory, undoDeleteCategory } from '../data/categories.ts';
 import { restoreLedger, undoDeleteLedger } from '../data/ledgerSettings.ts';
-import { catchUpRecurring, deleteRecurring, restoreRecurring, setRecurringEndDate } from '../data/recurring.ts';
+import {
+  catchUpRecurring,
+  deleteRecurring,
+  getRecurringView,
+  restoreRecurring,
+  setRecurringEndDate,
+} from '../data/recurring.ts';
+import { nextDueDate } from '../domain/recurring.ts';
 import type { IsoDate } from '../domain/dates.ts';
 import type { Expense, Id } from '../domain/model.ts';
 import type { Recurring } from '../domain/recurring.ts';
@@ -42,9 +50,9 @@ import { useToday } from './useToday.ts';
 interface QuickAddState {
   open: boolean;
   editing: { expense: Expense; ledgerId: Id } | null;
-  editingRecurring: { recurring: Recurring; nextDate: IsoDate; ledgerId: Id } | null;
-  /** Opened from Recurring payments: only bills and subscriptions, always repeating. */
-  recurringOnly: boolean;
+  editingRecurring: { recurring: Recurring; nextDate: IsoDate; ledgerId: Id; pastPayments: number } | null;
+  /** Adding a bill or subscription (from Recurring payments or a category's page), maybe in a category already. */
+  newPayment: { ledgerCategoryId: Id | null; ledgerId: Id | null } | null;
   key: number;
 }
 
@@ -65,12 +73,13 @@ export default function App() {
   const [transactions, setTransactions] = useState<{ homeLedgerId: Id; choice: TransactionsChoice } | null>(null);
   // Reports' ledger and year, kept the same way.
   const [reports, setReports] = useState<{ homeLedgerId: Id; choice: ReportsChoice } | null>(null);
+  const [breakdownMode, setBreakdownMode] = useState<BreakdownMode>('items');
   const [ready, setReady] = useState(false);
   const [quickAdd, setQuickAdd] = useState<QuickAddState>({
     open: false,
     editing: null,
     editingRecurring: null,
-    recurringOnly: false,
+    newPayment: null,
     key: 0,
   });
   // The recurring payment whose details sheet is open (kept while it slides away).
@@ -99,14 +108,43 @@ export default function App() {
   const openQuickAdd = (
     editing: QuickAddState['editing'],
     editingRecurring: QuickAddState['editingRecurring'] = null,
-    recurringOnly = false,
-  ) => setQuickAdd((current) => ({ open: true, editing, editingRecurring, recurringOnly, key: current.key + 1 }));
+    newPayment: QuickAddState['newPayment'] = null,
+  ) => setQuickAdd((current) => ({ open: true, editing, editingRecurring, newPayment, key: current.key + 1 }));
+  // From a category's page: start in that category, in the home ledger if it's there, else its first ledger.
+  const addPaymentIn = (categoryId: Id) => {
+    void Promise.all([
+      db.ledgerCategories.where('categoryId').equals(categoryId).toArray(),
+      listLedgers(db),
+    ]).then(([placements, active]) => {
+      const usable = placements.filter((lc) => lc.deletedAt === null && !lc.archived);
+      const order = active.map((l) => l.id);
+      const place =
+        usable.find((lc) => lc.ledgerId === ledgerId) ??
+        usable
+          .filter((lc) => order.includes(lc.ledgerId))
+          .sort((a, b) => order.indexOf(a.ledgerId) - order.indexOf(b.ledgerId))[0];
+      openQuickAdd(null, null, { ledgerCategoryId: place?.id ?? null, ledgerId: place?.ledgerId ?? null });
+    });
+  };
+  // From an expense a payment added, or a category's page: edit the payment from its next date,
+  // or show its details if it has ended.
+  const editPayment = (id: Id) => {
+    void getRecurringView(db, id).then((view) => {
+      const next = view ? nextDueDate(view.recurring, today) : null;
+      if (view && next) {
+        openQuickAdd(null, { recurring: view.recurring, nextDate: next, ledgerId: view.ledger.id, pastPayments: view.payments });
+      } else {
+        setQuickAdd((current) => ({ ...current, open: false }));
+        setRecurringSheet({ open: true, id });
+      }
+    });
+  };
   const closeQuickAdd = () => setQuickAdd((current) => ({ ...current, open: false }));
 
   const onAdded = (saved: SavedEntry) =>
     setUndoMessage({
       id: `added/${saved.id}`,
-      message: `${formatPence(saved.amount)} added to ${saved.categoryName}`,
+      message: saved.kind === 'recurring' ? `${saved.name} added` : `${formatPence(saved.amount)} added to ${saved.name}`,
       undo: () => (saved.kind === 'expense' ? deleteExpense : deleteRecurring)(db, saved.id, new Date()),
     });
   const deleteWithUndo = (expense: Expense) => {
@@ -216,6 +254,8 @@ export default function App() {
       )}
       {screen.name === 'category' && (
         <CategoryDetailScreen
+          breakdownMode={breakdownMode}
+          onBreakdownMode={setBreakdownMode}
           ledgerCategoryId={screen.ledgerCategoryId}
           period={screen.period}
           today={today}
@@ -282,10 +322,12 @@ export default function App() {
           today={today}
           onBack={() => navigate(paths.categories)}
           onUndoable={showUndo}
-          onArchived={(categoryId, name, snapshots) => {
+          onArchived={(categoryId, name, snapshot) => {
             navigate(paths.categories);
-            showUndo(`${name} archived`, () => restoreCategory(db, categoryId, new Date(), snapshots));
+            showUndo(`${name} archived`, () => restoreCategory(db, categoryId, new Date(), snapshot));
           }}
+          onAddPayment={addPaymentIn}
+          onOpenPayment={(id) => setRecurringSheet({ open: true, id })}
           onDeleted={(categoryId, name, stamp) => {
             navigate(paths.categories);
             showUndo(`${name} deleted`, () => undoDeleteCategory(db, categoryId, stamp, new Date()));
@@ -296,7 +338,7 @@ export default function App() {
         <RecurringScreen
           today={today}
           onBack={() => navigate(paths.settings)}
-          onAdd={() => openQuickAdd(null, null, true)}
+          onAdd={() => openQuickAdd(null, null, { ledgerCategoryId: null, ledgerId: null })}
           onOpen={(id) => setRecurringSheet({ open: true, id })}
         />
       )}
@@ -324,14 +366,17 @@ export default function App() {
       <Sheet open={quickAdd.open} onClose={closeQuickAdd} labelledBy={QUICK_ADD_TITLE_ID}>
         <QuickAddSheet
           key={quickAdd.key}
-          ledgerId={quickAdd.editing?.ledgerId ?? quickAdd.editingRecurring?.ledgerId ?? ledgerId}
+          ledgerId={
+            quickAdd.editing?.ledgerId ?? quickAdd.editingRecurring?.ledgerId ?? quickAdd.newPayment?.ledgerId ?? ledgerId
+          }
           today={today}
           onClose={closeQuickAdd}
           onSaved={onAdded}
           onDeleted={onDeleted}
           {...(quickAdd.editing ? { editing: quickAdd.editing.expense } : {})}
           {...(quickAdd.editingRecurring ? { editingRecurring: quickAdd.editingRecurring } : {})}
-          recurringOnly={quickAdd.recurringOnly}
+          {...(quickAdd.newPayment ? { newPayment: { ledgerCategoryId: quickAdd.newPayment.ledgerCategoryId } } : {})}
+          onEditPayment={editPayment}
         />
       </Sheet>
       <Sheet
@@ -346,7 +391,12 @@ export default function App() {
             onClose={() => setRecurringSheet((current) => ({ ...current, open: false }))}
             onEdit={(view, nextDate) => {
               setRecurringSheet((current) => ({ ...current, open: false }));
-              openQuickAdd(null, { recurring: view.recurring, nextDate, ledgerId: view.ledger.id });
+              openQuickAdd(null, {
+                recurring: view.recurring,
+                nextDate,
+                ledgerId: view.ledger.id,
+                pastPayments: view.payments,
+              });
             }}
             onEnded={(view, previousEndDate) =>
               setUndoMessage({

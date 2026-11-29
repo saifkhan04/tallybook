@@ -1,0 +1,18 @@
+.tick {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  flex: none;
+  border: 2px solid var(--rule);
+  border-radius: 50%;
+  color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
