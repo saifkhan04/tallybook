@@ -16,7 +16,7 @@ import { dueDates, recurringExpenseId, type Recurring, type RecurringEvery } fro
 import { RENAMED_IN_V9 } from '../../src/domain/paymentsV9.ts';
 import type { RecurringKind } from '../../src/domain/model.ts';
 import { uuidV5 } from '../../src/domain/uuid.ts';
-import type { BudgetInput } from './budgetsFile.ts';
+import type { BudgetInput, TotalInput } from './budgetsFile.ts';
 import { renamed, sameName, type PaymentName } from './paymentNames.ts';
 import { mapCategory, type Target, type TallyLedger } from './mapping.ts';
 import type { CellValue, SheetRow } from './xlsx.ts';
@@ -47,7 +47,10 @@ export interface SeriesReport {
 export interface BudgetTotal {
   ledger: string;
   startsFrom: string;
+  /** What its category budgets add up to, in pence. */
   total: number;
+  /** The ledger's own total, when the budgets file gives one. */
+  own?: number;
 }
 
 export interface ConversionReport {
@@ -112,6 +115,7 @@ export async function convertBudget(
   now: Date,
   budgetInputs: readonly BudgetInput[] = [],
   paymentNames: readonly PaymentName[] = [],
+  totalInputs: readonly TotalInput[] = [],
 ): Promise<Conversion> {
   const problems: string[] = [];
   const sheet = (name: string) => {
@@ -466,10 +470,45 @@ export async function convertBudget(
   const duplicateBudgets = budgets.length - new Set(budgets.map((b) => b.id)).size;
   if (duplicateBudgets > 0) problems.push(`${duplicateBudgets} budgets are given twice.`);
 
-  // Each ledger with budgets gets a total that adds up its category budgets,
-  // from its first budgeted period, as the app's "Add up category budgets".
+  // A ledger's own totals, where the budgets file gives them: category budgets
+  // are then limits, and the total can be less than they add up to.
   const ledgerBudgets: LedgerBudget[] = [];
+  const ownTotals = new Map<string, TotalInput[]>();
+  for (const input of totalInputs) {
+    const ledger = ledgerByName.get(input.ledger);
+    if (!ledger) {
+      problems.push(`Total for ${input.ledger}: no such ledger.`);
+      continue;
+    }
+    const pattern = ledger.period === 'month' ? /^\d{4}-(0[1-9]|1[0-2])$/ : /^\d{4}$/;
+    if (!pattern.test(input.startsFrom)) {
+      problems.push(`Total for ${input.ledger}: "${input.startsFrom}" isn't a ${ledger.period}.`);
+      continue;
+    }
+    const own = ownTotals.get(ledger.id) ?? [];
+    if (own.some((t) => t.startsFrom === input.startsFrom)) {
+      problems.push(`Total for ${input.ledger} from ${input.startsFrom} is given twice.`);
+      continue;
+    }
+    ownTotals.set(ledger.id, [...own, input]);
+    ledgerBudgets.push({
+      id: importedId('ledger-budget', `${ledger.name}/${input.startsFrom}`),
+      ledgerId: ledger.id,
+      startsFrom: input.startsFrom,
+      amount: input.amount,
+      auto: false,
+      ...sync,
+    });
+    const key = `${ledger.name}/${input.startsFrom}`;
+    const report = budgetTotals.get(key) ?? { ledger: ledger.name, startsFrom: input.startsFrom, total: 0 };
+    report.own = input.amount;
+    budgetTotals.set(key, report);
+  }
+
+  // Any other ledger with budgets gets a total that adds up its category
+  // budgets, from its first budgeted period, as the app's "Add up category budgets".
   for (const ledger of tables.ledgers.rows) {
+    if (ownTotals.has(ledger.id)) continue;
     const first = [...budgetTotals.values()]
       .filter((t) => t.ledger === ledger.name && t.total > 0)
       .sort((a, b) => a.startsFrom.localeCompare(b.startsFrom))[0];

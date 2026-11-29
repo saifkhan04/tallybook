@@ -36,7 +36,10 @@ function printReport(report: ConversionReport): void {
     );
   }
   console.log(`Budgets (${report.budgets.length}):`);
-  for (const b of report.budgets) console.log(`  ${b.ledger.padEnd(9)} from ${b.startsFrom.padEnd(7)} ${pounds(b.total).padStart(11)}`);
+  for (const b of report.budgets) {
+    const total = b.own === undefined ? 'adds up' : `total ${pounds(b.own)}`;
+    console.log(`  ${b.ledger.padEnd(9)} from ${b.startsFrom.padEnd(7)} categories ${pounds(b.total).padStart(11)}, ${total}`);
+  }
   console.log(`Skipped: ${report.skippedIncome} income, ${report.skippedIgnored} marked as ignored.`);
 }
 
@@ -58,11 +61,11 @@ async function main(): Promise<number> {
     return 1;
   }
 
-  const budgets = budgetsPath ? parseBudgetsFile(readFileSync(budgetsPath, 'utf8')) : [];
+  const { budgets, totals } = budgetsPath ? parseBudgetsFile(readFileSync(budgetsPath, 'utf8')) : { budgets: [], totals: [] };
   if (budgets.length === 0) console.log('No starting budgets: set them in the app (or pass --budgets).');
   const names = existsSync(namesPath) ? parsePaymentNames(readFileSync(namesPath, 'utf8')) : [];
   if (names.length > 0) console.log(`Payment names from ${relative(repoRoot, namesPath)} (${names.length}).`);
-  const { backup, report } = await convertBudget(readXlsx(readFileSync(resolve(input))), new Date(), budgets, names);
+  const { backup, report } = await convertBudget(readXlsx(readFileSync(resolve(input))), new Date(), budgets, names, totals);
   printReport(report);
   if (report.problems.length > 0) {
     console.error(`\n${report.problems.length} problem(s), so no backup was written:`);
