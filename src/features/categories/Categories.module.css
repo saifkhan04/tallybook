@@ -361,9 +361,9 @@
 }
 
 .chip {
-  min-height: 44px;
+  min-height: 36px;
   max-width: 100%;
-  padding: 0 0 0 12px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: var(--card);
   display: flex;
@@ -499,29 +499,4 @@
 .chipLabel {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.chipRemoveWrap {
-  flex: none;
-}
-
-.chipRemove {
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.chipRemove:disabled {
-  opacity: .45;
-}
-
-.chipRemove:active,
-.chipRemove[data-pressed] {
-  opacity: .6;
 }
