@@ -91,6 +91,7 @@ describe('convertBudget', () => {
     // Each payment has its own name; subscriptions go to Subscriptions with no subcategory.
     expect(recurring.map((r) => r.name)).toEqual(['Rent', expect.any(String)]);
     const apps = backup.tables.categories.find((c) => c.name === 'Subscriptions')!;
+    expect(backup.tables.subcategories.some((s) => s.categoryId === apps.id)).toBe(false);
     const appsPlacements = new Set(backup.tables.ledgerCategories.filter((lc) => lc.categoryId === apps.id).map((lc) => lc.id));
     expect(appsPlacements.has(recurring[1]!.ledgerCategoryId)).toBe(true);
     expect(recurring.every((r) => !('subcategoryId' in r))).toBe(true);

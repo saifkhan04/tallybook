@@ -164,7 +164,7 @@ it('keeps a current backup’s chosen pink and rose colours on restore', () => {
   expect(parse(original)).toEqual({ ok: true, backup: original });
 });
 
-it('upgrades a version 8 backup: payments get names, and Bills and Subscriptions are renamed', () => {
+it('upgrades a version 8 backup and archives old Subscriptions subcategories', () => {
   const original = sample();
   const v8 = JSON.parse(JSON.stringify(original)) as Record<string, any>;
   v8['schemaVersion'] = 8;
@@ -186,6 +186,7 @@ it('upgrades a version 8 backup: payments get names, and Bills and Subscriptions
   expect(result.backup.tables.recurring[0]).toMatchObject({ name: 'iCloud', kind: 'subscription' });
   expect('note' in result.backup.tables.recurring[0]!).toBe(false);
   expect('subcategoryId' in result.backup.tables.recurring[0]!).toBe(false);
+  expect(result.backup.tables.subcategories[0]).toMatchObject({ name: 'iCloud', archived: true, deletedAt: null });
   expect(result.backup.tables.expenses[0]!.subcategoryId).toBe('s1');
 });
 

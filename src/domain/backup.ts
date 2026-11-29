@@ -146,7 +146,7 @@ export function parseBackup(text: string, currentVersion: number): ParsedBackup 
       if (colour) row['colour'] = colour;
     }
   }
-  // v9 names each recurring payment and renames Bills and Subscriptions; see paymentsV9.ts.
+  // v9 names each recurring payment and updates the Bills and Subscriptions categories.
   if ((version as number) < 9 && currentVersion >= 9) {
     const list = (name: string) => (Array.isArray(tables[name]) ? (tables[name] as unknown[]).filter(isObject) : []);
     upgradeRowsToV9({

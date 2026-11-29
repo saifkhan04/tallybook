@@ -91,7 +91,7 @@ export class TallyDatabase extends Dexie {
       }),
     );
     // v9: bills and subscriptions belong to payments: each payment gets a name,
-    // categories lose their type, and Bills and Subscriptions are renamed.
+    // categories lose their type, Bills becomes Utilities, and Subscriptions subcategories are archived.
     this.version(9).upgrade(async (tx) => {
       const [categories, subcategories, ledgerCategories, recurring] = await Promise.all(
         ['categories', 'subcategories', 'ledgerCategories', 'recurring'].map((name) => tx.table(name).toArray()),
@@ -101,6 +101,7 @@ export class TallyDatabase extends Dexie {
       >[0]);
       await tx.table('categories').bulkPut(changed.categories);
       await tx.table('recurring').bulkPut(changed.recurring);
+      await tx.table('subcategories').bulkPut(changed.subcategories);
     });
   }
 }

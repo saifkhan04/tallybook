@@ -114,7 +114,7 @@ it('upgrades v7 Life defaults once, preserving customisations, visibility and fi
   }
 });
 
-it('upgrades version 8 so each payment has its own name and Bills and Subscriptions are renamed', async () => {
+it('upgrades version 8 payments and archives old Subscriptions subcategories', async () => {
   const name = `test-${newId()}`;
   const old = new Dexie(name);
   old.version(8).stores({
@@ -147,7 +147,10 @@ it('upgrades version 8 so each payment has its own name and Bills and Subscripti
       { ...category, id: 'dining', name: 'Dining', recurring: null },
       { ...category, id: 'old-subs', name: 'Subscriptions', recurring: 'subscription', deletedAt: sync.updatedAt },
     ]);
-    await old.table('subcategories').add({ id: 'netflix', categoryId: 'subs', name: 'Netflix', sortOrder: 0, archived: true, ...sync });
+    await old.table('subcategories').bulkAdd([
+      { id: 'netflix', categoryId: 'subs', name: 'Netflix', sortOrder: 0, archived: false, ...sync },
+      { id: 'cafes', categoryId: 'dining', name: 'Cafés', sortOrder: 0, archived: false, ...sync },
+    ]);
     await old.table('ledgerCategories').bulkAdd([
       { ...lc, id: 'lc-bills', categoryId: 'bills' },
       { ...lc, id: 'lc-subs', categoryId: 'subs' },
@@ -177,6 +180,8 @@ it('upgrades version 8 so each payment has its own name and Bills and Subscripti
     // No note or subcategory: named after its category as it was.
     expect(payments['r-bare']!.name).toBe('Subscriptions');
     expect(Object.values(payments).some((r) => 'note' in r || 'subcategoryId' in r)).toBe(false);
+    expect(await upgraded.subcategories.get('netflix')).toMatchObject({ name: 'Netflix', archived: true, deletedAt: null });
+    expect(await upgraded.subcategories.get('cafes')).toMatchObject({ archived: false });
     expect((await upgraded.expenses.get('paid'))!.subcategoryId).toBe('netflix');
   } finally {
     old.close();

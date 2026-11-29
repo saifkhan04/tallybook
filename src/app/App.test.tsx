@@ -1173,7 +1173,7 @@ it("manages a category's bills and subscriptions from its page, and links an exp
   expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
   fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
   fireEvent.click(await screen.findByRole('button', { name: /^Categories/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /^Subscriptions/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Subscriptions.*no subcategories/ }));
   expect(await screen.findByRole('heading', { name: 'Bills and subscriptions' })).toBeTruthy();
 
   // Add one here: the editor starts in this category.
@@ -1190,14 +1190,8 @@ it("manages a category's bills and subscriptions from its page, and links an exp
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await screen.findByRole('button', { name: /^Netflix/ })).toBeTruthy();
 
-  // Removing a subcategory no longer concerns payments or asks for confirmation.
-  const confirm = vi.spyOn(window, 'confirm');
   const [rule] = await db.recurring.toArray();
   expect(rule).not.toHaveProperty('subcategoryId');
-  fireEvent.click(screen.getByRole('button', { name: 'Remove Streaming' }));
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove Streaming' })).toBeNull());
-  expect(confirm).not.toHaveBeenCalled();
-  expect(await db.recurring.get(rule!.id)).toEqual(rule);
   const [paid] = await db.expenses.toArray();
   expect(paid).toMatchObject({ subcategoryId: null, note: 'Netflix' });
 

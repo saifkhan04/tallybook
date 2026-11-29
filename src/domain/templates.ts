@@ -31,7 +31,7 @@ export const STARTER_CATEGORIES: readonly CategoryTemplate[] = [
     name: 'Subscriptions',
     icon: 'repeat',
     colour: 'violet',
-    subcategories: ['Streaming', 'Software', 'Cloud storage', 'Memberships'],
+    subcategories: [],
   },
   {
     name: 'Dining',

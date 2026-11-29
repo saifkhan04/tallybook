@@ -71,6 +71,7 @@ describe('categories', () => {
     const list = await listCategories(db);
     const subscriptions = list.find((c) => c.category.name === 'Subscriptions')!;
     expect(subscriptions.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life']);
+    expect(subscriptions.subcategoryCount).toBe(0);
     expect(list.find((c) => c.category.name === 'Charity')!.subcategoryCount).toBe(0);
   });
 
@@ -250,7 +251,7 @@ describe('deleting', () => {
 describe('removing a subcategory alongside a payment', () => {
   it('leaves the payment and its expenses unchanged, and Undo restores only the subcategory', async () => {
     const apps = await everydayCategory('Subscriptions');
-    const streaming = apps.subcategories.find((s) => s.name === 'Streaming')!;
+    const streaming = await addSubcategory(db, apps.category.id, 'Streaming', now);
     const netflix = await addRecurring(db, {
       ledgerCategoryId: apps.ledgerCategory.id, amount: 1099, name: 'Netflix',
       kind: 'subscription', every: 'month', startDate: '2026-11-08', endDate: null,

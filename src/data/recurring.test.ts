@@ -39,7 +39,7 @@ async function subscriptions() {
   const [ledger] = await listLedgers(db);
   const view = (await getLedgerView(db, ledger!.id))!;
   const subs = view.categories.find((c) => c.category.name === 'Subscriptions')!;
-  return { ledgerId: ledger!.id, subs, chatGpt: subs.subcategories.find((s) => s.name === 'Software')! };
+  return { ledgerId: ledger!.id, subs };
 }
 
 async function chatGptMonthly(startDate: string): Promise<NewRecurring> {
