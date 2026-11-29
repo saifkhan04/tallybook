@@ -394,6 +394,10 @@ export default function App() {
               }
             : {})}
           onEditPayment={editPayment}
+          onManageCategories={() => {
+            closeQuickAdd();
+            navigate(paths.categories);
+          }}
         />
       </Sheet>
       <Sheet

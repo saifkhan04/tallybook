@@ -70,6 +70,22 @@ it('closes quick add on Cancel without saving', async () => {
   expect(await getDatabase().expenses.count()).toBe(0);
 });
 
+it('goes from quick add to Settings › Categories without saving', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+  const quickAdd = within(await screen.findByRole('dialog', { name: 'Add expense' }));
+  fireEvent.click(quickAdd.getByRole('button', { name: '5' }));
+  const choices = within(await quickAdd.findByRole('group', { name: 'Category' }));
+  // It comes after the categories.
+  expect((await choices.findAllByRole('button')).at(-1)!.getAttribute('aria-label')).toBe('Manage categories in Settings');
+  fireEvent.click(choices.getByRole('button', { name: 'Manage categories in Settings' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByRole('heading', { name: 'Categories', level: 1 })).toBeTruthy();
+  expect(window.location.pathname).toBe('/settings/categories');
+  expect(await getDatabase().expenses.count()).toBe(0);
+});
+
 it('uses the phone keyboard for notes and returns to the amount keypad when Amount is tapped', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));

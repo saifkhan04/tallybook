@@ -362,6 +362,24 @@
   border: 2px solid var(--ink);
 }
 
+/* The last tile leaves for Settings › Categories, where categories are added and changed. */
+.manageTile {
+  color: var(--text-2);
+}
+
+/* Same size as a category's icon; the dashed edge marks it as a link, not a category. */
+.manageIcon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--border);
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .tileName {
   font-size: 0.6875rem;
   font-weight: 700;

@@ -69,6 +69,8 @@ export interface QuickAddSheetProps {
    * (`kind: 'bill'`, with `ledgerCategoryId` in `ledgerId`) it's known already.
    */
   newPayment?: { ledgerCategoryId: Id | null; kind?: RecurringKind };
+  /** Leaves quick add for Settings › Categories, to add or change categories there. */
+  onManageCategories?: () => void;
 }
 
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -95,6 +97,7 @@ export function QuickAddSheet({
   onEditPayment,
   editingRecurring,
   newPayment,
+  onManageCategories,
 }: QuickAddSheetProps) {
   const rec = editingRecurring?.recurring;
   const forPayment = rec !== undefined || newPayment !== undefined;
@@ -430,6 +433,18 @@ export function QuickAddSheet({
                 </HapticButton>
               );
             })}
+            {onManageCategories && view && (
+              <HapticButton
+                aria-label="Manage categories in Settings"
+                className={`${styles.tile} ${styles.manageTile}`}
+                onClick={onManageCategories}
+              >
+                <span className={styles.manageIcon} aria-hidden="true">
+                  <Icon name="grid" size={16} />
+                </span>
+                <span className={styles.tileName}>Categories</span>
+              </HapticButton>
+            )}
           </div>
         ) : (
           selected && (
