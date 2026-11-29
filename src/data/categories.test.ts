@@ -11,6 +11,7 @@ import {
   createCategory,
   getCategoryEditView,
   listCategories,
+  listCategoryGroups,
   removeSubcategory,
   renameSubcategory,
   reorderSubcategories,
@@ -70,30 +71,24 @@ describe('categories', () => {
   });
 
   it('creates a category at the end of the list, refusing a name already used', async () => {
-    const created = await createCategory(db, { name: ' Pets ', icon: 'heart', colour: 'lime', recurring: null }, now);
-    expect(created.name).toBe('Pets');
+    const created = await createCategory(db, { name: ' Pets ', icon: 'heart', colour: 'lime' }, now);
+    expect(created).toMatchObject({ name: 'Pets', recurring: null });
     const list = await listCategories(db);
     expect(list.at(-1)!.category.id).toBe(created.id);
-    expect(await refusal(createCategory(db, { name: 'pets', icon: 'heart', colour: 'lime', recurring: null }, now))).toEqual({
+    expect(await refusal(createCategory(db, { name: 'pets', icon: 'heart', colour: 'lime' }, now))).toEqual({
       problem: 'name-taken',
       count: 0,
     });
   });
 
-  it('switches a category between bill and subscription, and its recurring payments follow', async () => {
+  it('renames a category, refusing a name already used', async () => {
     const bills = await everydayCategory('Bills');
-    await addRecurring(
-      db,
-      { ledgerCategoryId: bills.ledgerCategory.id, subcategoryId: null, amount: 5000, note: 'Gym', every: 'month', startDate: '2026-12-01', endDate: null },
-      today,
-      now,
-    );
-    await updateCategory(db, bills.category.id, { recurring: 'subscription', name: 'Memberships' }, today, now);
-    expect((await db.recurring.toArray()).map((r) => r.kind)).toEqual(['subscription']);
-    expect((await db.categories.get(bills.category.id))!.name).toBe('Memberships');
+    await updateCategory(db, bills.category.id, { name: 'Household bills', icon: 'zap' }, now);
+    expect(await db.categories.get(bills.category.id)).toMatchObject({ name: 'Household bills', icon: 'zap', recurring: 'bill' });
+    expect(await refusal(updateCategory(db, bills.category.id, { name: 'dining' }, now))).toMatchObject({ problem: 'name-taken' });
   });
 
-  it("won't stop a category repeating, or archive it, while a recurring payment runs", async () => {
+  it("won't archive a category while a recurring payment runs in it", async () => {
     const bills = await everydayCategory('Bills');
     const rule = await addRecurring(
       db,
@@ -101,16 +96,13 @@ describe('categories', () => {
       today,
       now,
     );
-    expect(await refusal(updateCategory(db, bills.category.id, { recurring: null }, today, now))).toEqual({
-      problem: 'recurring-running',
-      count: 1,
-    });
-    expect(await refusal(archiveCategory(db, bills.category.id, today, now))).toMatchObject({ problem: 'recurring-running' });
+    expect(await refusal(archiveCategory(db, bills.category.id, today, now))).toEqual({ problem: 'recurring-running', count: 1 });
+    expect((await getCategoryEditView(db, bills.category.id, today))!.runningRecurring).toBe(1);
 
-    // Once it has ended, both are allowed.
+    // Once it has ended, archiving is allowed.
     await setRecurringEndDate(db, rule.id, '2026-11-01', now);
-    await updateCategory(db, bills.category.id, { recurring: null }, today, now);
-    expect((await getCategoryEditView(db, bills.category.id, today))!.runningRecurring).toBe(0);
+    await archiveCategory(db, bills.category.id, today, now);
+    expect((await db.categories.get(bills.category.id))!.archived).toBe(true);
   });
 
   it('archives a category with its budget at 0 from this month, and Undo brings the budget back', async () => {
@@ -151,5 +143,25 @@ describe('subcategories', () => {
     const back = await addSubcategory(db, charity.id, 'health', now);
     expect(back.id).toBe(health.id);
     expect(back.name).toBe('health');
+  });
+});
+
+describe('listCategoryGroups', () => {
+  it('groups categories by ledger in each ledger’s order, with shared ones in each and new ones apart', async () => {
+    await createCategory(db, { name: 'Pets', icon: 'paw', colour: 'brown' }, now);
+    const { groups, archived } = await listCategoryGroups(db);
+    expect(groups.map((g) => g.ledger?.name ?? null)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel', null]);
+    expect(groups[0]!.items.map((i) => i.category.name)).toEqual([
+      'Bills',
+      'Subscriptions',
+      'Dining',
+      'Food on the go',
+      'Groceries',
+      'Transport',
+      'Entertainment',
+    ]);
+    expect(groups[3]!.items.some((i) => i.category.name === 'Transport')).toBe(true);
+    expect(groups[4]!.items.map((i) => i.category.name)).toEqual(['Pets']);
+    expect(archived).toEqual([]);
   });
 });

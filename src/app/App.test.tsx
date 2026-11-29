@@ -726,6 +726,7 @@ it('edits the shared categories from Settings: rename, subcategories with Undo, 
     fireEvent.click(screen.getByRole('button', { name: 'Archive Eating out' }));
   });
   expect(await screen.findByRole('heading', { name: 'Archived' })).toBeTruthy();
+  expect(within(screen.getByRole('region', { name: 'Archived' })).getByText('Eating out')).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Eating out archived'));
   await act(async () => {
     fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));

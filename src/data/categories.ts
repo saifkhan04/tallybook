@@ -1,7 +1,7 @@
 import { periodKey } from '../domain/budget.ts';
 import { checkName, cleanName, type NameProblem } from '../domain/category.ts';
 import type { IsoDate } from '../domain/dates.ts';
-import type { Category, CategoryColour, Id, Ledger, RecurringKind, Subcategory } from '../domain/model.ts';
+import type { Category, CategoryColour, Id, Ledger, Subcategory } from '../domain/model.ts';
 import { recurringStatus } from '../domain/recurring.ts';
 import { saveBudgets } from './budgets.ts';
 import type { TallyDatabase } from './db.ts';
@@ -35,12 +35,14 @@ export interface CategoryEditView extends CategoryListItem {
   runningRecurring: number;
 }
 
-/** What a category is made of when created or edited. */
+/**
+ * What a category is made of when created or edited. Whether it repeats isn't
+ * editable: Bills and Subscriptions keep theirs, and new categories are one-off.
+ */
 export interface CategoryFields {
   name: string;
   icon: string;
   colour: CategoryColour;
-  recurring: RecurringKind | null;
 }
 
 const bySortOrder = <T extends { sortOrder: number }>(a: T, b: T) => a.sortOrder - b.sortOrder;
@@ -125,7 +127,7 @@ export async function createCategory(db: TallyDatabase, fields: CategoryFields, 
       name: cleanName(fields.name),
       icon: fields.icon,
       colour: fields.colour,
-      recurring: fields.recurring,
+      recurring: null,
       sortOrder: Math.max(-1, ...all.map((c) => c.sortOrder)) + 1,
       archived: false,
       ...syncFields(now),
@@ -135,19 +137,14 @@ export async function createCategory(db: TallyDatabase, fields: CategoryFields, 
   });
 }
 
-/**
- * Changes a category's name, icon, colour or whether it repeats. Making it
- * never repeat is refused while it has recurring payments that haven't
- * ended; switching between bill and subscription changes their kind too.
- */
+/** Changes a category's name, icon or colour. */
 export async function updateCategory(
   db: TallyDatabase,
   categoryId: Id,
   changes: Partial<CategoryFields>,
-  today: IsoDate,
   now: Date,
 ): Promise<void> {
-  await db.transaction('rw', [db.categories, db.ledgerCategories, db.recurring], async () => {
+  await db.transaction('rw', db.categories, async () => {
     const category = await db.categories.get(categoryId);
     if (!category || !live(category)) throw new CategoryChangeError('not-found');
     const update: Partial<Category> = { updatedAt: now.toISOString() };
@@ -158,19 +155,6 @@ export async function updateCategory(
     }
     if (changes.icon !== undefined) update.icon = changes.icon;
     if (changes.colour !== undefined) update.colour = changes.colour;
-    if (changes.recurring !== undefined && changes.recurring !== category.recurring) {
-      if (changes.recurring === null) {
-        const running = await countRunningRecurring(db, categoryId, today);
-        if (running > 0) throw new CategoryChangeError('recurring-running', running);
-      } else {
-        const ids = (await db.ledgerCategories.where('categoryId').equals(categoryId).toArray()).map((lc) => lc.id);
-        await db.recurring
-          .where('ledgerCategoryId')
-          .anyOf(ids)
-          .modify({ kind: changes.recurring, updatedAt: now.toISOString() });
-      }
-      update.recurring = changes.recurring;
-    }
     await db.categories.update(categoryId, update);
   });
 }
@@ -270,4 +254,39 @@ export async function reorderSubcategories(db: TallyDatabase, orderedIds: readon
   await db.transaction('rw', db.subcategories, async () => {
     for (const [index, id] of orderedIds.entries()) await db.subcategories.update(id, { sortOrder: index, updatedAt: stamp });
   });
+}
+
+/** The categories of one ledger, in that ledger's order; `ledger` is null for categories in no ledger. */
+export interface CategoryGroup {
+  ledger: Ledger | null;
+  items: CategoryListItem[];
+}
+
+/**
+ * The shared list grouped by ledger, for finding a category quickly. A
+ * category in two ledgers shows in both. Archived categories come apart.
+ */
+export async function listCategoryGroups(
+  db: TallyDatabase,
+): Promise<{ groups: CategoryGroup[]; archived: CategoryListItem[] }> {
+  const [items, ledgers, ledgerCategories] = await Promise.all([
+    listCategories(db),
+    db.ledgers.orderBy('sortOrder').toArray(),
+    db.ledgerCategories.toArray(),
+  ]);
+  const active = items.filter((i) => !i.category.archived);
+  const byId = new Map(active.map((i) => [i.category.id, i]));
+  const groups: CategoryGroup[] = ledgers
+    .filter((l) => live(l) && !l.archived)
+    .map((ledger) => ({
+      ledger,
+      items: ledgerCategories
+        .filter((lc) => live(lc) && lc.ledgerId === ledger.id)
+        .sort(bySortOrder)
+        .flatMap((lc) => byId.get(lc.categoryId) ?? []),
+    }))
+    .filter((g) => g.items.length > 0);
+  const unplaced = active.filter((i) => i.ledgers.length === 0);
+  if (unplaced.length > 0) groups.push({ ledger: null, items: unplaced });
+  return { groups, archived: items.filter((i) => i.category.archived) };
 }

@@ -58,6 +58,18 @@
   --cat-cyan-tint: #cffafe;
   --cat-slate-ink: #475569;
   --cat-slate-tint: #f1f5f9;
+  --cat-blue-ink: #1d4ed8;
+  --cat-blue-tint: #dbeafe;
+  --cat-fuchsia-ink: #a21caf;
+  --cat-fuchsia-tint: #fae8ff;
+  --cat-emerald-ink: #047857;
+  --cat-emerald-tint: #d1fae5;
+  --cat-yellow-ink: #a16207;
+  --cat-yellow-tint: #fef9c3;
+  --cat-brown-ink: #7c4a2d;
+  --cat-brown-tint: #f3e8df;
+  --cat-graphite-ink: #3f3f46;
+  --cat-graphite-tint: #ececee;
 
   --radius-card: 20px;
   --radius-hero: 24px;
@@ -111,4 +123,16 @@
   --cat-cyan-tint: rgba(34, 211, 238, 0.18);
   --cat-slate-ink: #94a3b8;
   --cat-slate-tint: rgba(148, 163, 184, 0.2);
+  --cat-blue-ink: #60a5fa;
+  --cat-blue-tint: rgba(96, 165, 250, 0.18);
+  --cat-fuchsia-ink: #e879f9;
+  --cat-fuchsia-tint: rgba(232, 121, 249, 0.18);
+  --cat-emerald-ink: #34d399;
+  --cat-emerald-tint: rgba(52, 211, 153, 0.18);
+  --cat-yellow-ink: #facc15;
+  --cat-yellow-tint: rgba(250, 204, 21, 0.16);
+  --cat-brown-ink: #d6a77a;
+  --cat-brown-tint: rgba(214, 167, 122, 0.18);
+  --cat-graphite-ink: #d4d4d8;
+  --cat-graphite-tint: rgba(212, 212, 216, 0.16);
 }

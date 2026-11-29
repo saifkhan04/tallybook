@@ -2,14 +2,13 @@ import { useState } from 'react';
 import { CategoryChangeError, createCategory } from '../../data/categories.ts';
 import { getDatabase } from '../../data/db.ts';
 import { describeNameProblem } from '../../domain/category.ts';
-import { CATEGORY_COLOURS, type CategoryColour, type Id, type RecurringKind } from '../../domain/model.ts';
+import { CATEGORY_COLOURS, type CategoryColour, type Id } from '../../domain/model.ts';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 import { ColourPicker, IconPicker } from '../../ui/Pickers.tsx';
 import { SHEET_GRAB_ATTRIBUTE } from '../../ui/Sheet.tsx';
 import styles from './Categories.module.css';
-import { REPEATS_HINT, RepeatsPicker } from './RepeatsPicker.tsx';
 
 export const NEW_CATEGORY_TITLE_ID = 'new-category-title';
 
@@ -19,13 +18,12 @@ export interface NewCategorySheetProps {
   onCreated: (categoryId: Id) => void;
 }
 
-/** Adds a category to the shared list: name, icon, colour and whether it repeats. */
+/** Adds a one-off category to the shared list: name, icon and colour. */
 export function NewCategorySheet({ onClose, onCreated }: NewCategorySheetProps) {
   const db = getDatabase();
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('target');
   const [colour, setColour] = useState<CategoryColour>('indigo');
-  const [recurring, setRecurring] = useState<RecurringKind | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -33,7 +31,7 @@ export function NewCategorySheet({ onClose, onCreated }: NewCategorySheetProps) 
     setSaving(true);
     setProblem(null);
     try {
-      const category = await createCategory(db, { name, icon, colour, recurring }, new Date());
+      const category = await createCategory(db, { name, icon, colour }, new Date());
       onCreated(category.id);
     } catch (error) {
       setProblem(
@@ -82,11 +80,6 @@ export function NewCategorySheet({ onClose, onCreated }: NewCategorySheetProps) 
       <IconPicker label="Icon" value={icon} colour={colour} onChange={setIcon} />
       <p className={styles.label}>Colour</p>
       <ColourPicker label="Colour" colours={CATEGORY_COLOURS} value={colour} onChange={setColour} />
-      <p id="new-category-repeats" className={styles.label}>
-        Repeats
-      </p>
-      <RepeatsPicker labelledBy="new-category-repeats" value={recurring} onChange={setRecurring} />
-      <p className={styles.hint}>{REPEATS_HINT}</p>
       <HapticButton className={styles.primary} disabled={saving || name.trim() === ''} onClick={() => void add()}>
         Add category
       </HapticButton>

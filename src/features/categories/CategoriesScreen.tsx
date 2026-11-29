@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { listCategories, type CategoryListItem } from '../../data/categories.ts';
+import { listCategoryGroups, type CategoryListItem } from '../../data/categories.ts';
 import { getDatabase } from '../../data/db.ts';
-import type { Id } from '../../domain/model.ts';
+import type { Id, Ledger } from '../../domain/model.ts';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
@@ -15,35 +15,34 @@ export interface CategoriesScreenProps {
 
 const TYPE = { bill: 'Bill', subscription: 'Subscription' } as const;
 
-/** The shared list of categories that ledgers pick from, with archived ones apart. */
+const subcategories = (count: number) =>
+  count === 0 ? 'No subcategories' : count === 1 ? '1 subcategory' : `${count} subcategories`;
+
+/**
+ * The shared list of categories that ledgers pick from, grouped by ledger so
+ * one is quick to find. A category in two ledgers shows under both.
+ */
 export function CategoriesScreen({ onBack, onNew, onOpen }: CategoriesScreenProps) {
   const db = getDatabase();
-  const items = useLiveQuery(() => listCategories(db), [db]);
-  if (!items) return null;
+  const data = useLiveQuery(() => listCategoryGroups(db), [db]);
+  if (!data) return null;
 
-  const active = items.filter((i) => !i.category.archived);
-  const archived = items.filter((i) => i.category.archived);
-
-  const list = (rows: CategoryListItem[], muted = false) => (
+  const list = (items: CategoryListItem[], ledger: Ledger | null, muted = false) => (
     <div className={styles.card}>
       <ul className={`${styles.list} ${muted ? styles.muted : ''}`}>
-        {rows.map(({ category, ledgers, subcategoryCount }) => {
-          const where = ledgers.length > 0 ? ledgers.map((l) => l.name).join(', ') : 'In no ledger';
-          const subs =
-            subcategoryCount === 0
-              ? 'no subcategories'
-              : subcategoryCount === 1
-                ? '1 subcategory'
-                : `${subcategoryCount} subcategories`;
+        {items.map(({ category, ledgers, subcategoryCount }) => {
+          const elsewhere = ledgers.filter((l) => l.id !== ledger?.id).map((l) => l.name);
+          const detail = [
+            subcategories(subcategoryCount),
+            ...(elsewhere.length > 0 ? [`${ledger ? 'also in' : 'in'} ${elsewhere.join(', ')}`] : []),
+          ].join(' · ');
           return (
             <li key={category.id}>
               <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={() => onOpen(category.id)}>
                 <CategoryIcon icon={category.icon} colour={category.colour} />
                 <span className={styles.rowText}>
                   <span className={styles.rowName}>{category.name}</span>
-                  <span className={styles.rowDetail}>
-                    {where} · {subs}
-                  </span>
+                  <span className={styles.rowDetail}>{detail}</span>
                 </span>
                 {category.recurring && <span className={styles.type}>{TYPE[category.recurring]}</span>}
                 <span className={styles.chevron}>
@@ -70,16 +69,24 @@ export function CategoriesScreen({ onBack, onNew, onOpen }: CategoriesScreenProp
       </div>
       <h1 className={styles.title}>Categories</h1>
       <p className={styles.caption}>One shared list. Ledgers pick from it, and each ledger keeps its own spending.</p>
-      {list(active)}
-      {archived.length > 0 && (
-        <>
-          <h2 className={styles.sectionTitle}>Archived</h2>
-          {list(archived, true)}
-          <p className={styles.hint}>
+      {data.groups.map((group) => (
+        <section key={group.ledger?.id ?? 'none'} aria-label={group.ledger?.name ?? 'In no ledger'}>
+          <h2 className={`${styles.sectionTitle} ${styles.groupTitle}`}>
+            {group.ledger && <CategoryIcon icon={group.ledger.icon} colour={group.ledger.colour} size="tiny" />}
+            {group.ledger?.name ?? 'In no ledger'}
+          </h2>
+          {list(group.items, group.ledger)}
+        </section>
+      ))}
+      {data.archived.length > 0 && (
+        <section aria-label="Archived">
+          <h2 className={`${styles.sectionTitle} ${styles.groupTitle}`}>Archived</h2>
+          {list(data.archived, null, true)}
+          <p className={`${styles.hint} ${styles.after}`}>
             Archived categories are hidden from quick add and the home tiles. Their past spending stays in Reports and
             Transactions.
           </p>
-        </>
+        </section>
       )}
     </main>
   );

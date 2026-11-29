@@ -23,7 +23,6 @@ import { Icon } from '../../ui/Icon.tsx';
 import { ColourPicker, IconPicker } from '../../ui/Pickers.tsx';
 import { ReorderList } from '../../ui/ReorderList.tsx';
 import styles from './Categories.module.css';
-import { REPEATS_HINT, RepeatsPicker } from './RepeatsPicker.tsx';
 
 export interface CategoryEditScreenProps {
   categoryId: Id;
@@ -52,14 +51,14 @@ const blurOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
 
 /**
  * One category of the shared list. Every change saves at once: name (when
- * the field is left), icon, colour, whether it repeats, and its subcategories.
+ * the field is left), icon, colour and its subcategories.
  */
 export function CategoryEditScreen({ categoryId, today, onBack, onUndoable, onArchived }: CategoryEditScreenProps) {
   const db = getDatabase();
   const view = useLiveQuery(() => getCategoryEditView(db, categoryId, today), [db, categoryId, today]);
   const [name, setName] = useState<string | null>(null);
   const [newSub, setNewSub] = useState('');
-  const [problem, setProblem] = useState<{ where: 'name' | 'repeats' | 'subs' | 'archive'; text: string } | null>(null);
+  const [problem, setProblem] = useState<{ where: 'name' | 'subs' | 'archive'; text: string } | null>(null);
   if (view === undefined) {
     return (
       <main className={styles.screen}>
@@ -82,20 +81,20 @@ export function CategoryEditScreen({ categoryId, today, onBack, onUndoable, onAr
       </p>
     );
 
-  const change = async (changes: Partial<CategoryFields>, where: 'name' | 'repeats') => {
+  const change = async (changes: Partial<CategoryFields>) => {
     try {
-      await updateCategory(db, categoryId, changes, today, new Date());
+      await updateCategory(db, categoryId, changes, new Date());
       setProblem(null);
       return true;
     } catch (error) {
-      setProblem({ where, text: describe(error, 'category') });
+      setProblem({ where: 'name', text: describe(error, 'category') });
       return false;
     }
   };
 
   const saveName = async () => {
     if (name === null || name === category.name) return;
-    if (await change({ name }, 'name')) setName(null);
+    if (await change({ name })) setName(null);
   };
 
   const renameSub = async (sub: Subcategory, input: HTMLInputElement) => {
@@ -174,24 +173,11 @@ export function CategoryEditScreen({ categoryId, today, onBack, onUndoable, onAr
           label="Icon"
           value={category.icon}
           colour={category.colour}
-          onChange={(icon) => void change({ icon }, 'name')}
+          onChange={(icon) => void change({ icon })}
         />
         <p className={styles.label}>Colour</p>
-        <ColourPicker label="Colour" colours={CATEGORY_COLOURS} value={category.colour} onChange={(colour) => void change({ colour }, 'name')} />
+        <ColourPicker label="Colour" colours={CATEGORY_COLOURS} value={category.colour} onChange={(colour) => void change({ colour })} />
       </section>
-
-      <h2 id="category-repeats" className={styles.sectionTitle}>
-        Repeats
-      </h2>
-      <div className={`${styles.card} ${styles.padded}`}>
-        <RepeatsPicker
-          labelledBy="category-repeats"
-          value={category.recurring}
-          onChange={(recurring) => void change({ recurring }, 'repeats')}
-        />
-        <p className={styles.hint}>{REPEATS_HINT}</p>
-      </div>
-      {problemAt('repeats')}
 
       <div className={styles.sectionHead}>
         <h2 className={styles.sectionTitle}>Subcategories</h2>

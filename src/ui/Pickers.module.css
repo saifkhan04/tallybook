@@ -1,6 +1,6 @@
 .icons {
   display: grid;
-  /* 24 icons fill three even rows. */
+  /* 48 icons fill six even rows. */
   grid-template-columns: repeat(8, 1fr);
   gap: 4px;
 }

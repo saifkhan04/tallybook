@@ -4,7 +4,7 @@ import { HapticButton } from './HapticButton.tsx';
 import { Icon } from './Icon.tsx';
 import styles from './Pickers.module.css';
 
-/** The icons a category or ledger can have. */
+/** The icons a category or ledger can have: 48, six even rows of eight. */
 const CATEGORY_ICONS = [
   'receipt',
   'repeat',
@@ -30,6 +30,30 @@ const CATEGORY_ICONS = [
   'target',
   'calendar',
   'phone',
+  'coffee',
+  'car',
+  'train',
+  'fuel',
+  'bike',
+  'book',
+  'graduation',
+  'music',
+  'film',
+  'gamepad',
+  'paw',
+  'pill',
+  'scissors',
+  'wrench',
+  'zap',
+  'droplet',
+  'wifi',
+  'umbrella',
+  'piggy-bank',
+  'briefcase',
+  'globe',
+  'cake',
+  'tag',
+  'bank',
 ] as const;
 
 const words = (name: string) => name.replaceAll('-', ' ');

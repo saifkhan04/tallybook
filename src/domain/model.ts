@@ -18,6 +18,12 @@ export const CATEGORY_COLOURS = [
   'lime',
   'cyan',
   'slate',
+  'blue',
+  'fuchsia',
+  'emerald',
+  'yellow',
+  'brown',
+  'graphite',
 ] as const;
 export type CategoryColour = (typeof CATEGORY_COLOURS)[number];
 
