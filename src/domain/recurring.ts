@@ -41,8 +41,10 @@ export const MAX_RECURRING_NAME_LENGTH = 40;
  */
 export interface Recurring extends SyncFields {
   id: Id;
-  /** "Netflix" or "Rent". Expenses it adds carry it as their note. */
+  /** "Netflix" or "Rent". Lists show it as the title of each expense it adds. */
   name: string;
+  /** An optional note ("Family plan"), copied to each expense it adds. */
+  note: string | null;
   /** Bill or subscription, chosen for each payment. */
   kind: RecurringKind;
   ledgerCategoryId: Id;
@@ -58,16 +60,16 @@ export interface Recurring extends SyncFields {
 /** A new recurring payment as entered. */
 export type NewRecurring = Pick<
   Recurring,
-  'name' | 'kind' | 'ledgerCategoryId' | 'amount' | 'every' | 'startDate' | 'endDate'
+  'name' | 'note' | 'kind' | 'ledgerCategoryId' | 'amount' | 'every' | 'startDate' | 'endDate'
 >;
 
-export type RecurringProblem = ExpenseProblem | 'end-before-start' | 'name-missing' | 'name-too-long';
+export type RecurringProblem = ExpenseProblem | 'end-before-start' | 'name-missing' | 'name-too-long' | 'wrong-category';
 
 /** A payment name as typed, without spaces at the ends or runs of spaces inside. */
 export const cleanRecurringName = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 export function validateRecurring(recurring: NewRecurring): RecurringProblem[] {
-  const problems: RecurringProblem[] = validateExpense({ ...recurring, subcategoryId: null, note: null, date: recurring.startDate });
+  const problems: RecurringProblem[] = validateExpense({ ...recurring, subcategoryId: null, date: recurring.startDate });
   const name = cleanRecurringName(recurring.name);
   if (name === '') problems.push('name-missing');
   else if (name.length > MAX_RECURRING_NAME_LENGTH) problems.push('name-too-long');

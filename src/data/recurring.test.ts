@@ -7,7 +7,9 @@ import { STARTER_CATEGORIES } from '../domain/templates.ts';
 import { TallyDatabase } from './db.ts';
 import { listMonthExpenses } from './expenses.ts';
 import { newId } from './ids.ts';
+import { listCategories } from './categories.ts';
 import { getLedgerView, listLedgers } from './ledgers.ts';
+import { getLedgerEditView } from './ledgerSettings.ts';
 import {
   addRecurring,
   catchUpRecurring,
@@ -22,6 +24,7 @@ import {
   updateRecurring,
 } from './recurring.ts';
 import { seedIfEmpty } from './seed.ts';
+import { subscriptionsPlacement } from './subscriptions.ts';
 
 const now = new Date('2026-11-28T09:30:00Z');
 let db: TallyDatabase;
@@ -35,11 +38,16 @@ afterEach(async () => {
   await db.delete();
 });
 
+/** Everyday's built-in Subscriptions, placed the way the editor places it for a first subscription. */
 async function subscriptions() {
   const [ledger] = await listLedgers(db);
-  const view = (await getLedgerView(db, ledger!.id))!;
-  const subs = view.categories.find((c) => c.category.name === 'Subscriptions')!;
-  return { ledgerId: ledger!.id, subs };
+  const id = await subscriptionsPlacement(db, ledger!.id, now);
+  return { ledgerId: ledger!.id, subs: { ledgerCategory: { id } } };
+}
+
+async function everydayCategory(name: string) {
+  const [ledger] = await listLedgers(db);
+  return (await getLedgerView(db, ledger!.id))!.categories.find((c) => c.category.name === name)!;
 }
 
 async function chatGptMonthly(startDate: string): Promise<NewRecurring> {
@@ -48,6 +56,7 @@ async function chatGptMonthly(startDate: string): Promise<NewRecurring> {
     ledgerCategoryId: subs.ledgerCategory.id,
     amount: 2000,
     name: 'ChatGPT',
+    note: null,
     kind: 'subscription',
     every: 'month',
     startDate,
@@ -70,30 +79,41 @@ describe('addRecurring', () => {
       date: '2026-11-28',
       recurringId: recurring.id,
       subcategoryId: null,
-      note: 'ChatGPT',
+      note: null,
     });
   });
 
-  it('saves its own name and type, in any category', async () => {
+  it('saves its own name and note, and the expenses it adds carry the note', async () => {
     const subscription = await addRecurring(
       db,
-      { ...(await chatGptMonthly('2026-11-28')), name: '  ChatGPT   Plus ' },
+      { ...(await chatGptMonthly('2026-11-28')), name: '  ChatGPT   Plus ', note: '  Work account ' },
       '2026-11-28',
       now,
     );
-    expect(subscription).toMatchObject({ name: 'ChatGPT Plus', kind: 'subscription' });
-    // The expense it adds carries its name, so lists show it.
-    expect((await db.expenses.where('recurringId').equals(subscription.id).toArray())[0]!.note).toBe('ChatGPT Plus');
+    expect(subscription).toMatchObject({ name: 'ChatGPT Plus', note: 'Work account', kind: 'subscription' });
+    expect((await db.expenses.where('recurringId').equals(subscription.id).toArray())[0]!.note).toBe('Work account');
 
-    const [ledger] = await listLedgers(db);
-    const dining = (await getLedgerView(db, ledger!.id))!.categories.find((c) => c.category.name === 'Dining')!;
+    const dining = await everydayCategory('Dining');
     const club = await addRecurring(
       db,
       { ...(await chatGptMonthly('2026-11-01')), name: 'Supper club', kind: 'bill', ledgerCategoryId: dining.ledgerCategory.id },
       '2026-11-28',
       now,
     );
-    expect(club).toMatchObject({ kind: 'bill', ledgerCategoryId: dining.ledgerCategory.id });
+    expect(club).toMatchObject({ kind: 'bill', note: null, ledgerCategoryId: dining.ledgerCategory.id });
+  });
+
+  it('keeps subscriptions in Subscriptions and bills out of it', async () => {
+    const dining = await everydayCategory('Dining');
+    const { subs } = await subscriptions();
+    const subscription = await chatGptMonthly('2026-11-28');
+    await expect(addRecurring(db, { ...subscription, ledgerCategoryId: dining.ledgerCategory.id }, '2026-11-28', now)).rejects.toMatchObject({
+      problems: ['wrong-category'],
+    });
+    await expect(addRecurring(db, { ...subscription, kind: 'bill', ledgerCategoryId: subs.ledgerCategory.id }, '2026-11-28', now)).rejects.toMatchObject({
+      problems: ['wrong-category'],
+    });
+    expect(await db.recurring.count()).toBe(0);
   });
 
   it('needs a name', async () => {
@@ -112,22 +132,23 @@ describe('addRecurring', () => {
     const dates = (await db.expenses.where('recurringId').equals(hinge.id).toArray()).map((e) => e.date).sort();
     expect(dates).toEqual(['2026-01-31', '2026-07-31']);
     await addRecurring(db, { ...(await chatGptMonthly('2026-02-15')), name: 'Quarterly', every: '3-months' }, '2026-11-28', now);
-    const quarterly = (await db.expenses.toArray()).filter((e) => e.note === 'Quarterly').map((e) => e.date).sort();
+    const quarterlyRule = (await listRecurring(db)).find((r) => r.name === 'Quarterly')!;
+    const quarterly = (await db.expenses.where('recurringId').equals(quarterlyRule.id).toArray()).map((e) => e.date).sort();
     expect(quarterly).toEqual(['2026-02-15', '2026-05-15', '2026-08-15', '2026-11-15']);
   });
 
   it('moves the payments it added to its new category only when asked', async () => {
-    const rule = await addRecurring(db, await chatGptMonthly('2026-09-01'), '2026-11-28', now);
-    const [ledger] = await listLedgers(db);
-    const dining = (await getLedgerView(db, ledger!.id))!.categories.find((c) => c.category.name === 'Dining')!;
-    const next = { ...(await chatGptMonthly('2026-12-01')), ledgerCategoryId: dining.ledgerCategory.id };
+    const utilities = await everydayCategory('Utilities');
+    const dining = await everydayCategory('Dining');
+    const bill = { ...(await chatGptMonthly('2026-09-01')), name: 'Rent', kind: 'bill' as const, ledgerCategoryId: utilities.ledgerCategory.id };
+    const rule = await addRecurring(db, bill, '2026-11-28', now);
+    const next = { ...bill, startDate: '2026-12-01', ledgerCategoryId: dining.ledgerCategory.id };
 
     await updateRecurring(db, rule.id, next, '2026-11-28', now);
     let past = await db.expenses.where('recurringId').equals(rule.id).toArray();
     expect(past.every((e) => e.ledgerCategoryId !== dining.ledgerCategory.id)).toBe(true);
 
-    const { subs } = await subscriptions();
-    await updateRecurring(db, rule.id, { ...next, ledgerCategoryId: subs.ledgerCategory.id }, '2026-11-28', now);
+    await updateRecurring(db, rule.id, { ...next, ledgerCategoryId: utilities.ledgerCategory.id }, '2026-11-28', now);
     await updateRecurring(db, rule.id, next, '2026-11-28', now, { movePast: true });
     past = await db.expenses.where('recurringId').equals(rule.id).toArray();
     expect(past).toHaveLength(3);
@@ -311,9 +332,9 @@ describe('schema upgrades', () => {
     expect(await upgraded.categories.count()).toBe(STARTER_CATEGORIES.length);
     expect(await upgraded.expenses.get('e1')).toMatchObject({ ledgerCategoryId: 'lc0', amount: 100 });
     const life = await getLedgerView(upgraded, ledgers[1]!.id);
-    const subscriptionsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Subscriptions');
-    // Reuses the Subscriptions category that version 3 saved.
-    expect(life!.categories.find((c) => c.category.name === 'Subscriptions')!.category.id).toBe(`c${subscriptionsId}`);
+    const giftsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Gifts');
+    // Reuses the Gifts category that version 3 saved.
+    expect(life!.categories.find((c) => c.category.name === 'Gifts')!.category.id).toBe(`c${giftsId}`);
     expect((await upgraded.ledgerCategories.get('lc0'))!.archived).toBe(false);
     await upgraded.delete();
   });
@@ -400,5 +421,37 @@ describe('managing recurring payments', () => {
     await expect(
       updateRecurring(db, moved.id, { ...input, startDate: '2026-11-20' }, '2026-11-29', now),
     ).rejects.toBeInstanceOf(InvalidRecurringError);
+  });
+});
+
+describe('the built-in Subscriptions', () => {
+  it('is made with the first subscription, placed once per ledger, and kept out of the category lists', async () => {
+    const [everyday, life] = await listLedgers(db);
+    expect((await db.categories.toArray()).some((c) => c.builtIn === 'subscriptions')).toBe(false);
+
+    const first = await subscriptionsPlacement(db, everyday!.id, now);
+    expect(await subscriptionsPlacement(db, everyday!.id, now)).toBe(first);
+    const inLife = await subscriptionsPlacement(db, life!.id, now);
+    expect(inLife).not.toBe(first);
+
+    const builtIn = (await db.categories.toArray()).filter((c) => c.builtIn === 'subscriptions');
+    expect(builtIn).toHaveLength(1);
+    expect(builtIn[0]).toMatchObject({ name: 'Subscriptions', icon: 'repeat', colour: 'violet', archived: false });
+    // It goes at the end of the ledger.
+    const everydayView = (await getLedgerView(db, everyday!.id))!;
+    expect(everydayView.categories.at(-1)!.ledgerCategory.id).toBe(first);
+
+    expect((await listCategories(db)).some((item) => item.category.builtIn)).toBe(false);
+    const edit = (await getLedgerEditView(db, everyday!.id))!;
+    expect(edit.categories.some((c) => c.category.builtIn)).toBe(false);
+    expect(edit.otherCategories.some((c) => c.builtIn)).toBe(false);
+  });
+
+  it('comes back into a ledger it was taken out of', async () => {
+    const [everyday] = await listLedgers(db);
+    const id = await subscriptionsPlacement(db, everyday!.id, now);
+    await db.ledgerCategories.update(id, { archived: true });
+    expect(await subscriptionsPlacement(db, everyday!.id, now)).toBe(id);
+    expect((await db.ledgerCategories.get(id))!.archived).toBe(false);
   });
 });

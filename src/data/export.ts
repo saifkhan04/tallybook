@@ -44,6 +44,7 @@ export async function exportExpensesCsv(db: TallyDatabase): Promise<string> {
       subcategory: e.subcategoryId ? (subcategoryById.get(e.subcategoryId)?.name ?? null) : null,
       amount: e.amount,
       note: e.note,
+      payment: e.recurringId ? (recurringById.get(e.recurringId)?.name ?? null) : null,
       repeats: e.recurringId ? (recurringById.get(e.recurringId)?.every ?? 'month') : null,
     };
   });

@@ -1,6 +1,7 @@
 import { checkName, cleanName } from '../domain/category.ts';
 import {
   CATEGORY_COLOURS,
+  isSubscriptions,
   type Category,
   type CategoryColour,
   type Id,
@@ -46,7 +47,8 @@ export interface NewLedgerView {
 
 export async function getNewLedgerView(db: TallyDatabase): Promise<NewLedgerView> {
   const [categories, ledgers] = await Promise.all([db.categories.toArray(), db.ledgers.toArray()]);
-  const saved = categories.filter(live).sort((a, b) => a.sortOrder - b.sortOrder);
+  // Subscriptions is placed by itself with a ledger's first subscription, never chosen.
+  const saved = categories.filter((c) => live(c) && !isSubscriptions(c)).sort((a, b) => a.sortOrder - b.sortOrder);
   const byName = new Map(saved.map((c) => [lower(c.name), c]));
   const options: CategoryChoice[] = saved.filter((c) => !c.archived).map((category) => ({ kind: 'saved', category }));
   const offered = new Set(options.map((o) => lower(choiceName(o))));

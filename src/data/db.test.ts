@@ -90,13 +90,14 @@ it('upgrades v7 Life defaults once, preserving customisations, visibility and fi
     await old.table('budgets').add(budget);
     old.close();
     await upgraded.open();
-    expect(upgraded.verno).toBe(9);
+    expect(upgraded.verno).toBe(10);
     for (const { recurring: _type, ...row } of categories) {
       expect(await upgraded.categories.get(row.id)).toEqual({
         ...row,
         colour: row.id === 'self' ? 'sky' : row.id === 'charity' ? 'green' : row.colour,
-        // v9: categories lose their type; Subscriptions keeps its name.
+        // v9: categories lose their type; Subscriptions keeps its name. v10 makes it built in.
         name: row.id === 'subs' ? 'Subscriptions' : row.name,
+        ...(row.id === 'subs' ? { builtIn: 'subscriptions' } : {}),
       });
     }
     expect(await upgraded.ledgers.get('life')).toEqual(ledger);
@@ -164,7 +165,7 @@ it('upgrades version 8 payments and archives old Subscriptions subcategories', a
       date: '2026-10-01', note: 'Past payment', recurringId: 'r-sub', ...sync });
     old.close();
     await upgraded.open();
-    expect(upgraded.verno).toBe(9);
+    expect(upgraded.verno).toBe(10);
 
     const categories = Object.fromEntries((await upgraded.categories.toArray()).map((c) => [c.id, c]));
     expect(categories['bills']!.name).toBe('Utilities');
@@ -179,7 +180,10 @@ it('upgrades version 8 payments and archives old Subscriptions subcategories', a
     expect(payments['r-sub']).toMatchObject({ name: 'Netflix', kind: 'subscription' });
     // No note or subcategory: named after its category as it was.
     expect(payments['r-bare']!.name).toBe('Subscriptions');
-    expect(Object.values(payments).some((r) => 'note' in r || 'subcategoryId' in r)).toBe(false);
+    // v10 gives each payment an empty note.
+    expect(Object.values(payments).every((r) => r.note === null && !('subcategoryId' in r))).toBe(true);
+    expect(categories['subs']!.builtIn).toBe('subscriptions');
+    expect(categories['old-subs']!.builtIn).toBeUndefined();
     expect(await upgraded.subcategories.get('netflix')).toMatchObject({ name: 'Netflix', archived: true, deletedAt: null });
     expect(await upgraded.subcategories.get('cafes')).toMatchObject({ archived: false });
     expect((await upgraded.expenses.get('paid'))!.subcategoryId).toBe('netflix');
@@ -213,6 +217,48 @@ it("doesn't rename Bills when a category already has the new name", async () => 
     await upgraded.open();
     expect((await upgraded.categories.get('bills'))!.name).toBe('Bills');
     expect((await upgraded.categories.get('mine'))!.name).toBe('uTiLiTiEs');
+  } finally {
+    old.close();
+    await upgraded.delete();
+  }
+});
+
+it('upgrades version 9: Subscriptions becomes built in, and payment names leave the notes of what they added', async () => {
+  const name = `test-${newId()}`;
+  const old = new Dexie(name);
+  old.version(9).stores({
+    categories: 'id, sortOrder, updatedAt',
+    subcategories: 'id, categoryId, updatedAt',
+    ledgers: 'id, sortOrder, updatedAt',
+    ledgerCategories: 'id, ledgerId, categoryId, updatedAt',
+    expenses: 'id, date, ledgerCategoryId, [ledgerCategoryId+date], recurringId, updatedAt',
+    recurring: 'id, ledgerCategoryId, updatedAt',
+    budgets: 'id, ledgerCategoryId, updatedAt',
+  });
+  const sync = { ownerId: null, updatedAt: '2026-11-01T10:00:00.000Z', deletedAt: null };
+  const expense = { ledgerCategoryId: 'lc-subs', subcategoryId: null, amount: 1099, recurringId: 'netflix', ...sync };
+  const upgraded = new TallyDatabase(name);
+  try {
+    await old.table('categories').bulkAdd([
+      { id: 'subs', name: 'Subscriptions', icon: 'tv', colour: 'pink', sortOrder: 0, archived: true, ...sync },
+      { id: 'dining', name: 'Dining', icon: 'utensils', colour: 'amber', sortOrder: 1, archived: false, ...sync },
+    ]);
+    await old.table('recurring').add({
+      id: 'netflix', name: 'Netflix', kind: 'subscription', ledgerCategoryId: 'lc-subs', amount: 1099, every: 'month',
+      startDate: '2026-09-08', endDate: null, paused: false, ...sync,
+    });
+    await old.table('expenses').bulkAdd([
+      { ...expense, id: 'e1', date: '2026-09-08', note: 'Netflix' },
+      { ...expense, id: 'e2', date: '2026-10-08', note: 'Family plan' },
+      { ...expense, id: 'e3', date: '2026-10-09', note: 'Netflix', recurringId: null },
+    ]);
+    old.close();
+    await upgraded.open();
+    expect(upgraded.verno).toBe(10);
+    expect(await upgraded.categories.get('subs')).toMatchObject({ builtIn: 'subscriptions', icon: 'repeat', colour: 'violet', archived: false });
+    expect((await upgraded.categories.get('dining'))!.builtIn).toBeUndefined();
+    expect((await upgraded.recurring.get('netflix'))!.note).toBeNull();
+    expect((await upgraded.expenses.bulkGet(['e1', 'e2', 'e3'])).map((e) => e!.note)).toEqual([null, 'Family plan', 'Netflix']);
   } finally {
     old.close();
     await upgraded.delete();

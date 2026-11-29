@@ -12,6 +12,8 @@ import {
   type Recurring,
   type RecurringProblem,
 } from '../domain/recurring.ts';
+import { cleanNote } from '../domain/expense.ts';
+import { isSubscriptions } from '../domain/model.ts';
 import type { TallyDatabase } from './db.ts';
 import { newId } from './ids.ts';
 import { live, syncFields } from './rows.ts';
@@ -38,7 +40,7 @@ export async function addRecurring(
   const problems = validateRecurring(input);
   if (problems.length > 0) throw new InvalidRecurringError(problems);
 
-  const tables = [db.recurring, db.expenses, db.ledgerCategories];
+  const tables = [db.recurring, db.expenses, db.ledgerCategories, db.categories];
   return db.transaction('rw', tables, async () => {
     await checkPlacement(db, input);
     const recurring: Recurring = {
@@ -46,6 +48,7 @@ export async function addRecurring(
       paused: false,
       ...input,
       name: cleanRecurringName(input.name),
+      note: cleanNote(input.note ?? ''),
       ...syncFields(now),
     };
     await db.recurring.add(recurring);
@@ -54,10 +57,15 @@ export async function addRecurring(
   });
 }
 
-/** The category must still be in its ledger. */
+/**
+ * The category must still be in its ledger. A subscription goes in the
+ * built-in Subscriptions, and a bill never does.
+ */
 async function checkPlacement(db: TallyDatabase, input: NewRecurring): Promise<void> {
   const ledgerCategory = await db.ledgerCategories.get(input.ledgerCategoryId);
   if (!ledgerCategory || ledgerCategory.deletedAt !== null) throw new InvalidRecurringError(['category-missing']);
+  const category = await db.categories.get(ledgerCategory.categoryId);
+  if (isSubscriptions(category) !== (input.kind === 'subscription')) throw new InvalidRecurringError(['wrong-category']);
 }
 
 /**
@@ -98,7 +106,7 @@ async function addDueExpenses(db: TallyDatabase, recurring: Recurring, today: Is
             subcategoryId: null,
             amount: recurring.amount,
             date,
-            note: recurring.name,
+            note: recurring.note,
             recurringId: recurring.id,
             ...syncFields(now),
           },
@@ -153,7 +161,7 @@ export async function resumeRecurring(db: TallyDatabase, id: Id, today: IsoDate,
               subcategoryId: null,
               amount: recurring.amount,
               date,
-              note: recurring.name,
+              note: recurring.note,
               recurringId: id,
               ...syncFields(now),
               deletedAt: stamp,
@@ -205,7 +213,7 @@ export async function updateRecurring(
   const problems = validateRecurring(input);
   if (problems.length > 0) throw new InvalidRecurringError(problems);
 
-  const tables = [db.recurring, db.expenses, db.ledgerCategories];
+  const tables = [db.recurring, db.expenses, db.ledgerCategories, db.categories];
   return db.transaction('rw', tables, async () => {
     const existing = await db.recurring.get(id);
     if (!existing || existing.deletedAt !== null) throw new Error('This recurring payment no longer exists');
@@ -218,7 +226,7 @@ export async function updateRecurring(
         .equals(id)
         .modify({ ledgerCategoryId: input.ledgerCategoryId, subcategoryId: null, updatedAt: stamp });
     }
-    const fields = { ...input, name: cleanRecurringName(input.name) };
+    const fields = { ...input, name: cleanRecurringName(input.name), note: cleanNote(input.note ?? '') };
     const sameSchedule = input.every === existing.every && input.startDate === nextDueDate(existing, today);
     if (sameSchedule) {
       const changed: Recurring = { ...existing, ...fields, startDate: existing.startDate, updatedAt: stamp };

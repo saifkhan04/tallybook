@@ -164,7 +164,7 @@ it('keeps a current backup’s chosen pink and rose colours on restore', () => {
   expect(parse(original)).toEqual({ ok: true, backup: original });
 });
 
-it('upgrades a version 8 backup and archives old Subscriptions subcategories', () => {
+it('upgrades a version 8 backup, archives old Subscriptions subcategories and makes Subscriptions built in', () => {
   const original = sample();
   const v8 = JSON.parse(JSON.stringify(original)) as Record<string, any>;
   v8['schemaVersion'] = 8;
@@ -179,20 +179,48 @@ it('upgrades a version 8 backup and archives old Subscriptions subcategories', (
   const result = parse(v8);
   expect(result.ok).toBe(true);
   if (!result.ok) return;
-  expect(result.backup.tables.categories.map((c) => [c.name, 'recurring' in c])).toEqual([
-    ['Subscriptions', false],
-    ['Utilities', false],
+  expect(result.backup.tables.categories.map((c) => [c.name, 'recurring' in c, c.builtIn])).toEqual([
+    ['Subscriptions', false, 'subscriptions'],
+    ['Utilities', false, undefined],
   ]);
-  expect(result.backup.tables.recurring[0]).toMatchObject({ name: 'iCloud', kind: 'subscription' });
-  expect('note' in result.backup.tables.recurring[0]!).toBe(false);
+  expect(result.backup.tables.recurring[0]).toMatchObject({ name: 'iCloud', note: null, kind: 'subscription' });
   expect('subcategoryId' in result.backup.tables.recurring[0]!).toBe(false);
   expect(result.backup.tables.subcategories[0]).toMatchObject({ name: 'iCloud', archived: true, deletedAt: null });
   expect(result.backup.tables.expenses[0]!.subcategoryId).toBe('s1');
 });
 
+it('upgrades a version 9 backup: Subscriptions becomes built in and payment names leave expense notes', () => {
+  const original = sample();
+  const v9 = JSON.parse(JSON.stringify(original)) as Record<string, any>;
+  v9['schemaVersion'] = 9;
+  v9['tables'].categories.push({ id: 'c2', name: 'Subscriptions', icon: 'tv', colour: 'pink', sortOrder: 1, archived: true, ...sync });
+  v9['tables'].recurring = [
+    { id: 'r1', name: 'iCloud', ledgerCategoryId: 'lc1', amount: 299, kind: 'subscription', every: 'month', startDate: '2026-01-26', endDate: null, paused: false, ...sync },
+  ];
+  v9['tables'].expenses.push(
+    { id: 'e3', ledgerCategoryId: 'lc1', subcategoryId: null, amount: 299, date: '2026-11-26', note: 'iCloud', recurringId: 'r1', ...sync },
+    { id: 'e4', ledgerCategoryId: 'lc1', subcategoryId: null, amount: 299, date: '2026-10-26', note: '2 TB plan', recurringId: 'r1', ...sync },
+  );
+  const result = parse(v9);
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  expect(result.backup.tables.categories[1]).toMatchObject({ name: 'Subscriptions', builtIn: 'subscriptions', icon: 'repeat', colour: 'violet', archived: false });
+  expect(result.backup.tables.categories[0]!.builtIn).toBeUndefined();
+  expect(result.backup.tables.recurring[0]!.note).toBeNull();
+  expect(result.backup.tables.expenses.map((e) => e.note)).toEqual([null, null, null, '2 TB plan']);
+});
+
+it('refuses a backup with an unknown built-in category or a payment note that isn’t text', () => {
+  const original = sample();
+  const payment = { id: 'r1', name: 'iCloud', note: 5, ledgerCategoryId: 'lc1', amount: 299, kind: 'subscription', every: 'month', startDate: '2026-01-26', endDate: null, paused: false, ...sync };
+  expect(problem({ ...original, tables: { ...original.tables, recurring: [payment] } })).toBe('damaged');
+  const odd = { ...original.tables.categories[0]!, builtIn: 'bills' };
+  expect(problem({ ...original, tables: { ...original.tables, categories: [odd] } })).toBe('damaged');
+});
+
 it('refuses a backup whose payment has no name or an unknown frequency', () => {
   const original = sample();
-  const payment = { id: 'r1', ledgerCategoryId: 'lc1', amount: 299, kind: 'subscription', every: 'month', startDate: '2026-01-26', endDate: null, paused: false, ...sync };
+  const payment = { id: 'r1', ledgerCategoryId: 'lc1', amount: 299, note: null, kind: 'subscription', every: 'month', startDate: '2026-01-26', endDate: null, paused: false, ...sync };
   expect(problem({ ...original, tables: { ...original.tables, recurring: [{ ...payment }] } })).toBe('damaged');
   expect(problem({ ...original, tables: { ...original.tables, recurring: [{ ...payment, name: 'iCloud', every: 'fortnight' }] } })).toBe('damaged');
   expect(parse({ ...original, tables: { ...original.tables, recurring: [{ ...payment, name: 'iCloud', every: '6-months' }] } }).ok).toBe(true);

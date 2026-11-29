@@ -49,28 +49,37 @@ export function groupByDay<T extends { date: IsoDate }>(items: readonly T[]): { 
     .map(([date, dayItems]) => ({ date, items: dayItems }));
 }
 
-/** How an expense reads in a list: its title, and a detail line such as "Dining · Cafés · Repeats monthly". */
+/**
+ * How an expense reads in a list. The title is the category, or the payment's
+ * name for an expense a bill or subscription added. The detail line holds the
+ * subcategory and note, each only when there is one, such as "Cafés · Lunch";
+ * a payment's expense starts with its category and ends with how often it
+ * repeats, such as "Utilities · Repeats monthly".
+ */
 export function describeExpense(
   expense: { note: string | null; recurringId: string | null },
   names: {
     category: string;
     subcategory: string | null;
+    /** The name of the bill or subscription that added it, if it still exists. */
+    payment?: string | null;
     /** How often its recurring payment repeats, if it was added by one. */
     repeats: 'month' | '3-months' | '6-months' | 'year' | null;
+    /** The ledger's name, for a list that mixes ledgers. */
+    ledger?: string | null;
     /** Leave the category out of the detail, for a list that only shows one category. */
     withoutCategory?: boolean;
   },
 ): { title: string; detail: string } {
-  const { category, subcategory, repeats, withoutCategory = false } = names;
-  const title = expense.note ?? subcategory ?? category;
+  const { category, subcategory, payment = null, repeats, ledger = null, withoutCategory = false } = names;
+  const fromPayment = expense.recurringId !== null;
+  const title = fromPayment && payment ? payment : category;
   const details: string[] = [];
-  if (expense.note !== null) {
-    if (!withoutCategory) details.push(category);
-    if (subcategory) details.push(subcategory);
-  } else if (subcategory && !withoutCategory) {
-    details.push(category);
-  }
-  if (expense.recurringId !== null) {
+  if (title !== category && !withoutCategory) details.push(category);
+  if (subcategory) details.push(subcategory);
+  if (expense.note) details.push(expense.note);
+  if (ledger) details.push(ledger);
+  if (fromPayment) {
     const how = { month: 'monthly', '3-months': 'every 3 months', '6-months': 'every 6 months', year: 'yearly' };
     details.push(`Repeats ${how[repeats ?? 'month']}`);
   }

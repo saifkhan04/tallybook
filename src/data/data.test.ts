@@ -36,12 +36,11 @@ async function everyday() {
 }
 
 describe('seedIfEmpty', () => {
-  it('creates the Everyday ledger with its seven categories in order', async () => {
+  it('creates the Everyday ledger with its six categories in order', async () => {
     const view = await everyday();
     expect(view.ledger).toMatchObject({ name: 'Everyday', period: 'month', currency: 'GBP', hidden: false });
     expect(view.categories.map((c) => c.category.name)).toEqual([
       'Utilities',
-      'Subscriptions',
       'Dining',
       'Food on the go',
       'Groceries',
@@ -60,7 +59,9 @@ describe('seedIfEmpty', () => {
 
   it('saves the whole starter category list with sync fields', async () => {
     const categories = await db.categories.toArray();
-    expect(categories).toHaveLength(20);
+    // Subscriptions isn't a starter: it's made with the first subscription.
+    expect(categories).toHaveLength(19);
+    expect(categories.some((c) => c.name === 'Subscriptions' || c.builtIn)).toBe(false);
     // Bills and subscriptions are payment types now, so no category has a type of its own.
     expect(categories.every((c) => !('recurring' in c))).toBe(true);
     expect(categories[0]).toMatchObject({ ownerId: null, deletedAt: null, updatedAt: now.toISOString() });
@@ -69,7 +70,7 @@ describe('seedIfEmpty', () => {
   it('does nothing the second time', async () => {
     await seedIfEmpty(db, now);
     expect(await db.ledgers.count()).toBe(4);
-    expect(await db.categories.count()).toBe(20);
+    expect(await db.categories.count()).toBe(19);
   });
 
   it('creates Everyday, Life, Shopping and Travel with their templates', async () => {
@@ -82,8 +83,8 @@ describe('seedIfEmpty', () => {
     ]);
     const names = async (index: number) =>
       (await getLedgerView(db, ledgers[index]!.id))!.categories.map((c) => c.category.name);
-    expect(await names(1)).toEqual(['Gifts', 'Self care', 'Charity', 'Subscriptions']);
-    expect((await getLedgerView(db, ledgers[1]!.id))!.categories.map((c) => c.category.colour)).toEqual(['rose', 'sky', 'green', 'violet']);
+    expect(await names(1)).toEqual(['Gifts', 'Self care', 'Charity']);
+    expect((await getLedgerView(db, ledgers[1]!.id))!.categories.map((c) => c.category.colour)).toEqual(['rose', 'sky', 'green']);
     expect(await names(2)).toEqual(['Clothes', 'Electronics', 'Tech accessories', 'Home', 'Fitness']);
     expect(await names(3)).toEqual([
       'Flights',
@@ -97,13 +98,13 @@ describe('seedIfEmpty', () => {
   });
 
   it('shares one category between ledgers but places it separately in each', async () => {
-    const [everydayLedger, life] = await listLedgers(db);
-    const subscriptions = async (ledgerId: string) =>
-      (await getLedgerView(db, ledgerId))!.categories.find((c) => c.category.name === 'Subscriptions')!;
-    const inEveryday = await subscriptions(everydayLedger!.id);
-    const inLife = await subscriptions(life!.id);
-    expect(inLife.category.id).toBe(inEveryday.category.id);
-    expect(inLife.ledgerCategory.id).not.toBe(inEveryday.ledgerCategory.id);
+    const ledgers = await listLedgers(db);
+    const entertainment = async (ledgerId: string) =>
+      (await getLedgerView(db, ledgerId))!.categories.find((c) => c.category.name === 'Entertainment')!;
+    const inEveryday = await entertainment(ledgers[0]!.id);
+    const inTravel = await entertainment(ledgers[3]!.id);
+    expect(inTravel.category.id).toBe(inEveryday.category.id);
+    expect(inTravel.ledgerCategory.id).not.toBe(inEveryday.ledgerCategory.id);
   });
 });
 

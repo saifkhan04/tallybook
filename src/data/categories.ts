@@ -1,7 +1,7 @@
 import { periodKey } from '../domain/budget.ts';
 import { checkName, cleanName, type NameProblem } from '../domain/category.ts';
 import type { IsoDate } from '../domain/dates.ts';
-import type { Category, CategoryColour, Id, Ledger, Subcategory } from '../domain/model.ts';
+import { isSubscriptions, type Category, type CategoryColour, type Id, type Ledger, type Subcategory } from '../domain/model.ts';
 import { dropZeroBudgets, restoreBudgets, zeroBudgets, type BudgetSnapshot } from './budgets.ts';
 import type { TallyDatabase } from './db.ts';
 import { newId } from './ids.ts';
@@ -74,8 +74,9 @@ export async function listCategories(db: TallyDatabase): Promise<CategoryListIte
     db.subcategories.toArray(),
     ledgersByCategory(db),
   ]);
+  // The built-in Subscriptions isn't a category to manage: it looks after itself.
   return categories
-    .filter(live)
+    .filter((c) => live(c) && !isSubscriptions(c))
     .sort(bySortOrder)
     .map((category) => ({
       category,

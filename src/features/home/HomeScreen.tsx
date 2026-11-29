@@ -6,6 +6,7 @@ import { hideBudgetPrompt, isBudgetPromptHidden } from '../../data/deviceSetting
 import { firstExpenseDate, listExpensesBetween } from '../../data/expenses.ts';
 import { getLedgerView } from '../../data/ledgers.ts';
 import { reorderLedgerCategories } from '../../data/ledgerSettings.ts';
+import { listRecurring } from '../../data/recurring.ts';
 import {
   ledgerBudget,
   nextPeriodKey,
@@ -16,7 +17,8 @@ import {
   type PeriodKey,
 } from '../../domain/budget.ts';
 import type { IsoDate } from '../../domain/dates.ts';
-import type { Id } from '../../domain/model.ts';
+import { isSubscriptions, type Id } from '../../domain/model.ts';
+import { recurringStatus } from '../../domain/recurring.ts';
 import { formatPence, sumPence } from '../../domain/money.ts';
 import { periodOfKey } from '../../domain/period.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
@@ -73,16 +75,19 @@ export function HomeScreen({
     const currentKey = periodKey(ledgerPeriod, today);
     const key = pickedKey ?? currentKey;
     const period = periodOfKey(ledgerPeriod, key);
-    const [expenses, budgets, firstDate] = await Promise.all([
+    const [expenses, budgets, firstDate, recurring] = await Promise.all([
       listExpensesBetween(db, ledgerId, period.first, period.last),
       listLedgerBudgets(db, ledgerId),
       firstExpenseDate(db, ledgerId),
+      listRecurring(db),
     ]);
+    // Where payments still run, so Subscriptions shows while it has any.
+    const running = new Set(recurring.filter((r) => recurringStatus(r, today) !== 'ended').map((r) => r.ledgerCategoryId));
     // The arrows go back as far as the first expense or budget.
     const starts = [currentKey, ...budgets.map((b) => b.startsFrom)];
     if (firstDate) starts.push(periodKey(ledgerPeriod, firstDate));
     const earliestKey = starts.reduce((min, k) => (k < min ? k : min));
-    return { ledgerId, key, currentKey, earliestKey, view, period, expenses, budgets };
+    return { ledgerId, key, currentKey, earliestKey, view, period, expenses, budgets, running };
   }, [db, ledgerId, today, pickedKey]);
 
   const [editingLedger, setEditingLedger] = useState<Id | null>(null);
@@ -90,7 +95,7 @@ export function HomeScreen({
   const [promptHidden, setPromptHidden] = useState(() => new Set<Id>());
   if (!data) return null;
 
-  const { view, period, expenses, budgets, key, currentKey, earliestKey } = data;
+  const { view, period, expenses, budgets, key, currentKey, earliestKey, running } = data;
   const shownLedgerId = data.ledgerId;
   const ledgerPeriod = view.ledger.period;
   const isCurrent = key === currentKey;
@@ -107,12 +112,12 @@ export function HomeScreen({
   );
   const spent = spentByCategory(expenses);
   // An archived category, or one taken out of the ledger, shows only in periods where it has spending or a budget.
-  const tiles = view.categories.filter(
-    (c) =>
-      !(c.category.archived || c.ledgerCategory.archived) ||
-      (spent.get(c.ledgerCategory.id) ?? 0) > 0 ||
-      (byCategory.get(c.ledgerCategory.id) ?? 0) > 0,
-  );
+  // Subscriptions shows while it has subscriptions running, and in periods with spending or a budget.
+  const tiles = view.categories.filter((c) => {
+    const used = (spent.get(c.ledgerCategory.id) ?? 0) > 0 || (byCategory.get(c.ledgerCategory.id) ?? 0) > 0;
+    if (isSubscriptions(c.category)) return used || running.has(c.ledgerCategory.id);
+    return !(c.category.archived || c.ledgerCategory.archived) || used;
+  });
   const nextKey = nextPeriodKey(ledgerPeriod, key);
   const showPrompt =
     isCurrent && budget === 0 && !promptHidden.has(shownLedgerId) && !isBudgetPromptHidden(shownLedgerId);

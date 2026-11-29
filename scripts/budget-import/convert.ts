@@ -3,7 +3,15 @@ import { BACKUP_FORMAT, CURRENT_SCHEMA_VERSION, type Backup } from '../../src/do
 import type { Budget } from '../../src/domain/budget.ts';
 import { monthOf, type IsoDate } from '../../src/domain/dates.ts';
 import { cleanNote } from '../../src/domain/expense.ts';
-import type { Category, Expense, Id, Ledger, LedgerCategory, Subcategory } from '../../src/domain/model.ts';
+import {
+  SUBSCRIPTIONS_CATEGORY,
+  type Category,
+  type Expense,
+  type Id,
+  type Ledger,
+  type LedgerCategory,
+  type Subcategory,
+} from '../../src/domain/model.ts';
 import { dueDates, recurringExpenseId, type Recurring, type RecurringEvery } from '../../src/domain/recurring.ts';
 import { RENAMED_IN_V9 } from '../../src/domain/paymentsV9.ts';
 import type { RecurringKind } from '../../src/domain/model.ts';
@@ -138,6 +146,34 @@ export async function convertBudget(
     'Apps & services': 'Subscriptions',
   };
   const categoryByName = { get: (name: string) => byName.get(budgetAliases[name] ?? name) };
+  // The built-in Subscriptions, placed at the end of a ledger the first time that ledger needs it, as the app does.
+  const ensureSubscriptions = (ledgerName: string) => {
+    const ledger = ledgerByName.get(ledgerName);
+    if (!ledger) return;
+    let category = byName.get(SUBSCRIPTIONS_CATEGORY.name);
+    if (!category) {
+      category = {
+        id: importedId('category', 'subscriptions'),
+        ...SUBSCRIPTIONS_CATEGORY,
+        sortOrder: Math.max(-1, ...tables.categories.rows.map((c) => c.sortOrder)) + 1,
+        archived: false,
+        builtIn: 'subscriptions',
+        ...sync,
+      };
+      tables.categories.rows.push(category);
+      byName.set(category.name, category);
+    }
+    const inLedger = tables.ledgerCategories.rows.filter((lc) => lc.ledgerId === ledger.id);
+    if (inLedger.some((lc) => lc.categoryId === category.id)) return;
+    tables.ledgerCategories.rows.push({
+      id: importedId('ledger-category', `${ledger.name}/subscriptions`),
+      ledgerId: ledger.id,
+      categoryId: category.id,
+      sortOrder: Math.max(-1, ...inLedger.map((lc) => lc.sortOrder)) + 1,
+      archived: false,
+      ...sync,
+    });
+  };
   const resolve = (target: Target) => {
     const ledger = ledgerByName.get(target.ledger);
     const category = categoryByName.get(target.category);
@@ -260,6 +296,7 @@ export async function convertBudget(
     const rule: Recurring = {
       id: input.id,
       name: input.name,
+      note: null,
       kind: input.kind,
       ledgerCategoryId,
       amount: last?.amount ?? 0,
@@ -292,8 +329,8 @@ export async function convertBudget(
         subcategoryId: null,
         amount: payment.amount,
         date: payment.date,
-        // Its own note, else the payment's name, as the catch-up gives the payments it adds.
-        note: payment.note ?? rule.name,
+        // Its own note only: the row's title is already the payment's name.
+        note: payment.note,
         recurringId: rule.id,
         ...sync,
       });
@@ -306,7 +343,7 @@ export async function convertBudget(
         subcategoryId: null,
         amount: rule.amount,
         date,
-        note: rule.name,
+        note: rule.note,
         recurringId: rule.id,
         ...sync,
         deletedAt: now.toISOString(),
@@ -377,6 +414,7 @@ export async function convertBudget(
     }
     // Monthly subscriptions go to Everyday; yearly ones (annual plans) to Life. Each is named after itself.
     const target: Target = { ledger: every === 'month' ? 'Everyday' : 'Life', category: 'Subscriptions', subcategory: null };
+    ensureSubscriptions(target.ledger);
     const payments = subscriptionPayments.get(id) ?? [];
     const firstDate = dateIn(firstBill, timeZone);
     const earliest = payments.reduce((min, p) => (p.date < min ? p.date : min), firstDate);
@@ -398,6 +436,7 @@ export async function convertBudget(
   const budgets: Budget[] = [];
   const budgetTotals = new Map<string, BudgetTotal>();
   for (const input of budgetInputs) {
+    if ((budgetAliases[input.category] ?? input.category) === SUBSCRIPTIONS_CATEGORY.name) ensureSubscriptions(input.ledger);
     const ledger = ledgerByName.get(input.ledger);
     const category = categoryByName.get(input.category);
     const ledgerCategory = tables.ledgerCategories.rows.find((lc) => lc.ledgerId === ledger?.id && lc.categoryId === category?.id);

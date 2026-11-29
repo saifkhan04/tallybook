@@ -13,14 +13,15 @@ export const cleanName = (text: string) => text.trim().replace(/\s+/g, ' ');
  * What's wrong with a category or subcategory name, or null if it's fine.
  * `others` are the names it must differ from (ignoring case), such as the
  * other categories, or the other subcategories of the same category.
- * Pass category context to allow the standard Subscriptions category name.
+ * `what` says what is being named; every kind refuses the payment labels, Subscriptions included.
  */
-export function checkName(name: string, others: readonly string[], what: 'category' | 'subcategory' | 'ledger' = 'subcategory'): NameProblem | null {
+export function checkName(name: string, others: readonly string[], _what: 'category' | 'subcategory' | 'ledger' = 'subcategory'): NameProblem | null {
   const clean = cleanName(name);
   if (clean === '') return 'name-missing';
   if (clean.length > MAX_NAME_LENGTH) return 'name-too-long';
   const lower = clean.toLocaleLowerCase('en-GB');
-  if (RESERVED_NAMES.has(lower) && !(what === 'category' && lower === 'subscriptions')) return 'name-reserved';
+  // Subscriptions is also the built-in category's name, so no category can take it either.
+  if (RESERVED_NAMES.has(lower)) return 'name-reserved';
   if (others.some((other) => cleanName(other).toLocaleLowerCase('en-GB') === lower)) return 'name-taken';
   return null;
 }

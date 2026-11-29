@@ -5,6 +5,7 @@ import type { Id } from '../../domain/model.ts';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
+import { AddRow } from '../../ui/AddRow.tsx';
 import styles from './Categories.module.css';
 
 export interface CategoriesScreenProps {
@@ -59,12 +60,10 @@ export function CategoriesScreen({ onBack, onNew, onOpen }: CategoriesScreenProp
           <Icon name="chevron-left" size={20} strokeWidth={2.5} />
           Settings
         </HapticButton>
-        <HapticButton className={styles.add} aria-label="New category" onClick={onNew}>
-          <Icon name="plus" size={24} strokeWidth={2.5} />
-        </HapticButton>
       </div>
       <h1 className={styles.title}>Categories</h1>
       <p className={styles.caption}>One shared list. Ledgers pick from it, and each ledger keeps its own spending.</p>
+      <AddRow label="New category" onClick={onNew} />
       {list(active)}
       {archived.length > 0 && (
         <section aria-label="Archived">

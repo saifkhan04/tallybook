@@ -14,11 +14,12 @@ import {
 } from '../../domain/budget.ts';
 import { monthBars, monthsEnding, monthsOfYear } from '../../domain/categoryStats.ts';
 import { categoryBreakdown, type BreakdownMode, type BreakdownShare } from '../../domain/categoryBreakdown.ts';
-import { formatDay, monthOf, type IsoDate } from '../../domain/dates.ts';
+import { formatDay, formatShortDay, monthOf, type IsoDate } from '../../domain/dates.ts';
 import { describeExpense, groupByDay } from '../../domain/expense.ts';
-import type { Expense, Id } from '../../domain/model.ts';
+import { isSubscriptions, type Expense, type Id } from '../../domain/model.ts';
 import { formatPence, formatPounds, sumPence } from '../../domain/money.ts';
 import { periodOfKey } from '../../domain/period.ts';
+import { describeDay, dueDates, recurringStatus } from '../../domain/recurring.ts';
 import { BarChart, ChartLegend } from '../../ui/BarChart.tsx';
 import { CategoryIcon } from '../../ui/CategoryIcon.tsx';
 import { categoryStyle } from '../../ui/categoryStyle.ts';
@@ -42,6 +43,10 @@ export interface CategoryDetailScreenProps {
   onSeeAll: (ledgerId: Id, period: PeriodKey, categoryId: Id) => void;
   breakdownMode: BreakdownMode;
   onBreakdownMode: (mode: BreakdownMode) => void;
+  /** On the Subscriptions page: adds a subscription to this ledger. */
+  onAddSubscription: (ledgerId: Id) => void;
+  /** On the Subscriptions page: opens one of its subscriptions. */
+  onOpenPayment: (recurringId: Id) => void;
 }
 
 /** How many of the period's expenses the page lists; Transactions has the rest. */
@@ -67,6 +72,8 @@ export function CategoryDetailScreen({
   onSeeAll,
   breakdownMode,
   onBreakdownMode,
+  onAddSubscription,
+  onOpenPayment,
 }: CategoryDetailScreenProps) {
   const db = getDatabase();
   const [picked, setPicked] = useState<{ context: string; id: string } | null>(null);
@@ -133,6 +140,19 @@ export function CategoryDetailScreen({
       : { initials: true },
   );
   const recurringById = new Map(recurring.map((r) => [r.id, r]));
+  // The built-in Subscriptions page lists its subscriptions instead of a breakdown.
+  const forSubscriptions = isSubscriptions(category);
+  const subscriptions = forSubscriptions
+    ? recurring
+        .filter((r) => r.deletedAt === null && r.ledgerCategoryId === ledgerCategoryId && recurringStatus(r, today) !== 'ended')
+        .map((r) => {
+          const paidHere = inPeriod.filter((e) => e.recurringId === r.id).map((e) => e.date).sort().at(-1);
+          const due = isCurrent && !r.paused ? dueDates(r, range.last).filter((d) => d > today) : [];
+          return { recurring: r, paidOn: paidHere ?? null, dueOn: due[0] ?? null, stillToCome: due.length * r.amount };
+        })
+        .sort((a, b) => a.recurring.name.localeCompare(b.recurring.name))
+    : [];
+  const stillToCome = sumPence(subscriptions.map((s) => s.stillToCome));
   const periodName = ledgerPeriod === 'month' ? range.label.split(' ')[0] : range.label;
 
   return (
@@ -176,7 +196,9 @@ export function CategoryDetailScreen({
         <section className={styles.card} aria-label={`Spent in ${range.label}`}>
           <div className={styles.summaryTop}>
             <p className={styles.label}>
-              {isCurrent ? `Spent this ${unit}` : `Spent in ${periodName}`}
+              {forSubscriptions
+                ? isCurrent ? `Paid this ${unit}` : `Paid in ${periodName}`
+                : isCurrent ? `Spent this ${unit}` : `Spent in ${periodName}`}
             </p>
             {state && (
               <span className={`${styles.pill} ${state.left < 0 ? styles.pillOver : styles.pillLeft}`}>
@@ -206,12 +228,54 @@ export function CategoryDetailScreen({
           <p className={styles.summaryFoot}>
             <span>{budget > 0 ? `Budget ${formatPence(budget)}` : 'No budget'}</span>
             <span>
-              {ledgerPeriod === 'month' ? 'Last month' : 'Last year'} {formatPence(spentBefore)}
+              {forSubscriptions && isCurrent
+                ? `Still to come ${formatPence(stillToCome)}`
+                : `${ledgerPeriod === 'month' ? 'Last month' : 'Last year'} ${formatPence(spentBefore)}`}
             </span>
           </p>
         </section>
 
-        <section className={styles.section} aria-labelledby="breakdown">
+        {forSubscriptions && (
+          <section className={styles.section} aria-labelledby="your-subscriptions">
+            <div className={styles.sectionHead}>
+              <h2 id="your-subscriptions" className={styles.sectionTitle}>Your subscriptions</h2>
+              <HapticButton className={styles.seeAll} aria-label="Add subscription" onClick={() => onAddSubscription(ledger.id)}>
+                <Icon name="plus" size={16} strokeWidth={2.5} />
+                Add
+              </HapticButton>
+            </div>
+            <div className={styles.card}>
+              {subscriptions.length === 0 ? (
+                <p className={styles.nothing}>No subscriptions running. Tap Add to set one up.</p>
+              ) : (
+                <ul className={styles.splitList}>
+                  {subscriptions.map(({ recurring: r, paidOn, dueOn }) => (
+                    <li key={r.id}>
+                      <HapticButton className={`${styles.splitRow} ${r.paused ? styles.pausedRow : ''}`} onClick={() => onOpenPayment(r.id)}>
+                        <span className={styles.splitText}>
+                          <span className={styles.splitName}>{r.name}</span>
+                          <span className={styles.splitCount}>
+                            {[r.note, r.paused ? 'Paused' : capitalise(describeDay(r.every, r.startDate))].filter(Boolean).join(' · ')}
+                          </span>
+                        </span>
+                        <span className={styles.splitAmounts}>
+                          <span className={styles.splitAmount}>{formatPence(r.amount)}</span>
+                          <span className={`${styles.splitCount} ${paidOn ? styles.paidState : ''}`}>
+                            {r.paused ? 'Paused' : paidOn ? `Paid ${formatShortDay(paidOn, today)}` : dueOn ? `Due ${formatShortDay(dueOn, today)}` : ''}
+                          </span>
+                        </span>
+                        <Icon name="chevron-right" size={16} strokeWidth={2.5} />
+                      </HapticButton>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <p className={styles.hint}>Only subscriptions go here. Tap one to edit, pause or end it.</p>
+          </section>
+        )}
+
+        {!forSubscriptions && <section className={styles.section} aria-labelledby="breakdown">
           <div className={styles.sectionHead}>
             <h2 id="breakdown" className={styles.sectionTitle}>Breakdown</h2>
             <div role="radiogroup" aria-label="Breakdown by" className={styles.modes}>
@@ -236,8 +300,11 @@ export function CategoryDetailScreen({
                   <li key={share.id}>
                     <HapticButton className={styles.splitRow} aria-pressed={pickedShare?.id === share.id}
                       onClick={() => setPicked(pickedShare?.id === share.id ? null : { context, id: share.id })}>
-                      <span className={styles.shareIcon} style={{ color: shareColour(share, index), background: `color-mix(in srgb, ${shareColour(share, index)} 10%, var(--card))` }}>
-                        <Icon name={share.kind === 'bill' ? 'receipt' : share.kind === 'subscription' ? 'repeat' : share.kind === 'other' ? 'list' : 'circle'} size={18} />
+                      {/* A solid square in the row's own colour, matching its slice of the bar above. */}
+                      <span className={styles.shareSquare} style={{ background: shareColour(share, index) }}>
+                        {(share.kind === 'bill' || share.kind === 'subscription') && (
+                          <Icon name={share.kind === 'bill' ? 'receipt' : 'repeat'} size={14} strokeWidth={2.5} />
+                        )}
                       </span>
                       <span className={styles.splitText}>
                         <span className={styles.splitName}>{share.name}</span>
@@ -256,7 +323,7 @@ export function CategoryDetailScreen({
           <p className={styles.hint}>{breakdownMode === 'items'
             ? 'Subcategories and each bill or subscription, biggest first. Tap one to see its expenses below.'
             : 'Bills and subscriptions are what their payments added this period; everything else is Other spending.'}</p>
-        </section>
+        </section>}
 
         <section className={styles.section} aria-labelledby="by-month">
           <h2 id="by-month" className={styles.sectionTitle}>
@@ -297,6 +364,7 @@ export function CategoryDetailScreen({
                   ...describeExpense(expense, {
                     category: category.name,
                     subcategory: allSubcategories.find((s) => s.id === expense.subcategoryId)?.name ?? null,
+                    payment: expense.recurringId === null ? null : (recurringById.get(expense.recurringId)?.name ?? null),
                     repeats: expense.recurringId === null ? null : (recurringById.get(expense.recurringId)?.every ?? 'month'),
                     withoutCategory: true,
                   }),
@@ -377,3 +445,5 @@ function MonthChart({ bars, shownMonth, today }: MonthChartProps) {
     />
   );
 }
+
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

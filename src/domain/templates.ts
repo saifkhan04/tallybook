@@ -28,12 +28,6 @@ export const STARTER_CATEGORIES: readonly CategoryTemplate[] = [
     subcategories: ['Rent', 'Council tax', 'Energy', 'Water', 'Internet', 'Phone'],
   },
   {
-    name: 'Subscriptions',
-    icon: 'repeat',
-    colour: 'violet',
-    subcategories: [],
-  },
-  {
     name: 'Dining',
     icon: 'wine',
     colour: 'teal',
@@ -120,7 +114,7 @@ export const LEDGER_TEMPLATES: readonly LedgerTemplate[] = [
     icon: 'wallet',
     colour: 'indigo',
     period: 'month',
-    categories: ['Utilities', 'Subscriptions', 'Dining', 'Food on the go', 'Groceries', 'Transport', 'Entertainment'],
+    categories: ['Utilities', 'Dining', 'Food on the go', 'Groceries', 'Transport', 'Entertainment'],
   },
   {
     key: 'life',
@@ -128,7 +122,7 @@ export const LEDGER_TEMPLATES: readonly LedgerTemplate[] = [
     icon: 'heart',
     colour: 'violet',
     period: 'year',
-    categories: ['Gifts', 'Self care', 'Charity', 'Subscriptions'],
+    categories: ['Gifts', 'Self care', 'Charity'],
   },
   {
     key: 'shopping',

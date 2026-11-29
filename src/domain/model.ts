@@ -47,7 +47,20 @@ export interface Category extends SyncFields {
   colour: CategoryColour;
   sortOrder: number;
   archived: boolean;
+  /**
+   * Set on the one built-in Subscriptions category. It isn't in the category
+   * list and can't be edited or picked for an expense or bill: subscriptions
+   * go there by themselves, and it's placed in a ledger with its first one.
+   */
+  builtIn?: 'subscriptions';
 }
+
+/** The built-in Subscriptions category's fixed look. */
+export const SUBSCRIPTIONS_CATEGORY = { name: 'Subscriptions', icon: 'repeat', colour: 'violet' } as const;
+
+/** True for the built-in Subscriptions category. */
+export const isSubscriptions = (category: Pick<Category, 'builtIn'> | undefined | null): boolean =>
+  category?.builtIn === 'subscriptions';
 
 export interface Subcategory extends SyncFields {
   id: Id;

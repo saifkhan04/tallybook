@@ -99,6 +99,7 @@ describe('validateRecurring', () => {
     ledgerCategoryId: 'lc-1',
     amount: 2000,
     name: 'ChatGPT',
+    note: null,
     kind: 'subscription',
     every: 'month',
     startDate: '2026-11-28',
@@ -114,6 +115,7 @@ describe('validateRecurring', () => {
     expect(validateRecurring({ ...valid, amount: 0 })).toEqual(['amount-missing']);
     expect(validateRecurring({ ...valid, endDate: '2026-11-27' })).toEqual(['end-before-start']);
     expect(validateRecurring({ ...valid, startDate: '2026-02-30' })).toContain('date-invalid');
+    expect(validateRecurring({ ...valid, note: 'x'.repeat(201) })).toContain('note-too-long');
   });
 });
 
@@ -220,6 +222,7 @@ describe('every 3 or 6 months', () => {
       ledgerCategoryId: 'lc-1',
       amount: 2000,
       name: ' ',
+      note: null,
       kind: 'bill',
       every: '6-months',
       startDate: '2026-11-28',
