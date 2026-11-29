@@ -109,9 +109,9 @@ export function SettingsScreen({
         </div>
       </section>
 
-      <section aria-labelledby="settings-budgets">
-        <h2 id="settings-budgets" className={styles.groupTitle}>
-          Budgets
+      <section aria-labelledby="settings-plan">
+        <h2 id="settings-plan" className={styles.groupTitle}>
+          Plan
         </h2>
         <div className={styles.group}>
           <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpenBudgets}>
