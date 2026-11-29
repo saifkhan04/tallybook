@@ -105,10 +105,45 @@
 }
 
 .rowAmount {
-  flex: none;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* A small ring like Home's: how much of the total is spent, with the percentage inside. */
+.ring {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--spent-angle), var(--control) 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.ring > span {
+  position: relative;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.over {
+  background: conic-gradient(var(--danger) var(--spent-angle), var(--control) 0);
+}
+
+.over > span {
+  color: var(--danger-text);
 }
 
 .none {

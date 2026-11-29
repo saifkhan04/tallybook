@@ -12,7 +12,9 @@ import {
 import type { IsoDate } from '../domain/dates.ts';
 import type { Id, Ledger } from '../domain/model.ts';
 import type { Pence } from '../domain/money.ts';
+import { periodOfKey } from '../domain/period.ts';
 import type { TallyDatabase } from './db.ts';
+import { listExpensesBetween } from './expenses.ts';
 import { newId } from './ids.ts';
 import { live, syncFields } from './rows.ts';
 
@@ -169,6 +171,8 @@ export interface LedgerBudgetSummary {
   ledger: Ledger;
   /** The total in force this period (0 with none). */
   total: LedgerTotal;
+  /** What's been spent in the ledger this period. */
+  spent: Pence;
   /** The ledger's categories, and how many of them have their own budget this period. */
   categoryCount: number;
   withBudget: number;
@@ -181,19 +185,22 @@ export async function listBudgetSummaries(db: TallyDatabase, today: IsoDate): Pr
   const ledgers = (await db.ledgers.orderBy('sortOrder').toArray()).filter((l) => live(l) && !l.archived);
   return Promise.all(
     ledgers.map(async (ledger) => {
-      const [placements, categories, budgets, totals] = await Promise.all([
+      const key = periodKey(ledger.period, today);
+      const { first, last } = periodOfKey(ledger.period, key);
+      const [placements, categories, budgets, totals, expenses] = await Promise.all([
         db.ledgerCategories.where('ledgerId').equals(ledger.id).toArray(),
         db.categories.toArray(),
         listLedgerBudgets(db, ledger.id),
         listLedgerTotals(db, ledger.id),
+        listExpensesBetween(db, ledger.id, first, last),
       ]);
       const shown = new Set(categories.filter((c) => live(c) && !c.archived).map((c) => c.id));
       const ids = placements.filter((lc) => live(lc) && !lc.archived && shown.has(lc.categoryId)).map((lc) => lc.id);
-      const key = periodKey(ledger.period, today);
       const later = totals.filter((t) => t.startsFrom > key).sort((a, b) => a.startsFrom.localeCompare(b.startsFrom))[0];
       return {
         ledger,
         total: ledgerTotal(totals, budgets, ledger.id, ids, key),
+        spent: expenses.reduce((sum, e) => sum + e.amount, 0),
         categoryCount: ids.length,
         withBudget: ids.filter((id) => budgetInForce(budgets, id, key) > 0).length,
         nextChange: later ? { startsFrom: later.startsFrom, total: ledgerTotal(totals, budgets, ledger.id, ids, later.startsFrom) } : null,

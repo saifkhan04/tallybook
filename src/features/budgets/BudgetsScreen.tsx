@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import type { CSSProperties } from 'react';
 import { listBudgetSummaries, type LedgerBudgetSummary } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { formatMonth, type IsoDate } from '../../domain/dates.ts';
@@ -51,25 +52,39 @@ export function BudgetsScreen({ today, onBack, onOpen }: BudgetsScreenProps) {
 }
 
 function Row({ summary, onOpen }: { summary: LedgerBudgetSummary; onOpen: () => void }) {
-  const { ledger, total, categoryCount, withBudget, nextChange } = summary;
+  const { ledger, total, spent, categoryCount, withBudget, nextChange } = summary;
   const unit = ledger.period === 'month' ? 'a month' : 'a year';
-  const amount = total.amount > 0 ? `${shortPounds(total.amount)} ${unit}` : 'No total yet';
+  const hasTotal = total.amount > 0;
+  const percent = hasTotal ? Math.round((spent / total.amount) * 100) : 0;
+  const over = hasTotal && spent > total.amount;
+  const amount = hasTotal ? `${shortPounds(spent)} of ${shortPounds(total.amount)} ${unit}` : 'No total yet';
   const categories =
     withBudget === 0 ? 'No category budgets' : `${withBudget} of ${categoryCount} categories have a budget`;
   const when = (key: string) => (ledger.period === 'month' ? formatMonth(key).split(' ')[0]!.slice(0, 3) : key);
   const planned = nextChange
     ? `${nextChange.total.amount > 0 ? shortPounds(nextChange.total.amount) : 'No total'} from ${when(nextChange.startsFrom)}`
     : null;
-  const detail = [total.auto && total.amount > 0 ? 'Adds up its categories' : null, categories, planned].filter(Boolean).join(' · ');
+  const detail = [total.auto && hasTotal ? 'Adds up its categories' : null, categories, planned].filter(Boolean).join(' · ');
+  const ringStyle = { '--spent-angle': `${Math.min(percent, 100) * 3.6}deg` } as CSSProperties;
 
   return (
-    <HapticButton wrapClassName={styles.rowWrap} className={styles.row} aria-label={`${ledger.name}: ${amount}. ${detail}`} onClick={onOpen}>
+    <HapticButton
+      wrapClassName={styles.rowWrap}
+      className={styles.row}
+      aria-label={`${ledger.name}: ${amount}${hasTotal ? `, ${percent}% spent` : ''}. ${detail}`}
+      onClick={onOpen}
+    >
       <CategoryIcon icon={ledger.icon} colour={ledger.colour} />
       <span className={styles.rowText}>
         <span className={styles.rowName}>{ledger.name}</span>
+        <span className={`${styles.rowAmount} ${hasTotal ? '' : styles.none}`}>{amount}</span>
         <span className={styles.rowDetail}>{detail}</span>
       </span>
-      <span className={`${styles.rowAmount} ${total.amount > 0 ? '' : styles.none}`}>{amount}</span>
+      {hasTotal && (
+        <span className={`${styles.ring} ${over ? styles.over : ''}`} style={ringStyle} aria-hidden="true">
+          <span>{percent}%</span>
+        </span>
+      )}
       <span className={styles.chevron}>
         <Icon name="chevron-right" size={16} strokeWidth={2.5} />
       </span>

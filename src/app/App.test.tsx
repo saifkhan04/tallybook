@@ -1324,5 +1324,5 @@ it('lists every ledger in Settings › Budgets and opens the chosen ledger’s b
     fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(await list.findByRole('button', { name: /^Life: £3,000 a year/ })).toBeTruthy();
+  expect(await list.findByRole('button', { name: /^Life: £0 of £3,000 a year, 0% spent/ })).toBeTruthy();
 });

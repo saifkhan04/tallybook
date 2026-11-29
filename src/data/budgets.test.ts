@@ -94,6 +94,7 @@ describe('ledger totals', () => {
     expect(summaries.map((s) => s.ledger.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
     expect(summaries[0]).toMatchObject({
       total: { amount: 250000, auto: false },
+      spent: 0,
       categoryCount: 6,
       withBudget: 2,
       nextChange: { startsFrom: '2026-12', total: { amount: 140000, auto: true } },
