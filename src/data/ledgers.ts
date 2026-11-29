@@ -34,8 +34,16 @@ export async function listLedgersWithRepeating(db: TallyDatabase): Promise<Ledge
   return ledgers.filter((l) => withRepeating.has(l.id));
 }
 
-/** A ledger with its categories and their subcategories, or undefined if it doesn't exist. */
-export async function getLedgerView(db: TallyDatabase, ledgerId: Id): Promise<LedgerView | undefined> {
+/**
+ * A ledger with its categories and their subcategories, or undefined if it
+ * doesn't exist. Archived categories are left out unless `includeArchived` is
+ * set, for screens that show past periods, where they can still have spending.
+ */
+export async function getLedgerView(
+  db: TallyDatabase,
+  ledgerId: Id,
+  options: { includeArchived?: boolean } = {},
+): Promise<LedgerView | undefined> {
   const ledger = await db.ledgers.get(ledgerId);
   if (!ledger || !live(ledger)) return undefined;
 
@@ -52,7 +60,7 @@ export async function getLedgerView(db: TallyDatabase, ledgerId: Id): Promise<Le
     ledger,
     categories: ledgerCategories.flatMap((ledgerCategory) => {
       const category = categories.get(ledgerCategory.categoryId);
-      if (!category || !live(category) || category.archived) return [];
+      if (!category || !live(category) || (category.archived && !options.includeArchived)) return [];
       return [{ ledgerCategory, category, subcategories: subcategories.filter((s) => s.categoryId === category.id) }];
     }),
   };

@@ -686,3 +686,96 @@ it('adds a recurring payment from Recurring payments, offering only bills and su
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await db.recurring.count()).toBe(1);
 });
+
+it('edits the shared categories from Settings: rename, subcategories with Undo, archive, and a new one', async () => {
+  const db = getDatabase();
+  render(<App />);
+  expect(await screen.findByRole('list', { name: 'Categories' })).toBeTruthy();
+  const [everyday] = await db.ledgers.orderBy('sortOrder').toArray();
+  const dining = (await db.ledgerCategories.where('ledgerId').equals(everyday!.id).toArray()).find((lc) => lc.sortOrder === 2)!;
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  await act(async () => {
+    await db.expenses.add({
+      id: 'd1',
+      ledgerCategoryId: dining.id,
+      subcategoryId: null,
+      amount: 1200,
+      date,
+      note: null,
+      recurringId: null,
+      ownerId: null,
+      updatedAt: now.toISOString(),
+      deletedAt: null,
+    });
+  });
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Categories/ }));
+  expect(await screen.findByRole('heading', { name: 'Categories', level: 1 })).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: /^Dining/ }));
+
+  // Rename: saved when the field is left.
+  const name = (await screen.findByLabelText('Name')) as HTMLInputElement;
+  await waitFor(() => expect(name.value).toBe('Dining'));
+  fireEvent.change(name, { target: { value: 'Eating out' } });
+  await act(async () => {
+    fireEvent.blur(name);
+  });
+  await waitFor(async () => expect((await db.categories.toArray()).some((c) => c.name === 'Eating out')).toBe(true));
+
+  // Add a subcategory, then remove one and bring it back with Undo.
+  fireEvent.change(screen.getByLabelText('New subcategory'), { target: { value: 'Brunch spots' } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  });
+  expect(await screen.findByLabelText('Name of Brunch spots')).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Cafés' }));
+  });
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Cafés removed'));
+  await waitFor(() => expect(screen.queryByLabelText('Name of Cafés')).toBeNull());
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+  });
+  expect(await screen.findByLabelText('Name of Cafés')).toBeTruthy();
+
+  // With spending, Delete is there but greyed out.
+  expect((screen.getByRole('button', { name: 'Delete Eating out' }) as HTMLButtonElement).disabled).toBe(true);
+
+  // Archive: back to the list, under Archived, with Undo.
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Eating out' }));
+  });
+  expect(await screen.findByRole('heading', { name: 'Archived' })).toBeTruthy();
+  expect(within(screen.getByRole('region', { name: 'Archived' })).getByText('Eating out')).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Eating out archived'));
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Archived' })).toBeNull());
+
+  // A new category opens its editor, ready for subcategories.
+  fireEvent.click(screen.getByRole('button', { name: 'New category' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'New category' }));
+  fireEvent.change(sheet.getByLabelText('Name'), { target: { value: 'Pets' } });
+  expect((await sheet.findByRole('button', { name: /Everyday/ })).getAttribute('aria-pressed')).toBe('true');
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: 'Add category' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Pets'));
+  // It went into the ledger on home, chosen to start with.
+  expect(await screen.findByText('Everyday', { selector: 'span' })).toBeTruthy();
+  expect(window.location.pathname).toMatch(/^\/settings\/categories\/.+/);
+
+  // Never used, so it can be deleted, with Undo; Dining (with spending) offered only Archive.
+  await act(async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Pets' }));
+  });
+  await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Pets deleted'));
+  await waitFor(() => expect(screen.queryByText('Pets')).toBeNull());
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }));
+  });
+  expect(await screen.findByText('Pets')).toBeTruthy();
+});

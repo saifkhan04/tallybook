@@ -11,9 +11,13 @@ import { ReportsScreen, type ReportsChoice } from '../features/reports/ReportsSc
 import { RECURRING_SHEET_TITLE_ID, RecurringSheet } from '../features/recurring/RecurringSheet.tsx';
 import { RecurringScreen } from '../features/recurring/RecurringScreen.tsx';
 import { SettingsScreen } from '../features/settings/SettingsScreen.tsx';
+import { CategoriesScreen } from '../features/categories/CategoriesScreen.tsx';
+import { CategoryEditScreen } from '../features/categories/CategoryEditScreen.tsx';
+import { NEW_CATEGORY_TITLE_ID, NewCategorySheet } from '../features/categories/NewCategorySheet.tsx';
 import { getDatabase, requestPersistentStorage } from '../data/db.ts';
 import { listLedgers } from '../data/ledgers.ts';
 import { deleteExpense, restoreExpense } from '../data/expenses.ts';
+import { restoreCategory, undoDeleteCategory } from '../data/categories.ts';
 import { catchUpRecurring, deleteRecurring, restoreRecurring, setRecurringEndDate } from '../data/recurring.ts';
 import type { IsoDate } from '../domain/dates.ts';
 import type { Expense, Id } from '../domain/model.ts';
@@ -67,6 +71,8 @@ export default function App() {
   const [recurringSheet, setRecurringSheet] = useState<{ open: boolean; id: Id | null }>({ open: false, id: null });
   const [switching, setSwitching] = useState(false);
   const [budgeting, setBudgeting] = useState(false);
+  // The New category sheet; its key starts each opening afresh.
+  const [newCategory, setNewCategory] = useState({ open: false, key: 0 });
   const [undoMessage, setUndoMessage] = useState<UndoMessage | null>(null);
   const hideToast = useCallback(() => setUndoMessage(null), []);
   const openQuickAdd = (
@@ -87,6 +93,8 @@ export default function App() {
       .then(() => onDeleted(expense))
       .catch((error: unknown) => console.error('Could not delete', error));
   };
+  const showUndo = (message: string, undo: () => Promise<void>) =>
+    setUndoMessage({ id: `${message}/${Date.now()}`, message, undo });
   const onDeleted = (expense: Expense) =>
     setUndoMessage({
       id: `deleted/${expense.id}/${Date.now()}`,
@@ -173,6 +181,30 @@ export default function App() {
           today={today}
           onOpenBackup={() => navigate(paths.backup)}
           onOpenRecurring={() => navigate(paths.recurring)}
+          onOpenCategories={() => navigate(paths.categories)}
+        />
+      )}
+      {screen.name === 'categories' && (
+        <CategoriesScreen
+          onBack={() => navigate(paths.settings)}
+          onNew={() => setNewCategory((current) => ({ open: true, key: current.key + 1 }))}
+          onOpen={(categoryId) => navigate(paths.categoryEdit(categoryId))}
+        />
+      )}
+      {screen.name === 'categoryEdit' && (
+        <CategoryEditScreen
+          categoryId={screen.categoryId}
+          today={today}
+          onBack={() => navigate(paths.categories)}
+          onUndoable={showUndo}
+          onArchived={(categoryId, name) => {
+            navigate(paths.categories);
+            showUndo(`${name} archived`, () => restoreCategory(db, categoryId, new Date()));
+          }}
+          onDeleted={(categoryId, name, stamp) => {
+            navigate(paths.categories);
+            showUndo(`${name} deleted`, () => undoDeleteCategory(db, categoryId, stamp, new Date()));
+          }}
         />
       )}
       {screen.name === 'recurring' && (
@@ -247,6 +279,21 @@ export default function App() {
             }
           />
         )}
+      </Sheet>
+      <Sheet
+        open={newCategory.open}
+        onClose={() => setNewCategory((current) => ({ ...current, open: false }))}
+        labelledBy={NEW_CATEGORY_TITLE_ID}
+      >
+        <NewCategorySheet
+          key={newCategory.key}
+          ledgerId={ledgerId}
+          onClose={() => setNewCategory((current) => ({ ...current, open: false }))}
+          onCreated={(categoryId) => {
+            setNewCategory((current) => ({ ...current, open: false }));
+            navigate(paths.categoryEdit(categoryId));
+          }}
+        />
       </Sheet>
       <Sheet open={budgeting} onClose={() => setBudgeting(false)} labelledBy={BUDGET_SHEET_TITLE_ID}>
         <BudgetSheet ledgerId={ledgerId} today={today} onClose={() => setBudgeting(false)} />
