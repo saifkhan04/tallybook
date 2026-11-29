@@ -16,6 +16,7 @@ import { CategoryEditScreen } from '../features/categories/CategoryEditScreen.ts
 import { NEW_CATEGORY_TITLE_ID, NewCategorySheet } from '../features/categories/NewCategorySheet.tsx';
 import { LedgerEditScreen } from '../features/ledgers/LedgerEditScreen.tsx';
 import { LedgersScreen } from '../features/ledgers/LedgersScreen.tsx';
+import { NEW_LEDGER_TITLE_ID, NewLedgerSheet } from '../features/ledgers/NewLedgerSheet.tsx';
 import { getDatabase, requestPersistentStorage } from '../data/db.ts';
 import { listLedgers } from '../data/ledgers.ts';
 import { deleteExpense, restoreExpense } from '../data/expenses.ts';
@@ -83,6 +84,9 @@ export default function App() {
   });
   const openNewCategory = (forLedgerId: Id | null) =>
     setNewCategory((current) => ({ open: true, key: current.key + 1, ledgerId: forLedgerId }));
+  // The New ledger sheet; its key starts each opening afresh.
+  const [newLedger, setNewLedger] = useState({ open: false, key: 0 });
+  const closeNewLedger = () => setNewLedger((current) => ({ ...current, open: false }));
   const [undoMessage, setUndoMessage] = useState<UndoMessage | null>(null);
   const hideToast = useCallback(() => setUndoMessage(null), []);
   const openQuickAdd = (
@@ -200,6 +204,7 @@ export default function App() {
           today={today}
           onBack={() => navigate(paths.settings)}
           onOpen={(id) => navigate(paths.ledgerEdit(id))}
+          onNew={() => setNewLedger((current) => ({ open: true, key: current.key + 1 }))}
         />
       )}
       {screen.name === 'ledgerEdit' && (
@@ -328,6 +333,18 @@ export default function App() {
             setNewCategory((current) => ({ ...current, open: false }));
             // From a ledger's editor, stay there: the new category is already in its list.
             if (newCategory.ledgerId === null) navigate(paths.categoryEdit(categoryId));
+          }}
+        />
+      </Sheet>
+      <Sheet open={newLedger.open} onClose={closeNewLedger} labelledBy={NEW_LEDGER_TITLE_ID}>
+        <NewLedgerSheet
+          key={newLedger.key}
+          onClose={closeNewLedger}
+          onCreated={(id) => {
+            closeNewLedger();
+            // Its empty home, where the No budget yet card offers Set budget.
+            navigate(paths.home);
+            setChosenLedgerId(id);
           }}
         />
       </Sheet>
