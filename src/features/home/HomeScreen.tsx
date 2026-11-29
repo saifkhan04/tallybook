@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { listLedgerBudgets } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { hideBudgetPrompt, isBudgetPromptHidden } from '../../data/deviceSettings.ts';
@@ -122,8 +122,7 @@ export function HomeScreen({
   };
 
   return (
-    // A new key when the ledger or period changes replays a short fade-in.
-    <main key={`${shownLedgerId}/${key}`} className={styles.home}>
+    <main className={styles.home}>
       <header className={styles.header}>
         <div className={styles.titles}>
           <h1 className={styles.title}>
@@ -173,79 +172,82 @@ export function HomeScreen({
         </div>
       </header>
 
-      {budget > 0 && (
-        <BudgetCard
-          progress={progress(ledgerPeriod, key, budget, total, today)}
-          periodName={period.label}
-        />
-      )}
-
-      {showPrompt && (
-        <NoBudgetCard
-          spent={total}
-          count={count}
-          onSetBudget={onSetBudget}
-          onNotNow={() => {
-            hideBudgetPrompt(shownLedgerId);
-            setPromptHidden((hidden) => new Set(hidden).add(shownLedgerId));
-          }}
-        />
-      )}
-
-      {budget === 0 && !showPrompt && (
-        <section className={styles.hero} aria-label={`Spent in ${period.label}`}>
-          <p className={styles.heroLabel}>Spent in {spentIn}</p>
-          <p className={styles.heroAmount}>{formatPence(total)}</p>
-          <div className={styles.spendingFoot}>
-            <p className={styles.heroNote}>{count === 1 ? '1 expense' : `${count} expenses`}</p>
-          </div>
-        </section>
-      )}
-
-      <div className={styles.categoryHead}>
-        <h2 className={styles.categoryTitle}>Categories</h2>
-        {tiles.length > 1 && (
-          <HapticButton className={styles.setBudget} onClick={() => {
-            setEditingLedger(editingLedger === shownLedgerId ? null : shownLedgerId);
-            setReorderError(null);
-          }}>
-            {editingLedger !== shownLedgerId && <Icon name="pencil" size={15} />}
-            {editingLedger === shownLedgerId ? 'Done' : 'Edit layout'}
-          </HapticButton>
+      {/* Only what's below the header is rebuilt for another ledger or period, at once: the header stays still. */}
+      <Fragment key={`${shownLedgerId}/${key}`}>
+        {budget > 0 && (
+          <BudgetCard
+            progress={progress(ledgerPeriod, key, budget, total, today)}
+            periodName={period.label}
+          />
         )}
-      </div>
-      {reorderError && <p className={styles.error} role="alert">{reorderError}</p>}
-      <CategoryTiles
-        key={shownLedgerId}
-        categories={tiles}
-        editing={editingLedger === shownLedgerId}
-        onReorder={async (ids) => {
-          setReorderError(null);
-          // Keep categories absent in this period in their own slots too.
-          const visible = new Set(ids);
-          let index = 0;
-          const order = view.categories.map((c) => visible.has(c.ledgerCategory.id) ? ids[index++]! : c.ledgerCategory.id);
-          try {
-            await reorderLedgerCategories(db, order, new Date());
-          } catch (error) {
-            setReorderError('Could not save the order. Please try again.');
-            throw error;
-          }
-        }}
-        budgets={byCategory}
-        spent={spent}
-        onOpen={(ledgerCategoryId) => onOpenCategory(ledgerCategoryId, key)}
-      />
 
-      {expenses.length === 0 && (
-        <section className={styles.empty}>
-          <p className={styles.emptyTitle}>
-            {isCurrent ? `No expenses yet ${period.relative}` : `No expenses in ${period.label}`}
-          </p>
-          {isCurrent && <p className={styles.emptyHint}>Tap + to add your first one.</p>}
-        </section>
-      )}
+        {showPrompt && (
+          <NoBudgetCard
+            spent={total}
+            count={count}
+            onSetBudget={onSetBudget}
+            onNotNow={() => {
+              hideBudgetPrompt(shownLedgerId);
+              setPromptHidden((hidden) => new Set(hidden).add(shownLedgerId));
+            }}
+          />
+        )}
 
+        {budget === 0 && !showPrompt && (
+          <section className={styles.hero} aria-label={`Spent in ${period.label}`}>
+            <p className={styles.heroLabel}>Spent in {spentIn}</p>
+            <p className={styles.heroAmount}>{formatPence(total)}</p>
+            <div className={styles.spendingFoot}>
+              <p className={styles.heroNote}>{count === 1 ? '1 expense' : `${count} expenses`}</p>
+            </div>
+          </section>
+        )}
+
+        <div className={styles.categoryHead}>
+          <h2 className={styles.categoryTitle}>Categories</h2>
+          {tiles.length > 1 && (
+            <HapticButton className={styles.setBudget} onClick={() => {
+              setEditingLedger(editingLedger === shownLedgerId ? null : shownLedgerId);
+              setReorderError(null);
+            }}>
+              {editingLedger !== shownLedgerId && <Icon name="pencil" size={15} />}
+              {editingLedger === shownLedgerId ? 'Done' : 'Edit layout'}
+            </HapticButton>
+          )}
+        </div>
+        {reorderError && <p className={styles.error} role="alert">{reorderError}</p>}
+        <CategoryTiles
+          key={shownLedgerId}
+          categories={tiles}
+          editing={editingLedger === shownLedgerId}
+          onReorder={async (ids) => {
+            setReorderError(null);
+            // Keep categories absent in this period in their own slots too.
+            const visible = new Set(ids);
+            let index = 0;
+            const order = view.categories.map((c) => visible.has(c.ledgerCategory.id) ? ids[index++]! : c.ledgerCategory.id);
+            try {
+              await reorderLedgerCategories(db, order, new Date());
+            } catch (error) {
+              setReorderError('Could not save the order. Please try again.');
+              throw error;
+            }
+          }}
+          budgets={byCategory}
+          spent={spent}
+          onOpen={(ledgerCategoryId) => onOpenCategory(ledgerCategoryId, key)}
+        />
+
+        {expenses.length === 0 && (
+          <section className={styles.empty}>
+            <p className={styles.emptyTitle}>
+              {isCurrent ? `No expenses yet ${period.relative}` : `No expenses in ${period.label}`}
+            </p>
+            {isCurrent && <p className={styles.emptyHint}>Tap + to add your first one.</p>}
+          </section>
+        )}
+
+      </Fragment>
     </main>
   );
 }

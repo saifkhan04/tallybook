@@ -15,6 +15,10 @@ async function loadHapticButton() {
   return (await import('./HapticButton.tsx')).HapticButton;
 }
 
+async function loadHapticSwitch() {
+  return (await import('./HapticButton.tsx')).HapticSwitch;
+}
+
 describe('HapticButton on iPhone', () => {
   it('puts a label over the button, linked to its own hidden native switch', async () => {
     setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X)');
@@ -49,6 +53,36 @@ describe('HapticButton on iPhone', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('shares one switch between buttons given its id, so long lists add no switch per row', async () => {
+    setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X)');
+    const HapticButton = await loadHapticButton();
+    const HapticSwitch = await loadHapticSwitch();
+    const onFirst = vi.fn();
+    const onSecond = vi.fn();
+    const { container } = render(
+      <>
+        <HapticSwitch id="shared" />
+        <HapticButton onClick={onFirst} switchId="shared">
+          First
+        </HapticButton>
+        <HapticButton onClick={onSecond} switchId="shared">
+          Second
+        </HapticButton>
+      </>,
+    );
+
+    const inputs = container.querySelectorAll('input');
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]!.hasAttribute('switch')).toBe(true);
+    const labels = [...container.querySelectorAll('label')];
+    expect(labels.map((label) => label.htmlFor)).toEqual(['shared', 'shared']);
+
+    fireEvent.click(labels[1]!);
+    expect(onSecond).toHaveBeenCalledOnce();
+    expect(onFirst).not.toHaveBeenCalled();
+    expect(inputs[0]!.checked).toBe(true);
+  });
+
   it('has no overlay when disabled, so taps reach the disabled button', async () => {
     setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X)');
     const HapticButton = await loadHapticButton();
@@ -58,6 +92,13 @@ describe('HapticButton on iPhone', () => {
       </HapticButton>,
     );
     expect(container.querySelector('label')).toBeNull();
+  });
+
+  it('renders no shared switch', async () => {
+    setUserAgent('Mozilla/5.0 (Linux; Android 15)');
+    const HapticSwitch = await loadHapticSwitch();
+    const { container } = render(<HapticSwitch id="shared" />);
+    expect(container.querySelector('input')).toBeNull();
   });
 });
 
@@ -74,5 +115,12 @@ describe('HapticButton elsewhere', () => {
     expect(vibrate).toHaveBeenCalledWith(10);
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(container.querySelector('label')).toBeNull();
+  });
+
+  it('renders no shared switch', async () => {
+    setUserAgent('Mozilla/5.0 (Linux; Android 15)');
+    const HapticSwitch = await loadHapticSwitch();
+    const { container } = render(<HapticSwitch id="shared" />);
+    expect(container.querySelector('input')).toBeNull();
   });
 });

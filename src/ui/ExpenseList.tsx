@@ -1,7 +1,8 @@
+import { useId } from 'react';
 import type { CategoryColour } from '../domain/model.ts';
 import { CategoryIcon } from './CategoryIcon.tsx';
 import styles from './ExpenseList.module.css';
-import { HapticButton } from './HapticButton.tsx';
+import { HapticButton, HapticSwitch } from './HapticButton.tsx';
 import { SwipeRow } from './SwipeRow.tsx';
 
 /** One expense as a list shows it. */
@@ -38,8 +39,11 @@ export interface ExpenseListProps {
  * shows Edit and Delete.
  */
 export function ExpenseList({ sections, onOpen, onDelete }: ExpenseListProps) {
+  // Every row plays its haptic through this one switch: a switch per row slows Safari down on long lists.
+  const switchId = useId();
   return (
     <>
+      <HapticSwitch id={switchId} />
       {sections.map((section) => (
         <section key={section.key} className={styles.day} aria-labelledby={`day-${section.key}`}>
           <h2 id={`day-${section.key}`} className={styles.dayHeader}>
@@ -55,7 +59,12 @@ export function ExpenseList({ sections, onOpen, onDelete }: ExpenseListProps) {
                     { label: 'Delete', icon: 'trash', tone: 'danger', onAction: () => onDelete(row.id) },
                   ]}
                 >
-                  <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={() => onOpen(row.id)}>
+                  <HapticButton
+                    wrapClassName={styles.rowWrap}
+                    className={styles.row}
+                    switchId={switchId}
+                    onClick={() => onOpen(row.id)}
+                  >
                     <CategoryIcon icon={row.icon} colour={row.colour} repeats={row.repeats} />
                     <span className={styles.rowText}>
                       <span className={styles.rowTitle}>{row.title}</span>

@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Fragment } from 'react';
 import { listLedgerBudgets } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { firstCategoryExpenseDate, listCategoryExpenses } from '../../data/expenses.ts';
@@ -126,7 +127,7 @@ export function CategoryDetailScreen({
   const periodName = ledgerPeriod === 'month' ? range.label.split(' ')[0] : range.label;
 
   return (
-    <main key={`${ledgerCategoryId}/${key}`} className={styles.screen} style={categoryStyle(category.colour)}>
+    <main key={ledgerCategoryId} className={styles.screen} style={categoryStyle(category.colour)}>
       <BackButton label={backLabel ?? ledger.name} onBack={onBack} />
 
       <header className={styles.header}>
@@ -161,144 +162,147 @@ export function CategoryDetailScreen({
         </div>
       </header>
 
-      <section className={styles.card} aria-label={`Spent in ${range.label}`}>
-        <div className={styles.summaryTop}>
-          <p className={styles.label}>
-            {isCurrent ? `Spent this ${unit}` : `Spent in ${periodName}`}
-          </p>
-          {state && (
-            <span className={`${styles.pill} ${state.left < 0 ? styles.pillOver : styles.pillLeft}`}>
-              <Icon name={state.left < 0 ? 'alert' : 'check'} size={13} strokeWidth={2.75} />
-              {state.left < 0 ? `${formatPence(-state.left)} over` : `${formatPence(state.left)} left`}
-            </span>
-          )}
-        </div>
-        <p className={styles.amount}>{formatPence(spent)}</p>
-        {state && (
-          <div
-            className={styles.bar}
-            role="img"
-            aria-label={`${Math.round(state.spentShare * 100)}% of the ${formatPence(budget)} budget spent${
-              isCurrent ? `, ${Math.round(state.elapsedShare * 100)}% of the ${unit} gone` : ''
-            }`}
-          >
-            <div className={styles.track}>
-              <div
-                className={`${styles.fill} ${state.left < 0 ? styles.fillOver : ''}`}
-                style={{ width: `${Math.min(state.spentShare, 1) * 100}%` }}
-              />
-            </div>
-            {isCurrent && <div className={styles.marker} style={{ left: `${state.elapsedShare * 100}%` }} />}
-          </div>
-        )}
-        <p className={styles.summaryFoot}>
-          <span>{budget > 0 ? `Budget ${formatPence(budget)}` : 'No budget'}</span>
-          <span>
-            {ledgerPeriod === 'month' ? 'Last month' : 'Last year'} {formatPence(spentBefore)}
-          </span>
-        </p>
-      </section>
-
-      {subcategories.length > 0 && (
-        <section className={styles.section} aria-labelledby="by-subcategory">
-          <h2 id="by-subcategory" className={styles.sectionTitle}>
-            By subcategory
-          </h2>
-          <div className={styles.card}>
-            {split.length === 0 ? (
-              <p className={styles.nothing}>Nothing spent in {range.label}.</p>
-            ) : (
-              <>
-                <div className={styles.split} role="img" aria-label={`Split of ${formatPence(spent)} by subcategory, listed below`}>
-                  {split.map((share, index) => (
-                    <span
-                      key={share.id ?? 'none'}
-                      style={{ flexGrow: share.spent, background: shade(share.id === null, index) }}
-                    />
-                  ))}
-                </div>
-                <ul className={styles.splitList}>
-                  {split.map((share, index) => (
-                    <li key={share.id ?? 'none'} className={styles.splitRow}>
-                      <span className={styles.swatch} style={{ background: shade(share.id === null, index) }} />
-                      <span className={styles.splitText}>
-                        <span className={styles.splitName}>{share.name}</span>
-                        <span className={styles.splitCount}>
-                          {share.count === 1 ? '1 expense' : `${share.count} expenses`}
-                        </span>
-                      </span>
-                      <span className={styles.splitAmounts}>
-                        <span className={styles.splitAmount}>{formatPence(share.spent)}</span>
-                        <span className={styles.splitCount}>{share.percent}%</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
+      {/* Only what's below the header is rebuilt for another period, at once: the header stays still. */}
+      <Fragment key={key}>
+        <section className={styles.card} aria-label={`Spent in ${range.label}`}>
+          <div className={styles.summaryTop}>
+            <p className={styles.label}>
+              {isCurrent ? `Spent this ${unit}` : `Spent in ${periodName}`}
+            </p>
+            {state && (
+              <span className={`${styles.pill} ${state.left < 0 ? styles.pillOver : styles.pillLeft}`}>
+                <Icon name={state.left < 0 ? 'alert' : 'check'} size={13} strokeWidth={2.75} />
+                {state.left < 0 ? `${formatPence(-state.left)} over` : `${formatPence(state.left)} left`}
+              </span>
             )}
           </div>
-        </section>
-      )}
-
-      <section className={styles.section} aria-labelledby="by-month">
-        <h2 id="by-month" className={styles.sectionTitle}>
-          {ledgerPeriod === 'month' ? 'Last 6 months' : `By month, ${key}`}
-        </h2>
-        <div className={styles.card}>
-          <MonthChart bars={bars} shownMonth={ledgerPeriod === 'month' ? key : monthOf(today)} today={today} />
-        </div>
-      </section>
-
-      <section className={styles.section} aria-labelledby="expenses">
-        <div className={styles.sectionHead}>
-          <h2 id="expenses" className={styles.sectionTitle}>Recent</h2>
-          {inPeriod.length > LATEST_COUNT && (
-            <HapticButton
-              wrapClassName={styles.seeAllWrap}
-              className={styles.seeAll}
-              aria-label={`See all ${inPeriod.length} in Transactions`}
-              onClick={() => onSeeAll(ledger.id, key, category.id)}
+          <p className={styles.amount}>{formatPence(spent)}</p>
+          {state && (
+            <div
+              className={styles.bar}
+              role="img"
+              aria-label={`${Math.round(state.spentShare * 100)}% of the ${formatPence(budget)} budget spent${
+                isCurrent ? `, ${Math.round(state.elapsedShare * 100)}% of the ${unit} gone` : ''
+              }`}
             >
-              See all
-              <Icon name="chevron-right" size={16} strokeWidth={2.5} />
-            </HapticButton>
+              <div className={styles.track}>
+                <div
+                  className={`${styles.fill} ${state.left < 0 ? styles.fillOver : ''}`}
+                  style={{ width: `${Math.min(state.spentShare, 1) * 100}%` }}
+                />
+              </div>
+              {isCurrent && <div className={styles.marker} style={{ left: `${state.elapsedShare * 100}%` }} />}
+            </div>
           )}
-        </div>
-        {inPeriod.length === 0 ? (
-          <p className={`${styles.card} ${styles.nothing}`}>No expenses in {range.label}.</p>
-        ) : (
-          <ExpenseList
-            sections={groupByDay(inPeriod.slice(0, LATEST_COUNT)).map((day) => ({
-              key: day.date,
-              title: formatDay(day.date, today),
-              // The whole day's total, even when only some of its expenses are listed.
-              total: formatPence(sumPence(inPeriod.filter((e) => e.date === day.date).map((e) => e.amount))),
-              rows: day.items.map((expense) => ({
-                id: expense.id,
-                ...describeExpense(expense, {
-                  category: category.name,
-                  subcategory: subcategories.find((s) => s.id === expense.subcategoryId)?.name ?? null,
-                  repeats: expense.recurringId === null ? null : (recurringById.get(expense.recurringId)?.every ?? 'month'),
-                  withoutCategory: true,
-                }),
-                amount: formatPence(expense.amount),
-                icon: category.icon,
-                colour: category.colour,
-                repeats: expense.recurringId !== null,
-              })),
-            }))}
-            onOpen={(id) => {
-              const expense = inPeriod.find((e) => e.id === id);
-              if (expense) onEditExpense(expense, ledger.id);
-            }}
-            onDelete={(id) => {
-              const expense = inPeriod.find((e) => e.id === id);
-              if (expense) onDeleteExpense(expense);
-            }}
-          />
+          <p className={styles.summaryFoot}>
+            <span>{budget > 0 ? `Budget ${formatPence(budget)}` : 'No budget'}</span>
+            <span>
+              {ledgerPeriod === 'month' ? 'Last month' : 'Last year'} {formatPence(spentBefore)}
+            </span>
+          </p>
+        </section>
+
+        {subcategories.length > 0 && (
+          <section className={styles.section} aria-labelledby="by-subcategory">
+            <h2 id="by-subcategory" className={styles.sectionTitle}>
+              By subcategory
+            </h2>
+            <div className={styles.card}>
+              {split.length === 0 ? (
+                <p className={styles.nothing}>Nothing spent in {range.label}.</p>
+              ) : (
+                <>
+                  <div className={styles.split} role="img" aria-label={`Split of ${formatPence(spent)} by subcategory, listed below`}>
+                    {split.map((share, index) => (
+                      <span
+                        key={share.id ?? 'none'}
+                        style={{ flexGrow: share.spent, background: shade(share.id === null, index) }}
+                      />
+                    ))}
+                  </div>
+                  <ul className={styles.splitList}>
+                    {split.map((share, index) => (
+                      <li key={share.id ?? 'none'} className={styles.splitRow}>
+                        <span className={styles.swatch} style={{ background: shade(share.id === null, index) }} />
+                        <span className={styles.splitText}>
+                          <span className={styles.splitName}>{share.name}</span>
+                          <span className={styles.splitCount}>
+                            {share.count === 1 ? '1 expense' : `${share.count} expenses`}
+                          </span>
+                        </span>
+                        <span className={styles.splitAmounts}>
+                          <span className={styles.splitAmount}>{formatPence(share.spent)}</span>
+                          <span className={styles.splitCount}>{share.percent}%</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          </section>
         )}
 
-      </section>
+        <section className={styles.section} aria-labelledby="by-month">
+          <h2 id="by-month" className={styles.sectionTitle}>
+            {ledgerPeriod === 'month' ? 'Last 6 months' : `By month, ${key}`}
+          </h2>
+          <div className={styles.card}>
+            <MonthChart bars={bars} shownMonth={ledgerPeriod === 'month' ? key : monthOf(today)} today={today} />
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="expenses">
+          <div className={styles.sectionHead}>
+            <h2 id="expenses" className={styles.sectionTitle}>Recent</h2>
+            {inPeriod.length > LATEST_COUNT && (
+              <HapticButton
+                wrapClassName={styles.seeAllWrap}
+                className={styles.seeAll}
+                aria-label={`See all ${inPeriod.length} in Transactions`}
+                onClick={() => onSeeAll(ledger.id, key, category.id)}
+              >
+                See all
+                <Icon name="chevron-right" size={16} strokeWidth={2.5} />
+              </HapticButton>
+            )}
+          </div>
+          {inPeriod.length === 0 ? (
+            <p className={`${styles.card} ${styles.nothing}`}>No expenses in {range.label}.</p>
+          ) : (
+            <ExpenseList
+              sections={groupByDay(inPeriod.slice(0, LATEST_COUNT)).map((day) => ({
+                key: day.date,
+                title: formatDay(day.date, today),
+                // The whole day's total, even when only some of its expenses are listed.
+                total: formatPence(sumPence(inPeriod.filter((e) => e.date === day.date).map((e) => e.amount))),
+                rows: day.items.map((expense) => ({
+                  id: expense.id,
+                  ...describeExpense(expense, {
+                    category: category.name,
+                    subcategory: subcategories.find((s) => s.id === expense.subcategoryId)?.name ?? null,
+                    repeats: expense.recurringId === null ? null : (recurringById.get(expense.recurringId)?.every ?? 'month'),
+                    withoutCategory: true,
+                  }),
+                  amount: formatPence(expense.amount),
+                  icon: category.icon,
+                  colour: category.colour,
+                  repeats: expense.recurringId !== null,
+                })),
+              }))}
+              onOpen={(id) => {
+                const expense = inPeriod.find((e) => e.id === id);
+                if (expense) onEditExpense(expense, ledger.id);
+              }}
+              onDelete={(id) => {
+                const expense = inPeriod.find((e) => e.id === id);
+                if (expense) onDeleteExpense(expense);
+              }}
+            />
+          )}
+
+        </section>
+      </Fragment>
     </main>
   );
 }

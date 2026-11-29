@@ -8,9 +8,25 @@ export interface HapticButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonE
   wrapClassName?: string | undefined;
   /** Set to false for a plain button with no haptic. */
   haptic?: boolean;
+  /**
+   * The id of a `HapticSwitch` to toggle instead of the button's own. Long
+   * lists share one, because hundreds of hidden native switches make Safari
+   * slow (opening a menu on the same page could freeze it for seconds).
+   */
+  switchId?: string | undefined;
 }
 
 const markAsSwitch = (input: HTMLInputElement | null) => input?.setAttribute('switch', '');
+
+/**
+ * A hidden native switch that several `HapticButton`s share through
+ * `switchId`. Put it in the same part of the page as the buttons: a modal
+ * sheet makes everything outside it inert, so a sheet needs its own.
+ */
+export function HapticSwitch({ id }: { id: string }) {
+  if (!IS_IOS) return null;
+  return <input ref={markAsSwitch} id={id} type="checkbox" tabIndex={-1} aria-hidden="true" className={styles.switch} />;
+}
 
 /**
  * A button that gives a light haptic tap when pressed.
@@ -29,6 +45,7 @@ export function HapticButton({
   onClick,
   wrapClassName,
   haptic = true,
+  switchId,
   disabled,
   children,
   ...buttonProps
@@ -53,16 +70,9 @@ export function HapticButton({
       </button>
       {overlay && (
         <>
-          <input
-            ref={markAsSwitch}
-            id={id}
-            type="checkbox"
-            tabIndex={-1}
-            aria-hidden="true"
-            className={styles.switch}
-          />
+          {switchId === undefined && <HapticSwitch id={id} />}
           <label
-            htmlFor={id}
+            htmlFor={switchId ?? id}
             aria-hidden="true"
             className={styles.overlay}
             onClick={(event) => {

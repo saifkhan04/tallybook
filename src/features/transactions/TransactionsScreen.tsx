@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Fragment } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { firstExpenseDateAnywhere, listTransactions } from '../../data/expenses.ts';
 import { listLedgers } from '../../data/ledgers.ts';
@@ -97,7 +98,7 @@ export function TransactionsScreen({
   };
 
   return (
-    <main key={`${current.ledgerId}/${current.period}/${current.categoryId}`} className={styles.screen}>
+    <main className={styles.screen}>
       <h1 className={styles.title}>Transactions</h1>
 
       <div className={styles.chips}>
@@ -135,53 +136,56 @@ export function TransactionsScreen({
         />
       </div>
 
-      <p className={styles.summary}>
-        {expenses.length === 1 ? '1 expense' : `${expenses.length} expenses`} · {formatPence(total)}
-        {current.ledgerId === null && ledgersUsed > 0 && ` · ${ledgersUsed === 1 ? '1 ledger' : `${ledgersUsed} ledgers`}`}
-      </p>
+      {/* Only what's below the chips is rebuilt for new filters, at once: the title and chips stay still. */}
+      <Fragment key={`${current.ledgerId}/${current.period}/${current.categoryId}`}>
+        <p className={styles.summary}>
+          {expenses.length === 1 ? '1 expense' : `${expenses.length} expenses`} · {formatPence(total)}
+          {current.ledgerId === null && ledgersUsed > 0 && ` · ${ledgersUsed === 1 ? '1 ledger' : `${ledgersUsed} ledgers`}`}
+        </p>
 
-      {expenses.length === 0 ? (
-        <p className={styles.empty}>No expenses in {range.label} with these filters.</p>
-      ) : (
-        <ExpenseList
-          sections={groupByDay(expenses).map((day) => ({
-            key: day.date,
-            title: formatDay(day.date, today),
-            total: formatPence(sumPence(day.items.map((e) => e.amount))),
-            rows: day.items.map((expense) => {
-              const lc = lcById.get(expense.ledgerCategoryId);
-              const category = lc ? categoryById.get(lc.categoryId) : undefined;
-              const ledger = lc ? ledgerById.get(lc.ledgerId) : undefined;
-              const text = describeExpense(expense, {
-                category: category?.name ?? 'Unknown category',
-                subcategory: expense.subcategoryId ? (subById.get(expense.subcategoryId)?.name ?? null) : null,
-                repeats: expense.recurringId === null ? null : (recurringById.get(expense.recurringId)?.every ?? 'month'),
-              });
-              // With all ledgers, each row says its category and ledger instead, as in the mock-up.
-              const repeatsText = expense.recurringId === null ? null : text.detail.split(' · ').at(-1);
-              const allLedgersDetail = [category?.name, ledger?.name, repeatsText].filter(Boolean).join(' · ');
-              return {
-                id: expense.id,
-                title: text.title,
-                detail: current.ledgerId === null ? allLedgersDetail : text.detail,
-                amount: formatPence(expense.amount),
-                icon: category?.icon ?? 'circle',
-                colour: category?.colour ?? 'slate',
-                repeats: expense.recurringId !== null,
-              };
-            }),
-          }))}
-          onOpen={(id) => {
-            const expense = expenses.find((e) => e.id === id);
-            const ledgerId = expense ? lcById.get(expense.ledgerCategoryId)?.ledgerId : undefined;
-            if (expense && ledgerId) onEditExpense(expense, ledgerId);
-          }}
-          onDelete={(id) => {
-            const expense = expenses.find((e) => e.id === id);
-            if (expense) onDeleteExpense(expense);
-          }}
-        />
-      )}
+        {expenses.length === 0 ? (
+          <p className={styles.empty}>No expenses in {range.label} with these filters.</p>
+        ) : (
+          <ExpenseList
+            sections={groupByDay(expenses).map((day) => ({
+              key: day.date,
+              title: formatDay(day.date, today),
+              total: formatPence(sumPence(day.items.map((e) => e.amount))),
+              rows: day.items.map((expense) => {
+                const lc = lcById.get(expense.ledgerCategoryId);
+                const category = lc ? categoryById.get(lc.categoryId) : undefined;
+                const ledger = lc ? ledgerById.get(lc.ledgerId) : undefined;
+                const text = describeExpense(expense, {
+                  category: category?.name ?? 'Unknown category',
+                  subcategory: expense.subcategoryId ? (subById.get(expense.subcategoryId)?.name ?? null) : null,
+                  repeats: expense.recurringId === null ? null : (recurringById.get(expense.recurringId)?.every ?? 'month'),
+                });
+                // With all ledgers, each row says its category and ledger instead, as in the mock-up.
+                const repeatsText = expense.recurringId === null ? null : text.detail.split(' · ').at(-1);
+                const allLedgersDetail = [category?.name, ledger?.name, repeatsText].filter(Boolean).join(' · ');
+                return {
+                  id: expense.id,
+                  title: text.title,
+                  detail: current.ledgerId === null ? allLedgersDetail : text.detail,
+                  amount: formatPence(expense.amount),
+                  icon: category?.icon ?? 'circle',
+                  colour: category?.colour ?? 'slate',
+                  repeats: expense.recurringId !== null,
+                };
+              }),
+            }))}
+            onOpen={(id) => {
+              const expense = expenses.find((e) => e.id === id);
+              const ledgerId = expense ? lcById.get(expense.ledgerCategoryId)?.ledgerId : undefined;
+              if (expense && ledgerId) onEditExpense(expense, ledgerId);
+            }}
+            onDelete={(id) => {
+              const expense = expenses.find((e) => e.id === id);
+              if (expense) onDeleteExpense(expense);
+            }}
+          />
+        )}
+      </Fragment>
     </main>
   );
 }
