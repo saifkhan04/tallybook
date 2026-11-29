@@ -557,9 +557,10 @@ export function QuickAddSheet({
       )}
 
       <div className={styles.bottom}>
-        {/* While Name or Note has the phone keyboard, the pad keeps its space but
-            hides, so the sheet doesn't jump as the keyboard comes up. */}
-        <div className={`${styles.padArea} ${field === 'amount' ? '' : styles.padAway}`} aria-hidden={field !== 'amount'} inert={field !== 'amount'}>
+        {/* While Name has the phone keyboard, the pad keeps its space but hides,
+            so the sheet doesn't jump as the keyboard comes up. Note sits just
+            above the pad, so for Note the pad goes and Note meets the keyboard. */}
+        {field !== 'note' && <div className={`${styles.padArea} ${field === 'amount' ? '' : styles.padAway}`} aria-hidden={field !== 'amount'} inert={field !== 'amount'}>
         <Keypad className={styles.keys} onPress={press} />
         {editing && (
           <HapticButton
@@ -573,7 +574,7 @@ export function QuickAddSheet({
             Delete expense
           </HapticButton>
         )}
-        </div>
+        </div>}
 
         {error && (
           <p className={styles.error} role="alert">
