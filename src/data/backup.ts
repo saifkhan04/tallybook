@@ -1,4 +1,12 @@
-import { BACKUP_FORMAT, BACKUP_TABLES, parseBackup, type Backup, type ParsedBackup } from '../domain/backup.ts';
+import {
+  BACKUP_FORMAT,
+  BACKUP_TABLES,
+  backupFileName,
+  parseBackup,
+  type Backup,
+  type ParsedBackup,
+} from '../domain/backup.ts';
+import { toIsoDate } from '../domain/dates.ts';
 import type { TallyDatabase } from './db.ts';
 
 const tablesOf = (db: TallyDatabase) => BACKUP_TABLES.map((name) => db.table(name));
@@ -22,6 +30,13 @@ export async function createBackup(db: TallyDatabase, now: Date): Promise<Backup
       tables: { categories, subcategories, ledgers, ledgerCategories, budgets, recurring, expenses },
     };
   });
+}
+
+/** A backup of everything as a file named for today, ready to share or save. */
+export async function createBackupFile(db: TallyDatabase, now: Date): Promise<{ file: File; createdAt: string }> {
+  const backup = await createBackup(db, now);
+  const file = new File([JSON.stringify(backup)], backupFileName(toIsoDate(now)), { type: 'application/json' });
+  return { file, createdAt: backup.createdAt };
 }
 
 /** Checks a backup file's text against this database's schema version. */

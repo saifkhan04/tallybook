@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { createBackup, readBackup, restoreBackup } from '../../data/backup.ts';
+import { createBackupFile, readBackup, restoreBackup } from '../../data/backup.ts';
 import { getDatabase } from '../../data/db.ts';
 import { getLastBackupAt, setLastBackupAt } from '../../data/deviceSettings.ts';
-import { backupFileName, describeBackupProblem, summariseBackup, type Backup } from '../../domain/backup.ts';
-import { describeLastBackup, toIsoDate, type IsoDate } from '../../domain/dates.ts';
+import { describeBackupProblem, summariseBackup, type Backup } from '../../domain/backup.ts';
+import { describeLastBackup, type IsoDate } from '../../domain/dates.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 import { canShareFiles, saveFile } from '../../ui/saveFile.ts';
@@ -13,6 +13,8 @@ import styles from './BackupScreen.module.css';
 export interface BackupScreenProps {
   today: IsoDate;
   onBack: () => void;
+  /** Opened from Welcome, before there's any data: Back returns there and there's nothing to back up. */
+  fromWelcome?: boolean;
   /** Called after a restore, so the app can start again from the restored data. */
   onRestored: () => void;
 }
@@ -22,7 +24,7 @@ const RESTORE_TITLE_ID = 'restore-title';
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString('en-GB')} ${count === 1 ? one : many}`;
 
 /** Back up everything to a file, or replace everything with a backup file. */
-export function BackupScreen({ today, onBack, onRestored }: BackupScreenProps) {
+export function BackupScreen({ today, onBack, fromWelcome = false, onRestored }: BackupScreenProps) {
   const db = getDatabase();
   const fileInput = useRef<HTMLInputElement>(null);
   const [lastBackup, setLastBackup] = useState(getLastBackupAt);
@@ -36,12 +38,10 @@ export function BackupScreen({ today, onBack, onRestored }: BackupScreenProps) {
     setBusy('backup');
     setMessage(null);
     try {
-      const now = new Date();
-      const backup = await createBackup(db, now);
-      const file = new File([JSON.stringify(backup)], backupFileName(toIsoDate(now)), { type: 'application/json' });
+      const { file, createdAt } = await createBackupFile(db, new Date());
       if (await saveFile(file)) {
-        setLastBackupAt(backup.createdAt);
-        setLastBackup(backup.createdAt);
+        setLastBackupAt(createdAt);
+        setLastBackup(createdAt);
       }
     } catch {
       setMessage("Couldn't make the backup. Please try again.");
@@ -82,35 +82,37 @@ export function BackupScreen({ today, onBack, onRestored }: BackupScreenProps) {
       <header className={styles.header}>
         <HapticButton className={styles.back} onClick={onBack}>
           <Icon name="chevron-left" size={20} strokeWidth={2.5} />
-          Settings
+          {fromWelcome ? 'Welcome' : 'Settings'}
         </HapticButton>
         <h1 className={styles.title}>Backup and restore</h1>
       </header>
 
-      <HapticButton
-        wrapClassName={styles.cardWrap}
-        className={styles.card}
-        disabled={busy !== null}
-        onClick={() => void backUp()}
-      >
-        <span className={`${styles.cardIcon} ${styles.backUpIcon}`}>
-          <Icon name="upload" size={22} />
-        </span>
-        <span className={styles.cardText}>
-          <span className={styles.cardTitle}>{busy === 'backup' ? 'Backing up…' : 'Back up now'}</span>
-          <span className={styles.cardDetail}>
-            Saves every ledger, expense and recurring payment to one file. Keep it in Files or iCloud Drive.
+      {!fromWelcome && (
+        <HapticButton
+          wrapClassName={styles.cardWrap}
+          className={styles.card}
+          disabled={busy !== null}
+          onClick={() => void backUp()}
+        >
+          <span className={`${styles.cardIcon} ${styles.backUpIcon}`}>
+            <Icon name="upload" size={22} />
           </span>
-          <span className={styles.cardStatus}>
-            {lastBackup ? `Last backup ${describeLastBackup(lastBackup, today)}` : 'No backup yet'}
-          </span>
-          {!canShareFiles() && (
-            <span className={styles.cardHint}>
-              On this test server the file opens in a preview: tap More, then Save to Files.
+          <span className={styles.cardText}>
+            <span className={styles.cardTitle}>{busy === 'backup' ? 'Backing up…' : 'Back up now'}</span>
+            <span className={styles.cardDetail}>
+              Saves every ledger, expense and recurring payment to one file. Keep it in Files or iCloud Drive.
             </span>
-          )}
-        </span>
-      </HapticButton>
+            <span className={styles.cardStatus}>
+              {lastBackup ? `Last backup ${describeLastBackup(lastBackup, today)}` : 'No backup yet'}
+            </span>
+            {!canShareFiles() && (
+              <span className={styles.cardHint}>
+                On this test server the file opens in a preview: tap More, then Save to Files.
+              </span>
+            )}
+          </span>
+        </HapticButton>
+      )}
 
       <HapticButton
         wrapClassName={styles.cardWrap}

@@ -13,6 +13,8 @@ import { applyAppearance } from '../../ui/appearance.ts';
 import { HapticButton } from '../../ui/HapticButton.tsx';
 import { Icon } from '../../ui/Icon.tsx';
 import { saveFile } from '../../ui/saveFile.ts';
+import { Sheet } from '../../ui/Sheet.tsx';
+import { ERASE_TITLE_ID, EraseSheet } from './EraseSheet.tsx';
 import styles from './SettingsScreen.module.css';
 
 export interface SettingsScreenProps {
@@ -21,6 +23,8 @@ export interface SettingsScreenProps {
   onOpenRecurring: () => void;
   onOpenCategories: () => void;
   onOpenLedgers: () => void;
+  /** Called after Erase all data, so the app can start again from Welcome. */
+  onErased: () => void;
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -38,6 +42,7 @@ export function SettingsScreen({
   onOpenRecurring,
   onOpenCategories,
   onOpenLedgers,
+  onErased,
 }: SettingsScreenProps) {
   const lastBackup = getLastBackupAt();
   const db = getDatabase();
@@ -52,6 +57,9 @@ export function SettingsScreen({
   const [exporting, setExporting] = useState(false);
   const [exportProblem, setExportProblem] = useState(false);
   const [appearance, setChosenAppearance] = useState(getAppearance);
+  // The erase confirmation; its key starts each opening afresh.
+  const [erasing, setErasing] = useState({ open: false, key: 0 });
+  const closeErase = () => setErasing((current) => ({ ...current, open: false }));
 
   const chooseAppearance = (choice: Appearance) => {
     setAppearance(choice);
@@ -163,6 +171,23 @@ export function SettingsScreen({
               </span>
             </span>
           </HapticButton>
+          <HapticButton
+            wrapClassName={styles.rowWrap}
+            className={styles.row}
+            aria-haspopup="dialog"
+            onClick={() => setErasing((current) => ({ open: true, key: current.key + 1 }))}
+          >
+            <span className={`${styles.rowIcon} ${styles.eraseIcon}`}>
+              <Icon name="trash" size={18} />
+            </span>
+            <span className={styles.rowText}>
+              <span className={styles.rowName}>Erase all data</span>
+              <span className={styles.rowDetail}>Start again from Welcome</span>
+            </span>
+            <span className={styles.chevron}>
+              <Icon name="chevron-right" size={16} strokeWidth={2.5} />
+            </span>
+          </HapticButton>
         </div>
       </section>
 
@@ -189,6 +214,10 @@ export function SettingsScreen({
       </section>
 
       <p className={styles.footer}>Tally {__APP_VERSION__} · Amounts in £ (GBP)</p>
+
+      <Sheet open={erasing.open} onClose={closeErase} labelledBy={ERASE_TITLE_ID}>
+        <EraseSheet key={erasing.key} today={today} onClose={closeErase} onErased={onErased} />
+      </Sheet>
     </main>
   );
 }
