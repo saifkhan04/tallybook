@@ -12,7 +12,7 @@ import {
 } from '../domain/recurring.ts';
 import type { TallyDatabase } from './db.ts';
 import { newId } from './ids.ts';
-import { syncFields } from './rows.ts';
+import { live, syncFields } from './rows.ts';
 
 export class InvalidRecurringError extends Error {
   readonly problems: RecurringProblem[];
@@ -59,11 +59,19 @@ export async function addRecurring(
  * Adds every payment that has fallen due up to today and isn't saved yet, for
  * all active recurring payments. Safe to run any number of times: each added
  * expense has a predictable ID, so one that exists (even deleted) is skipped.
- * Returns how many expenses were added.
+ * Returns how many expenses were added. A category can be specified when
+ * settling its payments before moving it to another ledger.
  */
-export async function catchUpRecurring(db: TallyDatabase, today: IsoDate, now: Date): Promise<number> {
+export async function catchUpRecurring(
+  db: TallyDatabase,
+  today: IsoDate,
+  now: Date,
+  options: { ledgerCategoryId?: Id } = {},
+): Promise<number> {
   return db.transaction('rw', [db.recurring, db.expenses], async () => {
-    const active = (await db.recurring.toArray()).filter((r) => r.deletedAt === null && !r.paused);
+    const active = (await db.recurring.toArray()).filter((r) =>
+      live(r) && !r.paused && (options.ledgerCategoryId === undefined || r.ledgerCategoryId === options.ledgerCategoryId),
+    );
     let added = 0;
     for (const recurring of active) added += await addDueExpenses(db, recurring, today, now);
     return added;
