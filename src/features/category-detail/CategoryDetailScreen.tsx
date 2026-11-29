@@ -391,13 +391,17 @@ export function CategoryDetailScreen({
   );
 }
 
-/** Payment types keep their own colours; other items use shades of the category. */
+/**
+ * Each row gets its own shade of the category's colour, darkest first, so
+ * bills or subscriptions side by side still look different. No subcategory is grey.
+ */
 function shareColour(share: BreakdownShare, index: number): string {
-  if (share.kind === 'bill') return 'var(--accent)';
-  if (share.kind === 'subscription') return 'var(--cat-violet-ink)';
-  if (share.kind === 'none') return 'var(--text-2)';
-  return `color-mix(in srgb, var(--ink) ${Math.max(100 - index * 16, 30)}%, var(--card))`;
+  if (share.kind === 'none') return 'var(--border)';
+  // Big steps, so neighbours stand apart; after four the shades start again.
+  return `color-mix(in srgb, var(--ink) ${SHADES[index % SHADES.length]}%, var(--card))`;
 }
+
+const SHADES = [100, 72, 50, 34] as const;
 
 function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
   return (
