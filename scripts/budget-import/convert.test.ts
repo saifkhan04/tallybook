@@ -166,6 +166,32 @@ describe('convertBudget', () => {
     ]);
   });
 
+  it('gives each budgeted ledger a total that adds up its categories', async () => {
+    const { backup } = await convertBudget(sampleExport(SAMPLE), now, [
+      { ledger: 'Everyday', category: 'Dining', startsFrom: '2026-08', amount: 25000 },
+      { ledger: 'Everyday', category: 'Dining', startsFrom: '2026-01', amount: 30000 },
+      { ledger: 'Life', category: 'Gifts', startsFrom: '2026', amount: 0 },
+      { ledger: 'Travel', category: 'Flights', startsFrom: '2027', amount: 200000 },
+    ]);
+    const ledgerName = new Map(backup.tables.ledgers.map((l) => [l.id, l.name]));
+    const totals = backup.tables.ledgerBudgets.map((t) => ({
+      ledger: ledgerName.get(t.ledgerId),
+      startsFrom: t.startsFrom,
+      amount: t.amount,
+      auto: t.auto,
+    }));
+    // One total per ledger, from its first budget; a ledger with only zero budgets gets none.
+    expect(totals).toHaveLength(2);
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        { ledger: 'Everyday', startsFrom: '2026-01', amount: 30000, auto: true },
+        { ledger: 'Travel', startsFrom: '2027', amount: 200000, auto: true },
+      ]),
+    );
+    const none = await convertBudget(sampleExport(SAMPLE), now);
+    expect(none.backup.tables.ledgerBudgets).toEqual([]);
+  });
+
   it('reports budgets for unknown categories or the wrong kind of period', async () => {
     const { report } = await convertBudget(sampleExport([]), now, [
       { ledger: 'Life', category: 'Dining', startsFrom: '2026', amount: 100 },
