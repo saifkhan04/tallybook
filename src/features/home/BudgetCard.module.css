@@ -1,190 +1,219 @@
-/* The indigo card, the same in both themes. */
 .card {
-  background: var(--hero);
-  color: var(--on-hero);
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--card-border);
   border-radius: var(--radius-hero);
-  padding: 18px 20px;
+  padding: 16px 14px 4px;
+}
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.ring {
+  position: relative;
+  container-type: inline-size;
+  width: 7.5rem;
+  aspect-ratio: 1;
+  max-width: 100%;
+  justify-self: center;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--spent-angle), var(--control) 0);
+}
+
+.ring::before {
+  content: '';
+  position: absolute;
+  inset: .625rem;
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.over {
+  background: conic-gradient(var(--danger) var(--spent-angle), var(--control) 0);
+}
+
+.centre {
+  position: absolute;
+  inset: .75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.centre strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(.75rem, calc(135cqi / var(--amount-length)), 1.25rem);
+  font-weight: 800;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.centre > span {
+  margin-top: 3px;
+  color: var(--text-2);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.centre small {
+  margin-top: 5px;
+  color: var(--text-2);
+  font-size: .6875rem;
+  font-weight: 600;
+}
+
+.over .centre strong {
+  color: var(--danger-text);
+}
+
+.marker {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--average-angle));
+}
+
+.marker > span {
+  position: absolute;
+  top: -2px;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--text);
+  box-shadow: 0 0 0 1.5px var(--card);
+}
+
+.details {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.top {
+.metric {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.label {
-  margin: 0;
-  font-size: 0.8125rem;
+.metric > span {
+  color: var(--text-2);
+  font-size: .75rem;
   font-weight: 600;
-  color: var(--on-hero-2);
+}
+
+.metric strong {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .pill {
-  height: 26px;
-  padding: 0 10px;
+  min-height: 24px;
+  padding: 3px 7px;
   border-radius: 999px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.75rem;
+  gap: 3px;
+  font-size: .6875rem;
   font-weight: 700;
   white-space: nowrap;
 }
 
+.days {
+  color: var(--link);
+  background: var(--accent-soft);
+}
+
 .onTrack {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--cat-green-tint);
+  color: var(--cat-green-ink);
 }
 
 .abovePace {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--cat-amber-tint);
+  color: var(--cat-amber-ink);
 }
 
-.amount {
-  margin: 0;
-  font-size: 2.25rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
+.overPill {
+  background: var(--danger-soft);
+  color: var(--danger-text);
 }
 
-.bar {
-  position: relative;
-  padding: 3px 0;
-}
-
-.track {
-  height: 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.25);
-  overflow: hidden;
-}
-
-.fill {
-  height: 100%;
-  border-radius: 999px;
-  background: #ffffff;
-  transition: width 300ms ease-out;
-}
-
-/* Where spending would be if it were spread evenly over the period. */
-.marker {
-  position: absolute;
-  top: 0;
-  width: 3px;
-  height: 16px;
-  margin-left: -1px;
-  border-radius: 2px;
-  background: #1e1b4b;
-}
-
-.row {
-  margin: -8px 0 -6px;
+.footer {
+  margin-top: 12px;
+  border-top: 1px solid var(--rule);
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 0.8125rem;
-  color: var(--on-hero-2);
-  font-variant-numeric: tabular-nums;
+  min-height: 44px;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .6875rem;
+  color: var(--text-2);
+}
+
+.legend > span {
+  height: 12px;
+  width: 3px;
+  background: var(--text);
+  border-radius: 1px;
 }
 
 .set {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--on-hero);
+  color: var(--link);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: .8125rem;
   font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 5px;
   white-space: nowrap;
-  transition: opacity 120ms ease;
 }
 
-.set:active,
-.set[data-pressed] {
-  opacity: 0.6;
-}
-
-.strip {
-  margin-top: 4px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.14);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.strip > svg {
-  flex: none;
-}
-
-.strip p {
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-.strip strong {
-  font-weight: 800;
-}
-
-/*
- * Over budget: the same solid card in deep red, so it matches the indigo one.
- * #FEE2E2 text on #B91C1C is 5.3:1; white is 6.5:1.
- */
-.over {
-  background: #b91c1c;
-}
-
-.over .label,
-.over .row {
-  color: #fee2e2;
-}
-
-.overPill {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.over .marker {
-  background: #450a0a;
+.set:active, .set[data-pressed] {
+  opacity: .6;
 }
 
 .empty {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-hero);
-  padding: 20px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
 }
 
-.emptyIcon {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: var(--accent-soft);
-  color: var(--accent-soft-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .emptyTitle {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 800;
 }
 
@@ -232,3 +261,37 @@
   transform: scale(0.96);
   transition-duration: 40ms;
 }
+
+@media (max-width: 360px) {
+  .main {
+    gap: 10px;
+  }
+}
+
+.emptySummary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.emptySpent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-2);
+  font-size: .75rem;
+}
+
+.emptySpent strong {
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.emptySpent small {
+  font-size: .6875rem;
+}
+
+.past { padding-bottom: 16px; }

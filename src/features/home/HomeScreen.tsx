@@ -5,6 +5,7 @@ import { getDatabase } from '../../data/db.ts';
 import { hideBudgetPrompt, isBudgetPromptHidden } from '../../data/deviceSettings.ts';
 import { firstExpenseDate, listExpensesBetween } from '../../data/expenses.ts';
 import { getLedgerView } from '../../data/ledgers.ts';
+import { reorderLedgerCategories } from '../../data/ledgerSettings.ts';
 import {
   ledgerBudget,
   nextPeriodKey,
@@ -14,7 +15,7 @@ import {
   spentByCategory,
   type PeriodKey,
 } from '../../domain/budget.ts';
-import { formatMonth, monthOf, type IsoDate } from '../../domain/dates.ts';
+import type { IsoDate } from '../../domain/dates.ts';
 import type { Id } from '../../domain/model.ts';
 import { formatPence, sumPence } from '../../domain/money.ts';
 import { periodOfKey } from '../../domain/period.ts';
@@ -84,6 +85,8 @@ export function HomeScreen({
     return { ledgerId, key, currentKey, earliestKey, view, period, expenses, budgets };
   }, [db, ledgerId, today, pickedKey]);
 
+  const [editingLedger, setEditingLedger] = useState<Id | null>(null);
+  const [reorderError, setReorderError] = useState<string | null>(null);
   const [promptHidden, setPromptHidden] = useState(() => new Set<Id>());
   if (!data) return null;
 
@@ -111,9 +114,6 @@ export function HomeScreen({
       (byCategory.get(c.ledgerCategory.id) ?? 0) > 0,
   );
   const nextKey = nextPeriodKey(ledgerPeriod, key);
-  const nextLabel = ledgerPeriod === 'month' ? formatMonth(nextKey).split(' ')[0]! : nextKey;
-  const thisMonth = monthOf(today);
-  const spentThisMonth = sumPence(expenses.filter((e) => monthOf(e.date) === thisMonth).map((e) => e.amount));
   const showPrompt =
     isCurrent && budget === 0 && !promptHidden.has(shownLedgerId) && !isBudgetPromptHidden(shownLedgerId);
   const go = (to: PeriodKey) => {
@@ -171,14 +171,14 @@ export function HomeScreen({
           progress={progress(ledgerPeriod, key, budget, total, today)}
           unit={unit}
           periodName={period.label}
-          nextLabel={nextLabel}
-          spentThisMonth={ledgerPeriod === 'year' && isCurrent ? spentThisMonth : null}
           onSetBudget={isCurrent ? onSetBudget : null}
         />
       )}
 
       {showPrompt && (
         <NoBudgetCard
+          spent={total}
+          count={count}
           onSetBudget={onSetBudget}
           onNotNow={() => {
             hideBudgetPrompt(shownLedgerId);
@@ -187,16 +187,46 @@ export function HomeScreen({
         />
       )}
 
-      {budget === 0 && (
+      {budget === 0 && !showPrompt && (
         <section className={styles.hero} aria-label={`Spent in ${period.label}`}>
           <p className={styles.heroLabel}>Spent in {spentIn}</p>
           <p className={styles.heroAmount}>{formatPence(total)}</p>
-          <p className={styles.heroNote}>{count === 1 ? '1 expense' : `${count} expenses`}</p>
+          <div className={styles.spendingFoot}>
+            <p className={styles.heroNote}>{count === 1 ? '1 expense' : `${count} expenses`}</p>
+            {isCurrent && <HapticButton className={styles.setBudget} onClick={onSetBudget}>Set budget</HapticButton>}
+          </div>
         </section>
       )}
 
+      <div className={styles.categoryHead}>
+        <h2 className={styles.categoryTitle}>Categories</h2>
+        {tiles.length > 1 && (
+          <HapticButton className={styles.setBudget} onClick={() => {
+            setEditingLedger(editingLedger === shownLedgerId ? null : shownLedgerId);
+            setReorderError(null);
+          }}>
+            {editingLedger === shownLedgerId ? 'Done' : 'Edit layout'}
+          </HapticButton>
+        )}
+      </div>
+      {reorderError && <p className={styles.error} role="alert">{reorderError}</p>}
       <CategoryTiles
+        key={shownLedgerId}
         categories={tiles}
+        editing={editingLedger === shownLedgerId}
+        onReorder={async (ids) => {
+          setReorderError(null);
+          // Keep categories absent in this period in their own slots too.
+          const visible = new Set(ids);
+          let index = 0;
+          const order = view.categories.map((c) => visible.has(c.ledgerCategory.id) ? ids[index++]! : c.ledgerCategory.id);
+          try {
+            await reorderLedgerCategories(db, order, new Date());
+          } catch (error) {
+            setReorderError('Could not save the order. Please try again.');
+            throw error;
+          }
+        }}
         budgets={byCategory}
         spent={spent}
         onOpen={(ledgerCategoryId) => onOpenCategory(ledgerCategoryId, key)}

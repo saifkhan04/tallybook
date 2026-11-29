@@ -12,7 +12,7 @@
   padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 112px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .header {
@@ -126,8 +126,8 @@
 }
 
 .hero {
-  background: var(--hero);
-  color: var(--on-hero);
+  background: var(--card);
+  color: var(--text);
   border-radius: var(--radius-hero);
   padding: 18px 20px;
   display: flex;
@@ -140,7 +140,7 @@
   margin: 0;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--on-hero-2);
+  color: var(--text-2);
 }
 
 .heroAmount {
@@ -175,3 +175,10 @@
     animation: none;
   }
 }
+
+.categoryTitle { margin: 2px 0 0; font-size: 1rem; font-weight: 800; }
+.spendingFoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.setBudget { min-height: 44px; background: transparent; border: 0; padding: 0; color: var(--link); font: inherit; font-size: .8125rem; font-weight: 700; }
+
+.categoryHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: -2px 0 -6px; }
+.error { margin: 0; color: var(--danger-text); font-size: .875rem; }

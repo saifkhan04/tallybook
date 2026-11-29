@@ -164,7 +164,8 @@ it('switches ledger from the home title and adds to that ledger by default', asy
 
   expect(await screen.findByRole('heading', { name: 'Life', level: 1 })).toBeTruthy();
   const year = new Date().getFullYear();
-  expect(screen.getByText(`Spent in ${year}`)).toBeTruthy();
+  expect(within(screen.getByRole('main')).getByText(String(year))).toBeTruthy();
+  expect(within(screen.getByRole('region', { name: 'No budget yet' })).getByText('Spent')).toBeTruthy();
   expect(screen.getByText('No expenses yet this year')).toBeTruthy();
   expect(new URLSearchParams(window.location.search).get('ledger')).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -245,9 +246,11 @@ it('sets a budget from home and shows what is left to spend', async () => {
     fireEvent.click(save);
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(await screen.findByText('Left to spend')).toBeTruthy();
-  expect(screen.getByText('£400.00')).toBeTruthy();
-  expect(screen.getByText('£0.00 spent of £400.00')).toBeTruthy();
+  const summary = await screen.findByRole('region', { name: /^Budget for/ });
+  expect(within(summary).getByRole('img', { name: /0% of the budget spent; £400.00 left/ })).toBeTruthy();
+  expect(within(summary).getByText('0% spent')).toBeTruthy();
+  expect(within(summary).getByText('Spent')).toBeTruthy();
+  expect(within(summary).getByText('Budget')).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
 });
 
@@ -998,4 +1001,32 @@ it('moves past expenses to an existing destination category through the sheet', 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect((await db.expenses.get('sample-transport'))!.ledgerCategoryId).toBe(destination.id);
   expect(screen.getByRole('status').textContent).toContain('Transport moved to Travel');
+});
+
+
+it('keeps Set budget available after Not now and reopening home', async () => {
+  const { unmount } = render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+  expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
+  unmount();
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Set budget' }));
+  expect(await screen.findByRole('dialog', { name: 'Monthly budget' })).toBeTruthy();
+  // Don't leave a prompt dismissal behind for another test.
+  const ledger = (await getDatabase().ledgers.orderBy('sortOrder').toArray())[0]!;
+  window.localStorage.removeItem(`tally.budgetPromptHidden.${ledger.id}`);
+});
+
+it('saves Home layout order and uses it in quick add', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit layout' }));
+  const list = within(screen.getByRole('list', { name: 'Categories' }));
+  const before = list.getAllByRole('listitem').map((item) => item.textContent);
+  await act(async () => { fireEvent.keyDown(list.getByRole('button', { name: 'Move Bills' }), { key: 'ArrowRight' }); });
+  await waitFor(() => expect(list.getAllByRole('listitem')[1]!.textContent).toBe(before[0]));
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Add expense' }));
+  const choices = await sheet.findByRole('group', { name: 'Category' });
+  expect((await within(choices).findAllByRole('button')).map((button) => button.textContent).slice(0, 2)).toEqual(['Subscriptions', 'Bills']);
 });
