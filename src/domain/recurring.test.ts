@@ -229,4 +229,3 @@ describe('every 3 or 6 months', () => {
     expect(validateRecurring({ ...payment, name: 'x'.repeat(41) })).toEqual(['name-too-long']);
   });
 });
-
