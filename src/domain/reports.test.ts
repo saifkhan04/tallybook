@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Budget } from './budget.ts';
+import { ledgerBudget, type Budget } from './budget.ts';
 import {
   categoryRows,
   categoryTotals,
@@ -9,6 +9,9 @@ import {
   spentByMonth,
   yearlyYear,
 } from './reports.ts';
+
+/** A total that adds up the categories, as a ledger with the Add up switch on has. */
+const sum = (budgets: readonly Budget[], ids: readonly string[]) => (key: string) => ledgerBudget(budgets, ids, key).total;
 
 const spend = (ledgerCategoryId: string, amount: number, date: string) => ({ ledgerCategoryId, amount, date });
 const budget = (ledgerCategoryId: string, startsFrom: string, amount: number): Budget => ({
@@ -42,7 +45,7 @@ describe('monthlyYear', () => {
   const budgets = [budget('dining', '2026-01', 25000), budget('bills', '2026-01', 100000), budget('dining', '2026-03', 30000)];
 
   it('compares the months so far with each month\'s budget', () => {
-    const year = monthlyYear(expenses, budgets, ['dining', 'bills'], '2026', '2026-03-20', pounds);
+    const year = monthlyYear(expenses, sum(budgets, ['dining', 'bills']), '2026', '2026-03-20', pounds);
     expect(year).toMatchObject({ spent: 260000, budgetSoFar: 380000, under: 120000, averagePerMonth: 86667 });
     expect(year.months.slice(0, 3).map((m) => [m.spent, m.budget, m.over])).toEqual([
       [130000, 125000, true],
@@ -55,7 +58,7 @@ describe('monthlyYear', () => {
   });
 
   it('has no budget steps without budgets', () => {
-    expect(monthlyYear(expenses, [], ['dining'], '2026', '2026-03-20', pounds).budgetSteps).toBeNull();
+    expect(monthlyYear(expenses, sum([], ['dining']), '2026', '2026-03-20', pounds).budgetSteps).toBeNull();
   });
 });
 
@@ -83,14 +86,14 @@ describe('yearlyYear', () => {
   const budgets = [budget('clothes', '2026', 80000), budget('tech', '2025', 20000)];
 
   it('adds up the year against its yearly budget, with the running total and biggest month', () => {
-    const year = yearlyYear(expenses, budgets, ['clothes', 'tech'], '2026', '2026-04-10');
+    const year = yearlyYear(expenses, sum(budgets, ['clothes', 'tech']), '2026', '2026-04-10');
     expect(year).toMatchObject({ spent: 43000, budget: 100000, running: [6000, 6000, 43000, 43000] });
     expect(year.biggest).toEqual({ month: '2026-03', spent: 37000 });
     expect(year.months.filter((m) => m.started)).toHaveLength(4);
   });
 
   it('has no biggest month and no budget when there is nothing', () => {
-    const year = yearlyYear([], [], ['clothes'], '2026', '2026-04-10');
+    const year = yearlyYear([], sum([], ['clothes']), '2026', '2026-04-10');
     expect(year).toMatchObject({ spent: 0, budget: 0, biggest: null });
   });
 });
@@ -115,9 +118,9 @@ describe('categoryRows', () => {
 describe('budget steps', () => {
   it('leaves out an empty start and names a gap', () => {
     const budgets = [budget('dining', '2026-06', 14000), budget('dining', '2026-09', 0), budget('dining', '2026-11', 20000)];
-    expect(monthlyYear([], budgets, ['dining'], '2026', '2026-12-01', pounds).budgetSteps).toBe(
+    expect(monthlyYear([], sum(budgets, ['dining']), '2026', '2026-12-01', pounds).budgetSteps).toBe(
       '£140 from Jun, then none from Sep, then £200 from Nov',
     );
-    expect(monthlyYear([], [], ['dining'], '2026', '2026-12-01', pounds).budgetSteps).toBeNull();
+    expect(monthlyYear([], sum([], ['dining']), '2026', '2026-12-01', pounds).budgetSteps).toBeNull();
   });
 });

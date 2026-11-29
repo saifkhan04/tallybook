@@ -365,16 +365,32 @@ it('sets a budget from home and shows what is left to spend', async () => {
   fireEvent.change(dining, { target: { value: '250' } });
   fireEvent.blur(dining);
   fireEvent.change(sheet.getByLabelText('Groceries budget slider'), { target: { value: '15000' } });
-  expect(sheet.getByText('£400.00')).toBeTruthy();
   expect(dining.value).toBe('£250');
   expect(save.disabled).toBe(false);
+
+  // The total is its own number: empty until set, or the categories added up with the switch on.
+  const total = sheet.getByLabelText('Total budget') as HTMLInputElement;
+  const addUp = sheet.getByRole('switch', { name: /Add up category budgets/ }) as HTMLInputElement;
+  expect(total.value).toBe('');
+  expect(addUp.checked).toBe(false);
+  expect(sheet.getByText('Categories add up to £400')).toBeTruthy();
+  fireEvent.click(addUp);
+  expect(total.value).toBe('£400');
+  // Typing a total of your own turns the switch off.
+  fireEvent.focus(total);
+  fireEvent.change(total, { target: { value: '2,000' } });
+  fireEvent.blur(total);
+  expect(total.value).toBe('£2,000');
+  expect(addUp.checked).toBe(false);
 
   await act(async () => {
     fireEvent.click(save);
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const summary = await screen.findByRole('region', { name: /^Budget for/ });
-  expect(within(summary).getByRole('img', { name: /0% of the budget spent; £400.00 left/ })).toBeTruthy();
+  expect(within(summary).getByRole('img', { name: /0% of the budget spent; £2,000.00 left/ })).toBeTruthy();
+  // Each tile keeps its own budget.
+  expect(within(screen.getByRole('list', { name: 'Categories' })).getByRole('button', { name: /Dining.*£250/ })).toBeTruthy();
   expect(within(summary).getByText('0% spent')).toBeTruthy();
   expect(within(summary).getByText('Spent')).toBeTruthy();
   expect(within(summary).getByText('Budget')).toBeTruthy();
@@ -684,6 +700,9 @@ it('shows Reports for the home ledger, all ledgers, a yearly ledger, and opens a
       { ...budget, id: 'b1', ledgerCategoryId: lcOf('Everyday', 'Dining'), startsFrom: `${year}-01`, amount: 20000 },
       { ...budget, id: 'b2', ledgerCategoryId: lcOf('Shopping', 'Clothes'), startsFrom: year, amount: 80000 },
     ]);
+    // Shopping's total adds up its category budgets.
+    const shopping = (await db.ledgers.toArray()).find((l) => l.name === 'Shopping')!;
+    await db.ledgerBudgets.add({ ...budget, id: 't1', ledgerId: shopping.id, startsFrom: year, amount: 0, auto: true });
   });
 
   fireEvent.click(tabs().getByRole('button', { name: 'Reports' }));
@@ -1279,4 +1298,28 @@ it('shows a ledger’s Subscriptions page with what’s paid, its subscriptions,
   expect(await sheet.findByText(/Goes in Everyday › Subscriptions/)).toBeTruthy();
   fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('lists every ledger in Settings › Budgets and opens the chosen ledger’s budget sheet', async () => {
+  render(<App />);
+  await screen.findByRole('navigation', { name: 'Tabs' });
+  fireEvent.click(tabs().getByRole('button', { name: 'Settings' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Budgets/ }));
+  expect(await screen.findByRole('heading', { name: 'Budgets', level: 1 })).toBeTruthy();
+  const list = within(await screen.findByRole('list', { name: 'Ledgers' }));
+  expect(list.getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(':')[0])).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
+  expect(list.getByRole('button', { name: /^Life: No total yet\. No category budgets/ })).toBeTruthy();
+
+  // Life, not the home ledger, opens: a yearly budget.
+  fireEvent.click(list.getByRole('button', { name: /^Life/ }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Yearly budget' }));
+  const total = sheet.getByLabelText('Total budget') as HTMLInputElement;
+  fireEvent.focus(total);
+  fireEvent.change(total, { target: { value: '3000' } });
+  fireEvent.blur(total);
+  await act(async () => {
+    fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await list.findByRole('button', { name: /^Life: £3,000 a year/ })).toBeTruthy();
 });

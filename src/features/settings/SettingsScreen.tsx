@@ -23,6 +23,7 @@ export interface SettingsScreenProps {
   onOpenRecurring: () => void;
   onOpenCategories: () => void;
   onOpenLedgers: () => void;
+  onOpenBudgets: () => void;
   /** Called after Erase all data, so the app can start again from Welcome. */
   onErased: () => void;
 }
@@ -42,6 +43,7 @@ export function SettingsScreen({
   onOpenRecurring,
   onOpenCategories,
   onOpenLedgers,
+  onOpenBudgets,
   onErased,
 }: SettingsScreenProps) {
   const lastBackup = getLastBackupAt();
@@ -89,6 +91,18 @@ export function SettingsScreen({
           Budgets
         </h2>
         <div className={styles.group}>
+          <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpenBudgets}>
+            <span className={`${styles.rowIcon} ${styles.budgetsIcon}`}>
+              <Icon name="target" size={18} />
+            </span>
+            <span className={styles.rowText}>
+              <span className={styles.rowName}>Budgets</span>
+              <span className={styles.rowDetail}>Each ledger's total and its category budgets</span>
+            </span>
+            <span className={styles.chevron}>
+              <Icon name="chevron-right" size={16} strokeWidth={2.5} />
+            </span>
+          </HapticButton>
           <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpenLedgers}>
             <span className={`${styles.rowIcon} ${styles.ledgersIcon}`}>
               <Icon name="layers" size={18} />

@@ -16,6 +16,7 @@ function sample(): Backup {
       ],
       ledgerCategories: [{ id: 'lc1', ledgerId: 'l1', categoryId: 'c1', sortOrder: 0, archived: false, ...sync }],
       budgets: [{ id: 'b1', ledgerCategoryId: 'lc1', startsFrom: '2026-01', amount: 20000, ...sync }],
+      ledgerBudgets: [{ id: 't1', ledgerId: 'l1', startsFrom: '2026-01', amount: 150000, auto: false, ...sync }],
       recurring: [],
       expenses: [
         { id: 'e1', ledgerCategoryId: 'lc1', subcategoryId: 's1', amount: 1250, date: '2026-11-20', note: null, recurringId: null, ...sync },
@@ -216,6 +217,18 @@ it('refuses a backup with an unknown built-in category or a payment note that is
   expect(problem({ ...original, tables: { ...original.tables, recurring: [payment] } })).toBe('damaged');
   const odd = { ...original.tables.categories[0]!, builtIn: 'bills' };
   expect(problem({ ...original, tables: { ...original.tables, categories: [odd] } })).toBe('damaged');
+});
+
+it('restores a version 10 backup with no ledger totals, and refuses a damaged total', () => {
+  const original = sample();
+  const v10 = JSON.parse(JSON.stringify(original)) as Record<string, any>;
+  v10['schemaVersion'] = 10;
+  delete v10['tables'].ledgerBudgets;
+  const result = parse(v10);
+  expect(result.ok).toBe(true);
+  if (result.ok) expect(result.backup.tables.ledgerBudgets).toEqual([]);
+  const damaged = { ...original.tables.ledgerBudgets[0]!, auto: 'yes' };
+  expect(problem({ ...original, tables: { ...original.tables, ledgerBudgets: [damaged] } })).toBe('damaged');
 });
 
 it('refuses a backup whose payment has no name or an unknown frequency', () => {

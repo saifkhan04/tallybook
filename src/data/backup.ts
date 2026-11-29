@@ -14,12 +14,13 @@ const tablesOf = (db: TallyDatabase) => BACKUP_TABLES.map((name) => db.table(nam
 /** Copies every row of every table, deleted ones included, in one consistent read. */
 export async function createBackup(db: TallyDatabase, now: Date): Promise<Backup> {
   return db.transaction('r', tablesOf(db), async () => {
-    const [categories, subcategories, ledgers, ledgerCategories, budgets, recurring, expenses] = await Promise.all([
+    const [categories, subcategories, ledgers, ledgerCategories, budgets, ledgerBudgets, recurring, expenses] = await Promise.all([
       db.categories.toArray(),
       db.subcategories.toArray(),
       db.ledgers.toArray(),
       db.ledgerCategories.toArray(),
       db.budgets.toArray(),
+      db.ledgerBudgets.toArray(),
       db.recurring.toArray(),
       db.expenses.toArray(),
     ]);
@@ -27,7 +28,7 @@ export async function createBackup(db: TallyDatabase, now: Date): Promise<Backup
       format: BACKUP_FORMAT,
       schemaVersion: db.verno,
       createdAt: now.toISOString(),
-      tables: { categories, subcategories, ledgers, ledgerCategories, budgets, recurring, expenses },
+      tables: { categories, subcategories, ledgers, ledgerCategories, budgets, ledgerBudgets, recurring, expenses },
     };
   });
 }

@@ -17,6 +17,82 @@ export interface Budget extends SyncFields {
   amount: Pence;
 }
 
+/**
+ * A ledger's own budget: the most it can spend in a month (or year), from a
+ * period onwards. It's separate from its categories' budgets, which don't
+ * have to add up to it. With `auto` on, the total is whatever the category
+ * budgets add up to in each period, and `amount` only records the sum when it
+ * was saved. An amount of 0 without `auto` means "no total" from then on.
+ */
+export interface LedgerBudget extends SyncFields {
+  id: Id;
+  ledgerId: Id;
+  startsFrom: PeriodKey;
+  amount: Pence;
+  auto: boolean;
+}
+
+/** A ledger's total budget in a period, and whether it adds up its categories. */
+export interface LedgerTotal {
+  /** 0 when there's no total. */
+  amount: Pence;
+  auto: boolean;
+}
+
+/** The ledger's total row in force in a period: the latest that started on or before it. */
+function totalRowInForce(totals: readonly LedgerBudget[], ledgerId: Id, key: PeriodKey): LedgerBudget | undefined {
+  let found: LedgerBudget | undefined;
+  for (const row of totals) {
+    if (row.deletedAt !== null || row.ledgerId !== ledgerId || row.startsFrom > key) continue;
+    if (!found || row.startsFrom > found.startsFrom) found = row;
+  }
+  return found;
+}
+
+/** The ledger's total in a period: its own amount, or with `auto` its category budgets added up. */
+export function ledgerTotal(
+  totals: readonly LedgerBudget[],
+  budgets: readonly Budget[],
+  ledgerId: Id,
+  ledgerCategoryIds: readonly Id[],
+  key: PeriodKey,
+): LedgerTotal {
+  const row = totalRowInForce(totals, ledgerId, key);
+  if (!row) return { amount: 0, auto: false };
+  if (!row.auto) return { amount: row.amount, auto: false };
+  return { amount: ledgerBudget(budgets, ledgerCategoryIds, key).total, auto: true };
+}
+
+/** One change to the ledger totals table. */
+export type LedgerBudgetChange = { type: 'put'; total: LedgerBudget } | { type: 'delete'; id: Id };
+
+/**
+ * What to save so that, from `startsFrom` onwards, the ledger's total is
+ * `amount` (or adds up its categories). Earlier periods keep theirs; totals
+ * planned for later are replaced. Nothing is saved when it's already so.
+ */
+export function planTotalSave(
+  existing: readonly LedgerBudget[],
+  ledgerId: Id,
+  total: { amount: Pence; auto: boolean },
+  startsFrom: PeriodKey,
+  makeTotal: () => LedgerBudget,
+): LedgerBudgetChange[] {
+  const own = existing.filter((t) => t.deletedAt === null && t.ledgerId === ledgerId);
+  const changes: LedgerBudgetChange[] = own.filter((t) => t.startsFrom > startsFrom).map((t) => ({ type: 'delete', id: t.id }));
+  const same = own.find((t) => t.startsFrom === startsFrom);
+  const before = totalRowInForce(own.filter((t) => t.startsFrom < startsFrom), ledgerId, startsFrom);
+  const matches = (row: LedgerBudget | undefined) =>
+    row ? row.auto === total.auto && (total.auto || row.amount === total.amount) : !total.auto && total.amount === 0;
+  if (same) {
+    if (matches(before)) changes.push({ type: 'delete', id: same.id });
+    else if (same.auto !== total.auto || same.amount !== total.amount) changes.push({ type: 'put', total: { ...same, ...total } });
+  } else if (!matches(before)) {
+    changes.push({ type: 'put', total: makeTotal() });
+  }
+  return changes;
+}
+
 export function periodKey(period: Period, date: IsoDate): PeriodKey {
   return period === 'month' ? monthOf(date) : date.slice(0, 4);
 }
@@ -52,7 +128,7 @@ export function budgetInForce(budgets: readonly Budget[], ledgerCategoryId: Id, 
   return found?.amount ?? 0;
 }
 
-/** Every category's budget in a period, and their total (a ledger's budget is the sum of its categories'). */
+/** Every category's budget in a period, and what they add up to (not the ledger's own total; see `ledgerTotal`). */
 export function ledgerBudget(
   budgets: readonly Budget[],
   ledgerCategoryIds: readonly Id[],

@@ -8,6 +8,7 @@ export type Screen =
   | { name: 'settings' }
   | { name: 'backup' }
   | { name: 'recurring' }
+  | { name: 'budgets' }
   | { name: 'ledgers' }
   /** One ledger, to edit. */
   | { name: 'ledgerEdit'; ledgerId: string }
@@ -31,6 +32,7 @@ export const paths = {
   settings: '/settings',
   backup: '/settings/backup',
   recurring: '/settings/recurring',
+  budgets: '/settings/budgets',
   ledgers: '/settings/ledgers',
   ledgerEdit: (ledgerId: string) => `/settings/ledgers/${encodeURIComponent(ledgerId)}`,
   categories: '/settings/categories',
@@ -62,6 +64,7 @@ export function screenFor(location: string): Screen {
   if (url.pathname === paths.settings) return { name: 'settings' };
   if (url.pathname === paths.backup) return { name: 'backup' };
   if (url.pathname === paths.recurring) return { name: 'recurring' };
+  if (url.pathname === paths.budgets) return { name: 'budgets' };
   if (url.pathname === paths.ledgers) return { name: 'ledgers' };
   const ledgerEdit = /^\/settings\/ledgers\/([^/]+)$/.exec(url.pathname);
   if (ledgerEdit) return { name: 'ledgerEdit', ledgerId: decodeURIComponent(ledgerEdit[1]!) };

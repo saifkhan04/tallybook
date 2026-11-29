@@ -1,4 +1,4 @@
-import { budgetInForce, type Budget } from './budget.ts';
+import { budgetInForce, type Budget, type PeriodKey } from './budget.ts';
 import { monthsOfYear } from './categoryStats.ts';
 import { formatMonth, monthOf, type IsoDate } from './dates.ts';
 import type { Id } from './model.ts';
@@ -31,7 +31,7 @@ export const shortMonthName = (month: string) => formatMonth(month).split(' ')[0
 
 /**
  * A monthly ledger's year: what was spent and budgeted in the months so far,
- * and the monthly budget in force each month (from its categories' budgets).
+ * and the ledger's total budget in force each month.
  */
 export interface MonthlyYear {
   spent: Pence;
@@ -47,18 +47,17 @@ export interface MonthlyYear {
 
 export function monthlyYear(
   expenses: readonly Spend[],
-  budgets: readonly Budget[],
-  ledgerCategoryIds: readonly Id[],
+  /** The ledger's total budget in a month (see `ledgerTotal`); 0 with none. */
+  totalFor: (month: PeriodKey) => Pence,
   year: string,
   today: IsoDate,
   formatAmount: (amount: Pence) => string,
 ): MonthlyYear {
   const byMonth = spentByMonth(expenses, year);
   const started = new Set(monthsSoFar(year, today));
-  const budgetFor = (month: string) => ledgerCategoryIds.reduce((sum, id) => sum + budgetInForce(budgets, id, month), 0);
   const months = monthsOfYear(year).map((month) => {
     const spent = byMonth.get(month) ?? 0;
-    const budget = budgetFor(month);
+    const budget = totalFor(month);
     return { month, spent, budget, over: budget > 0 && spent > budget, started: started.has(month) };
   });
   const soFar = months.filter((m) => m.started);
@@ -109,7 +108,7 @@ export function categoryTotals(expenses: readonly Spend[]): { ledgerCategoryId: 
 /** A yearly ledger's year: spending against the yearly budget, the running total and the biggest month. */
 export interface YearlyYear {
   spent: Pence;
-  /** The year's budget (the sum of its categories' budgets); 0 with none. */
+  /** The ledger's total budget for the year; 0 with none. */
   budget: Pence;
   months: { month: string; spent: Pence; started: boolean }[];
   /** The running total at the end of each month so far. */
@@ -120,8 +119,8 @@ export interface YearlyYear {
 
 export function yearlyYear(
   expenses: readonly Spend[],
-  budgets: readonly Budget[],
-  ledgerCategoryIds: readonly Id[],
+  /** The ledger's total budget in a year (see `ledgerTotal`); 0 with none. */
+  totalFor: (year: PeriodKey) => Pence,
   year: string,
   today: IsoDate,
 ): YearlyYear {
@@ -132,7 +131,7 @@ export function yearlyYear(
   for (const m of months) if (m.spent > 0 && (biggest === null || m.spent > biggest.spent)) biggest = m;
   return {
     spent: months.reduce((sum, m) => sum + m.spent, 0),
-    budget: ledgerCategoryIds.reduce((sum, id) => sum + budgetInForce(budgets, id, year), 0),
+    budget: totalFor(year),
     months,
     running: runningTotals(byMonth, year, today),
     biggest: biggest && { month: biggest.month, spent: biggest.spent },

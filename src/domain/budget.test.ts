@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   budgetInForce,
   ledgerBudget,
+  ledgerTotal,
+  planTotalSave,
   nextPeriodKey,
   previousPeriodKey,
   spentByCategory,
@@ -9,6 +11,7 @@ import {
   planBudgetSave,
   progress,
   type Budget,
+  type LedgerBudget,
 } from './budget.ts';
 
 const sync = { ownerId: null, updatedAt: '2026-11-28T09:30:00.000Z', deletedAt: null };
@@ -140,5 +143,63 @@ describe('planBudgetSave', () => {
     const existing = [budget('a', 'dining', '2026-01', 20000)];
     const [change] = planBudgetSave(existing, new Map([['dining', 0]]), '2026-12', make);
     expect(change).toMatchObject({ type: 'put', budget: { ledgerCategoryId: 'dining', amount: 0 } });
+  });
+});
+
+const total = (id: string, startsFrom: string, amount: number, auto = false, deletedAt: string | null = null): LedgerBudget => ({
+  id,
+  ledgerId: 'everyday',
+  startsFrom,
+  amount,
+  auto,
+  ...sync,
+  deletedAt,
+});
+
+describe('ledgerTotal', () => {
+  const budgets = [budget('b1', 'dining', '2026-01', 20000), budget('b2', 'groceries', '2026-01', 30000), budget('b3', 'dining', '2026-06', 25000)];
+  const ids = ['dining', 'groceries'];
+
+  it('is its own amount, separate from what the categories add up to', () => {
+    const totals = [total('t1', '2026-01', 150000), total('t2', '2026-09', 180000), total('gone', '2026-10', 1, false, 'x')];
+    expect(ledgerTotal([], budgets, 'everyday', ids, '2026-03')).toEqual({ amount: 0, auto: false });
+    expect(ledgerTotal(totals, budgets, 'everyday', ids, '2025-12')).toEqual({ amount: 0, auto: false });
+    expect(ledgerTotal(totals, budgets, 'everyday', ids, '2026-03')).toEqual({ amount: 150000, auto: false });
+    expect(ledgerTotal(totals, budgets, 'everyday', ids, '2026-11')).toEqual({ amount: 180000, auto: false });
+    expect(ledgerTotal(totals, budgets, 'life', ids, '2026-11')).toEqual({ amount: 0, auto: false });
+  });
+
+  it('adds up the category budgets in force each period when it is set to', () => {
+    // The stored amount is only what the sum was when saved.
+    const totals = [total('t1', '2026-01', 1, true)];
+    expect(ledgerTotal(totals, budgets, 'everyday', ids, '2026-03')).toEqual({ amount: 50000, auto: true });
+    expect(ledgerTotal(totals, budgets, 'everyday', ids, '2026-07')).toEqual({ amount: 55000, auto: true });
+  });
+});
+
+describe('planTotalSave', () => {
+  const make = () => total('new', '2026-11', 200000);
+
+  it('adds a total from a period, replacing totals planned for later', () => {
+    const existing = [total('t1', '2026-01', 150000), total('later', '2027-01', 300000)];
+    expect(planTotalSave(existing, 'everyday', { amount: 200000, auto: false }, '2026-11', make)).toEqual([
+      { type: 'delete', id: 'later' },
+      { type: 'put', total: make() },
+    ]);
+  });
+
+  it('changes a total saved for the same period, or drops it when it matches the one before', () => {
+    const existing = [total('t1', '2026-01', 150000), total('same', '2026-11', 170000)];
+    expect(planTotalSave(existing, 'everyday', { amount: 0, auto: true }, '2026-11', make)).toEqual([
+      { type: 'put', total: { ...existing[1]!, amount: 0, auto: true } },
+    ]);
+    expect(planTotalSave(existing, 'everyday', { amount: 150000, auto: false }, '2026-11', make)).toEqual([{ type: 'delete', id: 'same' }]);
+  });
+
+  it('saves nothing when nothing changes, including no total at all', () => {
+    expect(planTotalSave([total('t1', '2026-01', 150000)], 'everyday', { amount: 150000, auto: false }, '2026-11', make)).toEqual([]);
+    expect(planTotalSave([total('t1', '2026-01', 9, true)], 'everyday', { amount: 50000, auto: true }, '2026-11', make)).toEqual([]);
+    expect(planTotalSave([], 'everyday', { amount: 0, auto: false }, '2026-11', make)).toEqual([]);
+    expect(planTotalSave([total('other', '2026-01', 5, false)].map((t) => ({ ...t, ledgerId: 'life' })), 'everyday', { amount: 0, auto: false }, '2026-11', make)).toEqual([]);
   });
 });

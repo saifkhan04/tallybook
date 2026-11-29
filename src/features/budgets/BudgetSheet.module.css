@@ -62,33 +62,9 @@
   color: var(--text-2);
 }
 
-.total {
-  margin: -8px 0 0;
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
 
-.allocation {
-  display: flex;
-  gap: 2px;
-  height: 14px;
-  border-radius: 999px;
-  overflow: hidden;
-}
 
-.allocation > span {
-  flex-basis: 0;
-  height: 100%;
-  background: var(--ink);
-  transition: flex-grow 160ms ease-out;
-}
 
-.allocation > .allocationEmpty {
-  flex-grow: 1;
-  background: var(--control);
-}
 
 .segmented {
   padding: 4px;
@@ -208,4 +184,78 @@
   color: var(--danger-text);
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+/* The total: a large amount, typed like the category ones. */
+.totalAmount {
+  width: 100%;
+  margin: -6px 0 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.totalAmount::placeholder {
+  color: var(--text-2);
+}
+
+.totalAmount:focus {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.amount::placeholder {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.autoRow {
+  min-height: 48px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.autoText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.autoName {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+/* A native iOS switch (the switch attribute); a plain checkbox elsewhere. */
+.switch {
+  flex: none;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.sectionHead {
+  margin: 4px 4px -4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 800;
 }

@@ -90,7 +90,7 @@ it('upgrades v7 Life defaults once, preserving customisations, visibility and fi
     await old.table('budgets').add(budget);
     old.close();
     await upgraded.open();
-    expect(upgraded.verno).toBe(10);
+    expect(upgraded.verno).toBe(11);
     for (const { recurring: _type, ...row } of categories) {
       expect(await upgraded.categories.get(row.id)).toEqual({
         ...row,
@@ -165,7 +165,7 @@ it('upgrades version 8 payments and archives old Subscriptions subcategories', a
       date: '2026-10-01', note: 'Past payment', recurringId: 'r-sub', ...sync });
     old.close();
     await upgraded.open();
-    expect(upgraded.verno).toBe(10);
+    expect(upgraded.verno).toBe(11);
 
     const categories = Object.fromEntries((await upgraded.categories.toArray()).map((c) => [c.id, c]));
     expect(categories['bills']!.name).toBe('Utilities');
@@ -254,7 +254,7 @@ it('upgrades version 9: Subscriptions becomes built in, and payment names leave 
     ]);
     old.close();
     await upgraded.open();
-    expect(upgraded.verno).toBe(10);
+    expect(upgraded.verno).toBe(11);
     expect(await upgraded.categories.get('subs')).toMatchObject({ builtIn: 'subscriptions', icon: 'repeat', colour: 'violet', archived: false });
     expect((await upgraded.categories.get('dining'))!.builtIn).toBeUndefined();
     expect((await upgraded.recurring.get('netflix'))!.note).toBeNull();
