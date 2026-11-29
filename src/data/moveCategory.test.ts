@@ -36,7 +36,7 @@ const clean = <T extends { updatedAt: string }>(rows: T[]) => rows.map((row) => 
   .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 
 it('summarises live past expenses and offers all active destinations in order, including hidden ones', async () => {
-  const source = await placement('Life', 'Gifts');
+  const source = await placement('Giving', 'Partner');
   const everyday = await ledger('Everyday');
   const shopping = await ledger('Shopping');
   await spend(source.ledgerCategory.id, '2025-03-01', 100);
@@ -55,7 +55,7 @@ it('summarises live past expenses and offers all active destinations in order, i
 });
 
 it('leaves history in the old ledger by default, moves future-dated entries and keeps dates and subcategories', async () => {
-  const source = await placement('Life', 'Gifts');
+  const source = await placement('Giving', 'Partner');
   const destination = await ledger('Everyday');
   const old = await spend(source.ledgerCategory.id, '2025-07-02');
   const current = await addExpense(db, { ledgerCategoryId: source.ledgerCategory.id, subcategoryId: source.subcategories[0]!.id, amount: 3210, date: today, note: 'Sample flowers' }, now);
@@ -87,7 +87,7 @@ it('moves history across monthly and yearly ledgers without changing IDs, amount
 });
 
 it('keeps prior budgets in the source, stops its current and planned budgets, and restores exact rows on Undo', async () => {
-  const source = await placement('Life', 'Gifts');
+  const source = await placement('Giving', 'Partner');
   const target = await ledger('Everyday');
   for (const [key, amount] of [['2025', 10000], ['2026', 20000], ['2027', 30000]] as const) {
     await saveBudgets(db, new Map([[source.ledgerCategory.id, amount]]), key, now);
@@ -138,7 +138,7 @@ it('reactivates an archived destination placement without reviving its stopped b
 });
 
 it('catches up only the source before moving recurring rules, preserving schedules and preventing duplicate payments', async () => {
-  const source = await placement('Life', 'Gifts');
+  const source = await placement('Giving', 'Partner');
   const target = await ledger('Everyday');
   const input = { ledgerCategoryId: source.ledgerCategory.id, amount: 700, name: 'Sample plan', note: null, kind: 'bill' as const, every: 'month' as const, startDate: '2026-10-01', endDate: null };
   const rule = await addRecurring(db, input, '2026-10-01', now);
@@ -169,7 +169,7 @@ it('catches up only the source before moving recurring rules, preserving schedul
 });
 
 it('soft-deletes an unused placement created by the move on Undo, but preserves spending entered there afterwards', async () => {
-  const source = await placement('Life', 'Gifts');
+  const source = await placement('Giving', 'Partner');
   const target = await ledger('Travel');
   const first = await moveCategory(db, source.ledgerCategory.id, target.id, false, today, now);
   await undoMoveCategory(db, first.snapshot, later);
@@ -183,7 +183,7 @@ it('soft-deletes an unused placement created by the move on Undo, but preserves 
 });
 
 it('rolls back every change if the final source update fails', async () => {
-  const source = await placement('Life', 'Gifts');
+  const source = await placement('Giving', 'Partner');
   const target = await ledger('Travel');
   await spend(source.ledgerCategory.id);
   await saveBudgets(db, new Map([[source.ledgerCategory.id, 20000]]), '2025', now);
@@ -195,7 +195,7 @@ it('rolls back every change if the final source update fails', async () => {
 });
 
 it('serialises competing moves, so one category cannot be moved twice', async () => {
-  const source = await placement('Life', 'Gifts');
+  const source = await placement('Giving', 'Partner');
   const [everyday, travel] = await Promise.all([ledger('Everyday'), ledger('Travel')]);
   const results = await Promise.allSettled([
     moveCategory(db, source.ledgerCategory.id, everyday.id, true, today, now),
@@ -207,7 +207,7 @@ it('serialises competing moves, so one category cannot be moved twice', async ()
 
 describe('invalid moves', () => {
   it('refuses the same ledger, missing targets and archived or deleted destinations', async () => {
-    const source = await placement('Life', 'Gifts');
+    const source = await placement('Giving', 'Partner');
     const target = await ledger('Travel');
     await expect(moveCategory(db, source.ledgerCategory.id, source.ledgerCategory.ledgerId, true, today, now)).rejects.toMatchObject({ problem: 'same-ledger' });
     await expect(moveCategory(db, source.ledgerCategory.id, 'missing', true, today, now)).rejects.toMatchObject({ problem: 'destination-unavailable' });
@@ -218,7 +218,7 @@ describe('invalid moves', () => {
   });
 
   it.each(['category', 'ledger', 'placement', 'deleted-placement', 'missing'] as const)('refuses an unavailable source: %s', async (kind) => {
-    const source = await placement('Life', 'Gifts');
+    const source = await placement('Giving', 'Partner');
     const target = await ledger('Travel');
     if (kind === 'category') await db.categories.update(source.category.id, { archived: true });
     if (kind === 'ledger') await db.ledgers.update(source.ledgerCategory.ledgerId, { archived: true });
@@ -230,7 +230,7 @@ describe('invalid moves', () => {
   });
 
   it('shows no destinations when every other ledger is archived or deleted', async () => {
-    const source = await placement('Life', 'Gifts');
+    const source = await placement('Giving', 'Partner');
     for (const l of await listLedgers(db)) if (l.id !== source.ledgerCategory.ledgerId) await archiveLedger(db, l.id, today, now);
     expect((await getMoveCategoryView(db, source.ledgerCategory.id, today))!.destinations).toEqual([]);
   });

@@ -60,7 +60,7 @@ describe('seedIfEmpty', () => {
   it('saves the whole starter category list with sync fields', async () => {
     const categories = await db.categories.toArray();
     // Subscriptions isn't a starter: it's made with the first subscription.
-    expect(categories).toHaveLength(19);
+    expect(categories).toHaveLength(21);
     expect(categories.some((c) => c.name === 'Subscriptions' || c.builtIn)).toBe(false);
     // Bills and subscriptions are payment types now, so no category has a type of its own.
     expect(categories.every((c) => !('recurring' in c))).toBe(true);
@@ -70,22 +70,22 @@ describe('seedIfEmpty', () => {
   it('does nothing the second time', async () => {
     await seedIfEmpty(db, now);
     expect(await db.ledgers.count()).toBe(4);
-    expect(await db.categories.count()).toBe(19);
+    expect(await db.categories.count()).toBe(21);
   });
 
-  it('creates Everyday, Life, Shopping and Travel with their templates', async () => {
+  it('creates Everyday, Giving, Shopping and Travel with their templates', async () => {
     const ledgers = await listLedgers(db);
     expect(ledgers.map((l) => [l.name, l.period, l.colour])).toEqual([
       ['Everyday', 'month', 'indigo'],
-      ['Life', 'year', 'violet'],
+      ['Giving', 'year', 'violet'],
       ['Shopping', 'year', 'amber'],
       ['Travel', 'year', 'sky'],
     ]);
     const names = async (index: number) =>
       (await getLedgerView(db, ledgers[index]!.id))!.categories.map((c) => c.category.name);
-    expect(await names(1)).toEqual(['Gifts', 'Self care', 'Charity']);
-    expect((await getLedgerView(db, ledgers[1]!.id))!.categories.map((c) => c.category.colour)).toEqual(['rose', 'sky', 'green']);
-    expect(await names(2)).toEqual(['Clothes', 'Electronics', 'Tech accessories', 'Home', 'Fitness']);
+    expect(await names(1)).toEqual(['Partner', 'Family', 'Friends', 'Charity']);
+    expect((await getLedgerView(db, ledgers[1]!.id))!.categories.map((c) => c.category.colour)).toEqual(['rose', 'amber', 'teal', 'green']);
+    expect(await names(2)).toEqual(['Clothes', 'Electronics', 'Tech accessories', 'Home', 'Fitness', 'Self care']);
     expect(await names(3)).toEqual([
       'Flights',
       'Accommodation',
@@ -201,7 +201,7 @@ describe('editing expenses', () => {
     const [everydayLedger, life] = await listLedgers(db);
     const view = (await getLedgerView(db, everydayLedger!.id))!;
     const lifeView = (await getLedgerView(db, life!.id))!;
-    const gifts = lifeView.categories.find((c) => c.category.name === 'Gifts')!;
+    const gifts = lifeView.categories.find((c) => c.category.name === 'Partner')!;
     const saved = await addExpense(
       db,
       { ledgerCategoryId: view.categories[2]!.ledgerCategory.id, subcategoryId: null, amount: 4000, date: '2026-11-20', note: 'Flowers' },

@@ -284,7 +284,7 @@ describe('schema upgrades', () => {
     await upgraded.delete();
   });
 
-  it('adds Life, Shopping and Travel to a database at version 3 that only has Everyday', async () => {
+  it('adds Giving, Shopping and Travel to a database at version 3 that only has Everyday', async () => {
     const name = `test-${newId()}`;
     const v3 = new Dexie(name);
     v3.version(3).stores({
@@ -327,14 +327,14 @@ describe('schema upgrades', () => {
 
     const upgraded = new TallyDatabase(name);
     const ledgers = await listLedgers(upgraded);
-    expect(ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
+    expect(ledgers.map((l) => l.name)).toEqual(['Everyday', 'Giving', 'Shopping', 'Travel']);
     expect(ledgers[0]).toMatchObject({ id: 'everyday', colour: 'indigo', icon: 'wallet' });
     expect(await upgraded.categories.count()).toBe(STARTER_CATEGORIES.length);
     expect(await upgraded.expenses.get('e1')).toMatchObject({ ledgerCategoryId: 'lc0', amount: 100 });
     const life = await getLedgerView(upgraded, ledgers[1]!.id);
-    const giftsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Gifts');
-    // Reuses the Gifts category that version 3 saved.
-    expect(life!.categories.find((c) => c.category.name === 'Gifts')!.category.id).toBe(`c${giftsId}`);
+    const giftsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Partner');
+    // Reuses the Partner category that version 3 saved.
+    expect(life!.categories.find((c) => c.category.name === 'Partner')!.category.id).toBe(`c${giftsId}`);
     expect((await upgraded.ledgerCategories.get('lc0'))!.archived).toBe(false);
     await upgraded.delete();
   });

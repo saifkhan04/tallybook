@@ -17,7 +17,7 @@ These are the words used in code, the database and the UI.
 |---|---|
 | **Category** | An entry in the shared category list, such as Dining or Transport, with a name, icon and colour. |
 | **Subcategory** | An optional finer split inside a category, such as Dining > Cafés. Budgets are never set per subcategory. |
-| **Ledger** | A budget built from categories, such as Everyday, Life, Shopping or Travel. Its **period** is `month` or `year`. |
+| **Ledger** | A budget built from categories, such as Everyday, Giving, Shopping or Travel. Its **period** is `month` or `year`. |
 | **Ledger category** | A category placed in a ledger. The same category in two ledgers is two separate ledger categories, and their totals never combine. |
 | **Template** | A ready-made ledger (name, period, categories) used to create a new ledger, which can then be changed. |
 | **Budget** | A ledger's **total** (the most it can spend in a month or year) and, optionally, a budget for each of its categories (the most that category can take). Each is saved with the period it starts from. They're separate: category budgets don't have to add up to the total, and can add up to more. A total can instead **add up its category budgets**, in which case it follows them period by period. |

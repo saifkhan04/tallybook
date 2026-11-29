@@ -56,6 +56,6 @@ describe('erase all data', () => {
     expect(await hasLedgers(db)).toBe(false);
     await seedIfEmpty(db, now);
     await seedIfEmpty(db, now);
-    expect((await listLedgers(db)).map((l) => l.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
+    expect((await listLedgers(db)).map((l) => l.name)).toEqual(['Everyday', 'Giving', 'Shopping', 'Travel']);
   });
 });

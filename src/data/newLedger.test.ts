@@ -142,12 +142,12 @@ describe('creating a ledger', () => {
       { ...fields, name: 'Wedding', period: 'month' },
       [
         { kind: 'typed', name: '  Venue  hire ' },
-        { kind: 'typed', name: 'gifts' },
+        { kind: 'typed', name: 'partner' },
         { kind: 'typed', name: 'Venue hire' },
       ],
       now,
     );
-    expect(await categoryNames(ledger.id)).toEqual(['Venue hire', 'Gifts']);
+    expect(await categoryNames(ledger.id)).toEqual(['Venue hire', 'Partner']);
     const venue = (await db.categories.toArray()).find((c) => c.name === 'Venue hire')!;
     expect(venue).toMatchObject({ icon: 'target', archived: false });
   });

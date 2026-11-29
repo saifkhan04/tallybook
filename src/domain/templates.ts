@@ -19,6 +19,9 @@ export interface LedgerTemplate {
   categories: readonly string[];
 }
 
+/** What was given, the same for each person in Giving. */
+const GIFT_TYPES = ['Flowers', 'Chocolates', 'Bags and accessories', 'Beauty and perfume', 'Clothes', 'Other'];
+
 /** The shared starter category list. Everything here can be changed in the app later. */
 export const STARTER_CATEGORIES: readonly CategoryTemplate[] = [
   {
@@ -57,12 +60,10 @@ export const STARTER_CATEGORIES: readonly CategoryTemplate[] = [
     colour: 'pink',
     subcategories: ['Experiences', 'Theatre', 'Cinema', 'Sports events', 'Museums and sightseeing'],
   },
-  {
-    name: 'Gifts',
-    icon: 'gift',
-    colour: 'rose',
-    subcategories: ['Flowers', 'Chocolates', 'Bags and accessories', 'Beauty and perfume', 'Clothes', 'Other'],
-  },
+  // Giving: one category per person or cause, each split by what was given.
+  { name: 'Partner', icon: 'heart', colour: 'rose', subcategories: GIFT_TYPES },
+  { name: 'Family', icon: 'home', colour: 'amber', subcategories: GIFT_TYPES },
+  { name: 'Friends', icon: 'users', colour: 'teal', subcategories: GIFT_TYPES },
   {
     name: 'Clothes',
     icon: 'shirt',
@@ -94,7 +95,7 @@ export const STARTER_CATEGORIES: readonly CategoryTemplate[] = [
     subcategories: ['Cases and covers', 'Screen protectors', 'Power banks', 'Cables and chargers', 'Earphones'],
   },
   { name: 'Fitness', icon: 'dumbbell', colour: 'lime', subcategories: ['Equipment', 'Sportswear'] },
-  { name: 'Charity', icon: 'heart', colour: 'green', subcategories: [] },
+  { name: 'Charity', icon: 'globe', colour: 'green', subcategories: [] },
   { name: 'Flights', icon: 'plane', colour: 'sky', subcategories: [] },
   { name: 'Accommodation', icon: 'bed', colour: 'indigo', subcategories: ['Hotel', 'Airbnb', 'Hostel'] },
   { name: 'Visa and documents', icon: 'id-card', colour: 'slate', subcategories: [] },
@@ -117,12 +118,12 @@ export const LEDGER_TEMPLATES: readonly LedgerTemplate[] = [
     categories: ['Utilities', 'Dining', 'Food on the go', 'Groceries', 'Transport', 'Entertainment'],
   },
   {
-    key: 'life',
-    name: 'Life',
-    icon: 'heart',
+    key: 'giving',
+    name: 'Giving',
+    icon: 'gift',
     colour: 'violet',
     period: 'year',
-    categories: ['Gifts', 'Self care', 'Charity'],
+    categories: ['Partner', 'Family', 'Friends', 'Charity'],
   },
   {
     key: 'shopping',
@@ -130,7 +131,7 @@ export const LEDGER_TEMPLATES: readonly LedgerTemplate[] = [
     icon: 'bag',
     colour: 'amber',
     period: 'year',
-    categories: ['Clothes', 'Electronics', 'Tech accessories', 'Home', 'Fitness'],
+    categories: ['Clothes', 'Electronics', 'Tech accessories', 'Home', 'Fitness', 'Self care'],
   },
   {
     key: 'travel',

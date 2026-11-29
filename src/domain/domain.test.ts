@@ -190,11 +190,11 @@ describe('describeExpense', () => {
       ).detail,
     ).toBe('Subscriptions · Family plan · Everyday · Repeats monthly');
     expect(
-      describeExpense({ note: null, recurringId: 'r1' }, { category: 'Life', subcategory: null, payment: 'Hinge', repeats: 'year', withoutCategory: true }),
+      describeExpense({ note: null, recurringId: 'r1' }, { category: 'Giving', subcategory: null, payment: 'Hinge', repeats: 'year', withoutCategory: true }),
     ).toEqual({ title: 'Hinge', detail: 'Repeats yearly' });
     // A payment that's gone leaves the category as the title.
-    expect(describeExpense({ note: null, recurringId: 'r1' }, { category: 'Life', subcategory: null, payment: null, repeats: 'year' })).toEqual({
-      title: 'Life',
+    expect(describeExpense({ note: null, recurringId: 'r1' }, { category: 'Giving', subcategory: null, payment: null, repeats: 'year' })).toEqual({
+      title: 'Giving',
       detail: 'Repeats yearly',
     });
   });

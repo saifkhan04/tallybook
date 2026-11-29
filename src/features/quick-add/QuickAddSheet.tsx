@@ -128,7 +128,7 @@ export function QuickAddSheet({
   const showKinds = forPayment && rec === undefined && newPayment?.kind === undefined;
   // A subscription goes in the ledger's built-in Subscriptions: no category to pick.
   const isSub = forPayment && kind === 'subscription';
-  // Repeats yearly by default in a yearly ledger (an annual subscription in Life), monthly otherwise.
+  // Repeats yearly by default in a yearly ledger (an annual subscription in Shopping), monthly otherwise.
   const [everyChosen, setEvery] = useState<RecurringEvery | null>(rec?.every ?? null);
   const every: RecurringEvery = everyChosen ?? (view?.ledger.period === 'year' ? 'year' : 'month');
   const [endDate, setEndDate] = useState<IsoDate | null>(rec?.endDate ?? null);

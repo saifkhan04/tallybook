@@ -3,7 +3,7 @@ import { addMissingStarterLedgers } from './starter.ts';
 
 /**
  * Saves the starter category list and the four starter ledgers (Everyday,
- * Life, Shopping, Travel), for Welcome's Use starter ledgers. Does nothing if
+ * Giving, Shopping, Travel), for Welcome's Use starter ledgers. Does nothing if
  * any ledger already exists, so a second tap adds nothing.
  */
 export async function seedIfEmpty(db: TallyDatabase, now: Date): Promise<void> {

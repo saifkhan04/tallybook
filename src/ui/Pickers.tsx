@@ -23,6 +23,7 @@ const CATEGORY_ICONS = [
   'plug',
   'dumbbell',
   'heart',
+  'users',
   'plane',
   'bed',
   'id-card',

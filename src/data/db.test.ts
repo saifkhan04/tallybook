@@ -53,7 +53,7 @@ it.each([1, 2, 3, 4, 5, 6])('upgrades schema %i with every existing ledger shown
   }
 });
 
-it('upgrades v7 Life defaults once, preserving customisations, visibility and financial history', async () => {
+it('upgrades v7 Giving defaults once, preserving customisations, visibility and financial history', async () => {
   const name = `test-${newId()}`;
   const old = new Dexie(name);
   old.version(7).stores({
@@ -74,10 +74,10 @@ it('upgrades v7 Life defaults once, preserving customisations, visibility and fi
     { ...category, id: 'custom-icon', icon: 'book' },
     { ...category, id: 'custom-name', name: 'Personal care' },
     { ...category, id: 'deleted', deletedAt: sync.updatedAt },
-    { ...category, id: 'gifts', name: 'Gifts', icon: 'gift', colour: 'rose' },
+    { ...category, id: 'gifts', name: 'Partner', icon: 'gift', colour: 'rose' },
     { ...category, id: 'subs', name: 'Subscriptions', icon: 'repeat', colour: 'violet', recurring: 'subscription' },
   ];
-  const ledger = { id: 'life', name: 'Life', icon: 'heart', colour: 'violet', period: 'year', currency: 'GBP', sortOrder: 1, archived: false, hidden: true, ...sync };
+  const ledger = { id: 'life', name: 'Giving', icon: 'heart', colour: 'violet', period: 'year', currency: 'GBP', sortOrder: 1, archived: false, hidden: true, ...sync };
   const lc = { id: 'lc', ledgerId: 'life', categoryId: 'self', sortOrder: 0, archived: false, ...sync };
   const expense = { id: 'expense', ledgerCategoryId: 'lc', subcategoryId: null, amount: 2500, date: '2026-10-12', note: 'Sample purchase', recurringId: null, ...sync };
   const budget = { id: 'budget', ledgerCategoryId: 'lc', amount: 50000, startsFrom: '2026', ...sync };

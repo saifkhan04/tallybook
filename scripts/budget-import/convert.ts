@@ -415,8 +415,8 @@ export async function convertBudget(
       problems.push(`Subscription ${name}: unknown cycle ${cycle}.`);
       continue;
     }
-    // Monthly subscriptions go to Everyday; yearly ones (annual plans) to Life. Each is named after itself.
-    const target: Target = { ledger: every === 'month' ? 'Everyday' : 'Life', category: 'Subscriptions', subcategory: null };
+    // Monthly subscriptions go to Everyday; yearly ones (annual plans) to Shopping. Each is named after itself.
+    const target: Target = { ledger: every === 'month' ? 'Everyday' : 'Shopping', category: 'Subscriptions', subcategory: null };
     ensureSubscriptions(target.ledger);
     const payments = subscriptionPayments.get(id) ?? [];
     const firstDate = dateIn(firstBill, timeZone);

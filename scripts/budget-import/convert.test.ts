@@ -74,11 +74,11 @@ describe('convertBudget', () => {
       ['Travel', 'Food and drink', null, '2026-07-04', 750, null],
       ['Everyday', 'Food on the go', 'Quick bites', '2026-10-01', 963, 'Meal deal'],
       ['Shopping', 'Home', 'Cleaning and laundry', '2026-10-10', 1200, null],
-      ['Life', 'Gifts', 'Other', '2026-10-11', 2500, null],
+      ['Giving', 'Partner', 'Other', '2026-10-11', 2500, null],
     ]);
     expect(report.skippedIncome).toBe(1);
     expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: CURRENT_SCHEMA_VERSION });
-    expect(tables.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
+    expect(tables.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Giving', 'Shopping', 'Travel']);
   });
 
   it('turns bills and subscriptions into recurring payments the catch-up will not repeat', async () => {
@@ -149,12 +149,12 @@ describe('convertBudget', () => {
       { ledger: 'Everyday', category: 'Dining', startsFrom: '2026-01', amount: 30000 },
       { ledger: 'Everyday', category: 'Bills', startsFrom: '2026-01', amount: 100000 },
       { ledger: 'Everyday', category: 'Dining', startsFrom: '2026-08', amount: 25000 },
-      { ledger: 'Life', category: 'Gifts', startsFrom: '2026', amount: 120000 },
+      { ledger: 'Giving', category: 'Partner', startsFrom: '2026', amount: 120000 },
     ]);
     expect(report.problems).toEqual([]);
     expect(backup.tables.budgets).toHaveLength(4);
     const withSubscriptions = await convertBudget(sampleExport(SAMPLE), now, [
-      { ledger: 'Life', category: 'Apps & services', startsFrom: '2026', amount: 24000 },
+      { ledger: 'Giving', category: 'Apps & services', startsFrom: '2026', amount: 24000 },
     ]);
     // A budget for subscriptions places the built-in Subscriptions in that ledger.
     expect(withSubscriptions.report.problems).toEqual([]);
@@ -162,7 +162,7 @@ describe('convertBudget', () => {
     expect(report.budgets).toEqual([
       { ledger: 'Everyday', startsFrom: '2026-01', total: 130000 },
       { ledger: 'Everyday', startsFrom: '2026-08', total: 25000 },
-      { ledger: 'Life', startsFrom: '2026', total: 120000 },
+      { ledger: 'Giving', startsFrom: '2026', total: 120000 },
     ]);
   });
 
@@ -170,7 +170,7 @@ describe('convertBudget', () => {
     const { backup } = await convertBudget(sampleExport(SAMPLE), now, [
       { ledger: 'Everyday', category: 'Dining', startsFrom: '2026-08', amount: 25000 },
       { ledger: 'Everyday', category: 'Dining', startsFrom: '2026-01', amount: 30000 },
-      { ledger: 'Life', category: 'Gifts', startsFrom: '2026', amount: 0 },
+      { ledger: 'Giving', category: 'Partner', startsFrom: '2026', amount: 0 },
       { ledger: 'Travel', category: 'Flights', startsFrom: '2027', amount: 200000 },
     ]);
     const ledgerName = new Map(backup.tables.ledgers.map((l) => [l.id, l.name]));
@@ -194,11 +194,11 @@ describe('convertBudget', () => {
 
   it('reports budgets for unknown categories or the wrong kind of period', async () => {
     const { report } = await convertBudget(sampleExport([]), now, [
-      { ledger: 'Life', category: 'Dining', startsFrom: '2026', amount: 100 },
+      { ledger: 'Giving', category: 'Dining', startsFrom: '2026', amount: 100 },
       { ledger: 'Travel', category: 'Flights', startsFrom: '2026-01', amount: 100 },
     ]);
     expect(report.problems).toEqual([
-      'Budget for Life > Dining: no such category in that ledger.',
+      'Budget for Giving > Dining: no such category in that ledger.',
       'Budget for Travel > Flights: "2026-01" isn\'t a year.',
     ]);
   });
