@@ -72,6 +72,10 @@ export function SwipeRow({ children, actions, className }: SwipeRowProps) {
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // The buttons are only created once the row is first swiped, so a long list
+  // isn't full of hidden buttons (which makes Safari slow). They stay after that,
+  // so the row can animate closed.
+  const [revealed, setRevealed] = useState(false);
 
   const width = () => rowRef.current?.offsetWidth || 320;
   const isOpen = offset !== 0 && !dragging;
@@ -112,6 +116,7 @@ export function SwipeRow({ children, actions, className }: SwipeRowProps) {
       if (Math.abs(dy) > SLOP && Math.abs(dy) >= Math.abs(dx)) current.mode = 'scroll';
       else if (Math.abs(dx) > SLOP) {
         current.mode = 'swipe';
+        setRevealed(true);
         setDragging(true);
         window.dispatchEvent(new CustomEvent(OPENED, { detail: id }));
       }
@@ -140,35 +145,37 @@ export function SwipeRow({ children, actions, className }: SwipeRowProps) {
   return (
     <div className={`${styles.swipe} ${className ?? ''}`}>
       {/* The buttons grow in as the row moves; when Delete runs it stretches across as the row leaves. */}
-      <div
-        className={`${styles.actions} ${leaving ? styles.full : ''} ${dragging ? styles.dragging : ''}`}
-        style={{ width: Math.max(-offset, 0), '--reveal': Math.min(-offset / openWidth, 1) } as CSSProperties}
-        aria-hidden={!isOpen}
-      >
-        {actions.map((action, index) => {
-          const outer = index === actions.length - 1;
-          return (
-            <button
-              key={action.label}
-              type="button"
-              className={`${styles.action} ${styles[action.tone]} ${outer ? styles.outer : styles.inner}`}
-              tabIndex={isOpen ? 0 : -1}
-              onClick={(event) => {
-                // Let go of focus, so a sheet the action opens doesn't hand it back to this
-                // hidden button when it closes (which shows its focus ring on the next swipe).
-                event.currentTarget.blur();
-                if (outer) runOuter();
-                else runOther(action);
-              }}
-            >
-              <span className={styles.content}>
-                <Icon name={action.icon} size={20} />
-                {action.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {revealed && (
+        <div
+          className={`${styles.actions} ${leaving ? styles.full : ''} ${dragging ? styles.dragging : ''}`}
+          style={{ width: Math.max(-offset, 0), '--reveal': Math.min(-offset / openWidth, 1) } as CSSProperties}
+          aria-hidden={!isOpen}
+        >
+          {actions.map((action, index) => {
+            const outer = index === actions.length - 1;
+            return (
+              <button
+                key={action.label}
+                type="button"
+                className={`${styles.action} ${styles[action.tone]} ${outer ? styles.outer : styles.inner}`}
+                tabIndex={isOpen ? 0 : -1}
+                onClick={(event) => {
+                  // Let go of focus, so a sheet the action opens doesn't hand it back to this
+                  // hidden button when it closes (which shows its focus ring on the next swipe).
+                  event.currentTarget.blur();
+                  if (outer) runOuter();
+                  else runOther(action);
+                }}
+              >
+                <span className={styles.content}>
+                  <Icon name={action.icon} size={20} />
+                  {action.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div
         ref={rowRef}
         className={`${styles.row} ${dragging ? styles.dragging : ''}`}

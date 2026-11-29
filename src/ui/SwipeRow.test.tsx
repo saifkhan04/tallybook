@@ -66,6 +66,14 @@ describe('SwipeRow', () => {
     expect(document.activeElement).not.toBe(edit);
   });
 
+  it('creates its buttons only once the row is swiped, then keeps them', () => {
+    const { swipe } = setup();
+    expect(screen.queryByRole('button', { name: 'Delete', hidden: true })).toBeNull();
+    swipe(300, 210);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('button', { name: 'Delete', hidden: true })).toBeDefined();
+  });
+
   it('stays closed after a swipe too short to open', () => {
     const { swipe, moved } = setup();
     swipe(300, 260);
