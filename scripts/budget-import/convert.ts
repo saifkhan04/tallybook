@@ -1,6 +1,6 @@
 import { addMissingStarterLedgers } from '../../src/data/starter.ts';
 import { BACKUP_FORMAT, CURRENT_SCHEMA_VERSION, type Backup } from '../../src/domain/backup.ts';
-import type { Budget } from '../../src/domain/budget.ts';
+import type { Budget, LedgerBudget } from '../../src/domain/budget.ts';
 import { monthOf, type IsoDate } from '../../src/domain/dates.ts';
 import { cleanNote } from '../../src/domain/expense.ts';
 import {
@@ -466,6 +466,24 @@ export async function convertBudget(
   const duplicateBudgets = budgets.length - new Set(budgets.map((b) => b.id)).size;
   if (duplicateBudgets > 0) problems.push(`${duplicateBudgets} budgets are given twice.`);
 
+  // Each ledger with budgets gets a total that adds up its category budgets,
+  // from its first budgeted period, as the app's "Add up category budgets".
+  const ledgerBudgets: LedgerBudget[] = [];
+  for (const ledger of tables.ledgers.rows) {
+    const first = [...budgetTotals.values()]
+      .filter((t) => t.ledger === ledger.name && t.total > 0)
+      .sort((a, b) => a.startsFrom.localeCompare(b.startsFrom))[0];
+    if (!first) continue;
+    ledgerBudgets.push({
+      id: importedId('ledger-budget', `${ledger.name}/${first.startsFrom}`),
+      ledgerId: ledger.id,
+      startsFrom: first.startsFrom,
+      amount: first.total,
+      auto: true,
+      ...sync,
+    });
+  }
+
   const live = expenses.filter((e) => e.deletedAt === null);
   const dates = live.map((e) => e.date).sort();
   const ledgerOf = new Map(tables.ledgerCategories.rows.map((lc) => [lc.id, lc.ledgerId]));
@@ -492,8 +510,7 @@ export async function convertBudget(
         ledgers: tables.ledgers.rows,
         ledgerCategories: tables.ledgerCategories.rows,
         budgets,
-        // Ledger totals are set in the app.
-        ledgerBudgets: [],
+        ledgerBudgets,
         recurring,
         expenses,
       },
