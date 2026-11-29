@@ -33,6 +33,11 @@ export function BudgetCard({ progress, unit, periodName, onSetBudget }: BudgetCa
 
   return (
     <section className={styles.card} aria-label={`Budget for ${periodName}`}>
+      {onSetBudget && (
+        <HapticButton wrapClassName={styles.setWrap} className={styles.set} onClick={onSetBudget} aria-label={`Set ${unit === 'month' ? 'monthly' : 'yearly'} budget`}>
+          <Icon name="pencil" size={15} />Set budget
+        </HapticButton>
+      )}
       <div className={styles.main}>
         <div
           className={`${styles.ring} ${over ? styles.over : ''}`}
@@ -49,11 +54,6 @@ export function BudgetCard({ progress, unit, periodName, onSetBudget }: BudgetCa
           </span>
         </div>
         <div className={styles.details}>
-          {onSetBudget && (
-            <HapticButton wrapClassName={styles.setWrap} className={styles.set} onClick={onSetBudget} aria-label={`Set ${unit === 'month' ? 'monthly' : 'yearly'} budget`}>
-              <Icon name="pencil" size={15} />Set budget
-            </HapticButton>
-          )}
           <div className={styles.metric}><span>Spent</span><strong>{formatPence(progress.spent)}</strong></div>
           <div className={styles.metric}><span>Budget</span><strong>{formatPence(progress.budget)}</strong></div>
           <div className={styles.badges}>

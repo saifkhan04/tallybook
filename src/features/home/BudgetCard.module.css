@@ -167,7 +167,8 @@
 }
 
 .setWrap {
-  align-self: flex-end;
+  justify-content: center;
+  margin-bottom: 4px;
 }
 
 .set {
