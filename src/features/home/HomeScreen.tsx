@@ -167,7 +167,7 @@ export function HomeScreen({
           <p className={styles.month}>{period.label}</p>
           {isCurrent && !showPrompt && (
             <HapticButton className={styles.setBudget} onClick={onSetBudget}>
-              <Icon name="pencil" size={15} />Set budget
+              <Icon name="pencil" size={15} />Edit budget
             </HapticButton>
           )}
         </div>
@@ -209,6 +209,7 @@ export function HomeScreen({
             setEditingLedger(editingLedger === shownLedgerId ? null : shownLedgerId);
             setReorderError(null);
           }}>
+            {editingLedger !== shownLedgerId && <Icon name="pencil" size={15} />}
             {editingLedger === shownLedgerId ? 'Done' : 'Edit layout'}
           </HapticButton>
         )}

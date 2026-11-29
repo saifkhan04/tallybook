@@ -192,7 +192,7 @@
   min-height: 44px;
 }
 
-.periodRow .setBudget {
+.setBudget {
   display: flex;
   align-items: center;
   gap: 5px;

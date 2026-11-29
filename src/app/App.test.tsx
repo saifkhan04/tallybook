@@ -253,7 +253,7 @@ it('sets a budget from home and shows what is left to spend', async () => {
   expect(within(summary).getByText('Budget')).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
   expect(within(summary).queryByRole('button')).toBeNull();
-  fireEvent.click(within(screen.getByRole('heading', { name: 'Everyday', level: 1 }).closest('header')!).getByRole('button', { name: 'Set budget' }));
+  fireEvent.click(within(screen.getByRole('heading', { name: 'Everyday', level: 1 }).closest('header')!).getByRole('button', { name: 'Edit budget' }));
   expect(await screen.findByRole('dialog', { name: 'Monthly budget' })).toBeTruthy();
 });
 
@@ -319,7 +319,7 @@ it('shows category tiles and goes back to earlier months', async () => {
   expect(within(screen.getByRole('list', { name: 'Categories' })).getByRole('button', { name: /Dining.*£25\.00/ })).toBeTruthy();
   expect(screen.getByText(`Spent in ${monthName.split(' ')[0]}`)).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Set budget' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^(Set|Edit) budget$/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
   expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
 });
@@ -1008,13 +1008,13 @@ it('moves past expenses to an existing destination category through the sheet', 
 });
 
 
-it('keeps Set budget available after Not now and reopening home', async () => {
+it('keeps Edit budget available after Not now and reopening home', async () => {
   const { unmount } = render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
   unmount();
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Set budget' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit budget' }));
   expect(await screen.findByRole('dialog', { name: 'Monthly budget' })).toBeTruthy();
   // Don't leave a prompt dismissal behind for another test.
   const ledger = (await getDatabase().ledgers.orderBy('sortOrder').toArray())[0]!;
