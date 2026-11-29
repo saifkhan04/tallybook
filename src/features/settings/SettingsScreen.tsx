@@ -86,6 +86,29 @@ export function SettingsScreen({
     <main className={styles.screen}>
       <h1 className={styles.title}>Settings</h1>
 
+      {/* Most used first; Erase all data is the last row on the page. */}
+      <section aria-labelledby="settings-appearance">
+        <h2 id="settings-appearance" className={styles.groupTitle}>
+          Appearance
+        </h2>
+        <div className={`${styles.group} ${styles.appearance}`}>
+          <div role="group" aria-labelledby="settings-appearance" className={styles.segmented}>
+            {APPEARANCES.map((option) => (
+              <HapticButton
+                key={option.value}
+                aria-pressed={appearance === option.value}
+                className={`${styles.segment} ${appearance === option.value ? styles.segmentOn : ''}`}
+                onClick={() => chooseAppearance(option.value)}
+              >
+                <Icon name={option.icon} size={16} />
+                {option.label}
+              </HapticButton>
+            ))}
+          </div>
+          <p className={styles.hint}>System follows your iPhone's Light/Dark setting.</p>
+        </div>
+      </section>
+
       <section aria-labelledby="settings-budgets">
         <h2 id="settings-budgets" className={styles.groupTitle}>
           Budgets
@@ -202,28 +225,6 @@ export function SettingsScreen({
               <Icon name="chevron-right" size={16} strokeWidth={2.5} />
             </span>
           </HapticButton>
-        </div>
-      </section>
-
-      <section aria-labelledby="settings-appearance">
-        <h2 id="settings-appearance" className={styles.groupTitle}>
-          Appearance
-        </h2>
-        <div className={`${styles.group} ${styles.appearance}`}>
-          <div role="group" aria-labelledby="settings-appearance" className={styles.segmented}>
-            {APPEARANCES.map((option) => (
-              <HapticButton
-                key={option.value}
-                aria-pressed={appearance === option.value}
-                className={`${styles.segment} ${appearance === option.value ? styles.segmentOn : ''}`}
-                onClick={() => chooseAppearance(option.value)}
-              >
-                <Icon name={option.icon} size={16} />
-                {option.label}
-              </HapticButton>
-            ))}
-          </div>
-          <p className={styles.hint}>System follows your iPhone's Light/Dark setting.</p>
         </div>
       </section>
 
