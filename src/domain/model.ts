@@ -83,6 +83,12 @@ export interface LedgerCategory extends SyncFields {
   ledgerId: Id;
   categoryId: Id;
   sortOrder: number;
+  /**
+   * Taken out of the ledger, but kept so its past expenses still belong to
+   * it: it leaves quick add and the home tiles, and still shows wherever it
+   * has spending in the period being looked at.
+   */
+  archived: boolean;
 }
 
 export interface Expense extends SyncFields {

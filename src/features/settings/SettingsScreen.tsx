@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { getDatabase } from '../../data/db.ts';
 import { getAppearance, getLastBackupAt, setAppearance, type Appearance } from '../../data/deviceSettings.ts';
 import { listCategories } from '../../data/categories.ts';
+import { listLedgers } from '../../data/ledgers.ts';
 import { exportExpensesCsv, summariseExpenses } from '../../data/export.ts';
 import { listRecurring } from '../../data/recurring.ts';
 import { csvFileName, describeExport } from '../../domain/csv.ts';
@@ -19,6 +20,7 @@ export interface SettingsScreenProps {
   onOpenBackup: () => void;
   onOpenRecurring: () => void;
   onOpenCategories: () => void;
+  onOpenLedgers: () => void;
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -30,7 +32,13 @@ const APPEARANCES: readonly { value: Appearance; label: string; icon: string }[]
 ];
 
 /** Settings. Only rows for what's built so far are shown. */
-export function SettingsScreen({ today, onOpenBackup, onOpenRecurring, onOpenCategories }: SettingsScreenProps) {
+export function SettingsScreen({
+  today,
+  onOpenBackup,
+  onOpenRecurring,
+  onOpenCategories,
+  onOpenLedgers,
+}: SettingsScreenProps) {
   const lastBackup = getLastBackupAt();
   const db = getDatabase();
   const recurring = useLiveQuery(() => listRecurring(db), [db]);
@@ -39,6 +47,7 @@ export function SettingsScreen({ today, onOpenBackup, onOpenRecurring, onOpenCat
   const recurringDetail =
     recurring === undefined ? '' : `${count(bills, 'bill', 'bills')}, ${count(running.length - bills, 'subscription', 'subscriptions')}`;
   const expenses = useLiveQuery(() => summariseExpenses(db), [db]);
+  const ledgerNames = useLiveQuery(async () => (await listLedgers(db)).map((l) => l.name).join(', '), [db]);
   const categoryCount = useLiveQuery(async () => (await listCategories(db)).filter((c) => !c.category.archived).length, [db]);
   const [exporting, setExporting] = useState(false);
   const [exportProblem, setExportProblem] = useState(false);
@@ -72,6 +81,18 @@ export function SettingsScreen({ today, onOpenBackup, onOpenRecurring, onOpenCat
           Budgets
         </h2>
         <div className={styles.group}>
+          <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpenLedgers}>
+            <span className={`${styles.rowIcon} ${styles.ledgersIcon}`}>
+              <Icon name="layers" size={18} />
+            </span>
+            <span className={styles.rowText}>
+              <span className={styles.rowName}>Ledgers</span>
+              <span className={styles.rowDetail}>{ledgerNames ?? ''}</span>
+            </span>
+            <span className={styles.chevron}>
+              <Icon name="chevron-right" size={16} strokeWidth={2.5} />
+            </span>
+          </HapticButton>
           <HapticButton wrapClassName={styles.rowWrap} className={styles.row} onClick={onOpenCategories}>
             <span className={`${styles.rowIcon} ${styles.categoriesIcon}`}>
               <Icon name="grid" size={18} />

@@ -76,7 +76,7 @@ describe('convertBudget', () => {
       ['Life', 'Gifts', 'Other', '2026-10-11', 2500, null],
     ]);
     expect(report.skippedIncome).toBe(1);
-    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 5 });
+    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 6 });
     expect(tables.ledgers.map((l) => l.name)).toEqual(['Everyday', 'Life', 'Shopping', 'Travel']);
   });
 

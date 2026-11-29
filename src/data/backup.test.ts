@@ -52,7 +52,7 @@ describe('backup and restore', () => {
   it('restores every row, deleted ones included, through a JSON file', async () => {
     const { gone } = await addSampleData(source);
     const backup = await createBackup(source, now);
-    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 5, createdAt: now.toISOString() });
+    expect(backup).toMatchObject({ format: 'tally-backup', schemaVersion: 6, createdAt: now.toISOString() });
 
     const parsed = readBackup(target, JSON.stringify(backup));
     expect(parsed.ok).toBe(true);

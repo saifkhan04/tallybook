@@ -7,7 +7,8 @@ export interface MenuChipProps {
   value: string;
   /** The chosen option's name, shown on the chip. */
   shown: string;
-  options: readonly { value: string; label: string }[];
+  /** Options with a `group` are listed under that heading, after the ones without. */
+  options: readonly { value: string; label: string; group?: string }[];
   onChange: (value: string) => void;
 }
 
@@ -29,10 +30,23 @@ export function MenuChip({ label, value, shown, options, onChange }: MenuChipPro
           onChange(event.target.value);
         }}
       >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
+        {options
+          .filter((option) => option.group === undefined)
+          .map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        {[...new Set(options.flatMap((option) => (option.group === undefined ? [] : [option.group])))].map((group) => (
+          <optgroup key={group} label={group}>
+            {options
+              .filter((option) => option.group === group)
+              .map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+          </optgroup>
         ))}
       </select>
     </label>

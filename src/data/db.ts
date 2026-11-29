@@ -61,6 +61,15 @@ export class TallyDatabase extends Dexie {
     this.version(5).stores({
       budgets: 'id, ledgerCategoryId, updatedAt',
     });
+    // v6: a category can be taken out of a ledger while keeping its history.
+    this.version(6).upgrade((tx) =>
+      tx
+        .table<LedgerCategory>('ledgerCategories')
+        .toCollection()
+        .modify((lc) => {
+          lc.archived = false;
+        }),
+    );
   }
 }
 

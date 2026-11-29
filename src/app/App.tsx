@@ -14,10 +14,13 @@ import { SettingsScreen } from '../features/settings/SettingsScreen.tsx';
 import { CategoriesScreen } from '../features/categories/CategoriesScreen.tsx';
 import { CategoryEditScreen } from '../features/categories/CategoryEditScreen.tsx';
 import { NEW_CATEGORY_TITLE_ID, NewCategorySheet } from '../features/categories/NewCategorySheet.tsx';
+import { LedgerEditScreen } from '../features/ledgers/LedgerEditScreen.tsx';
+import { LedgersScreen } from '../features/ledgers/LedgersScreen.tsx';
 import { getDatabase, requestPersistentStorage } from '../data/db.ts';
 import { listLedgers } from '../data/ledgers.ts';
 import { deleteExpense, restoreExpense } from '../data/expenses.ts';
 import { restoreCategory, undoDeleteCategory } from '../data/categories.ts';
+import { restoreLedger, undoDeleteLedger } from '../data/ledgerSettings.ts';
 import { catchUpRecurring, deleteRecurring, restoreRecurring, setRecurringEndDate } from '../data/recurring.ts';
 import type { IsoDate } from '../domain/dates.ts';
 import type { Expense, Id } from '../domain/model.ts';
@@ -71,8 +74,15 @@ export default function App() {
   const [recurringSheet, setRecurringSheet] = useState<{ open: boolean; id: Id | null }>({ open: false, id: null });
   const [switching, setSwitching] = useState(false);
   const [budgeting, setBudgeting] = useState(false);
-  // The New category sheet; its key starts each opening afresh.
-  const [newCategory, setNewCategory] = useState({ open: false, key: 0 });
+  // The New category sheet; its key starts each opening afresh. From a ledger's
+  // editor it starts with that ledger chosen and stays there after adding.
+  const [newCategory, setNewCategory] = useState<{ open: boolean; key: number; ledgerId: Id | null }>({
+    open: false,
+    key: 0,
+    ledgerId: null,
+  });
+  const openNewCategory = (forLedgerId: Id | null) =>
+    setNewCategory((current) => ({ open: true, key: current.key + 1, ledgerId: forLedgerId }));
   const [undoMessage, setUndoMessage] = useState<UndoMessage | null>(null);
   const hideToast = useCallback(() => setUndoMessage(null), []);
   const openQuickAdd = (
@@ -182,12 +192,37 @@ export default function App() {
           onOpenBackup={() => navigate(paths.backup)}
           onOpenRecurring={() => navigate(paths.recurring)}
           onOpenCategories={() => navigate(paths.categories)}
+          onOpenLedgers={() => navigate(paths.ledgers)}
+        />
+      )}
+      {screen.name === 'ledgers' && (
+        <LedgersScreen
+          today={today}
+          onBack={() => navigate(paths.settings)}
+          onOpen={(id) => navigate(paths.ledgerEdit(id))}
+        />
+      )}
+      {screen.name === 'ledgerEdit' && (
+        <LedgerEditScreen
+          ledgerId={screen.ledgerId}
+          today={today}
+          onBack={() => navigate(paths.ledgers)}
+          onUndoable={showUndo}
+          onNewCategory={(id) => openNewCategory(id)}
+          onArchived={(id, name) => {
+            navigate(paths.ledgers);
+            showUndo(`${name} archived`, () => restoreLedger(db, id, new Date()));
+          }}
+          onDeleted={(id, name, stamp) => {
+            navigate(paths.ledgers);
+            showUndo(`${name} deleted`, () => undoDeleteLedger(db, id, stamp, new Date()));
+          }}
         />
       )}
       {screen.name === 'categories' && (
         <CategoriesScreen
           onBack={() => navigate(paths.settings)}
-          onNew={() => setNewCategory((current) => ({ open: true, key: current.key + 1 }))}
+          onNew={() => openNewCategory(null)}
           onOpen={(categoryId) => navigate(paths.categoryEdit(categoryId))}
         />
       )}
@@ -197,9 +232,9 @@ export default function App() {
           today={today}
           onBack={() => navigate(paths.categories)}
           onUndoable={showUndo}
-          onArchived={(categoryId, name) => {
+          onArchived={(categoryId, name, snapshots) => {
             navigate(paths.categories);
-            showUndo(`${name} archived`, () => restoreCategory(db, categoryId, new Date()));
+            showUndo(`${name} archived`, () => restoreCategory(db, categoryId, new Date(), snapshots));
           }}
           onDeleted={(categoryId, name, stamp) => {
             navigate(paths.categories);
@@ -287,11 +322,12 @@ export default function App() {
       >
         <NewCategorySheet
           key={newCategory.key}
-          ledgerId={ledgerId}
+          ledgerId={newCategory.ledgerId ?? ledgerId}
           onClose={() => setNewCategory((current) => ({ ...current, open: false }))}
           onCreated={(categoryId) => {
             setNewCategory((current) => ({ ...current, open: false }));
-            navigate(paths.categoryEdit(categoryId));
+            // From a ledger's editor, stay there: the new category is already in its list.
+            if (newCategory.ledgerId === null) navigate(paths.categoryEdit(categoryId));
           }}
         />
       </Sheet>

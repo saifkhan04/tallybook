@@ -103,10 +103,10 @@ export function HomeScreen({
     key,
   );
   const spent = spentByCategory(expenses);
-  // An archived category shows only in periods where it has spending or a budget.
+  // An archived category, or one taken out of the ledger, shows only in periods where it has spending or a budget.
   const tiles = view.categories.filter(
     (c) =>
-      !c.category.archived ||
+      !(c.category.archived || c.ledgerCategory.archived) ||
       (spent.get(c.ledgerCategory.id) ?? 0) > 0 ||
       (byCategory.get(c.ledgerCategory.id) ?? 0) > 0,
   );

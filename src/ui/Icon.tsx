@@ -67,6 +67,7 @@ const PATHS: Record<string, string> = {
   bank: 'M3 22h18 M6 18v-7 M10 18v-7 M14 18v-7 M18 18v-7 M12 2l8 5H4Z',
   more: 'M5 12h.01 M12 12h.01 M19 12h.01',
   'chevron-up': 'm18 15-6-6-6 6',
+  layers: 'M12 2 2 7l10 5 10-5Z M2 17l10 5 10-5 M2 12l10 5 10-5',
   grid: 'M3 3h7v7H3Z M14 3h7v7h-7Z M14 14h7v7h-7Z M3 14h7v7H3Z',
   grip: 'M9 5h.01 M9 12h.01 M9 19h.01 M15 5h.01 M15 12h.01 M15 19h.01',
   minus: 'M5 12h14',

@@ -15,6 +15,7 @@ import {
   updateCategory,
   type CategoryFields,
 } from '../../data/categories.ts';
+import type { BudgetSnapshot } from '../../data/budgets.ts';
 import { getDatabase } from '../../data/db.ts';
 import { describeNameProblem } from '../../domain/category.ts';
 import type { IsoDate } from '../../domain/dates.ts';
@@ -33,8 +34,8 @@ export interface CategoryEditScreenProps {
   onBack: () => void;
   /** Shows a message with Undo, after removing a subcategory. */
   onUndoable: (message: string, undo: () => Promise<void>) => void;
-  /** After archiving, so the app can go back to the list with Undo. */
-  onArchived: (categoryId: Id, name: string) => void;
+  /** After archiving, so the app can go back to the list with Undo; `snapshots` are the budgets it replaced. */
+  onArchived: (categoryId: Id, name: string, snapshots: BudgetSnapshot[]) => void;
   /** After deleting one never used; `stamp` undoes it. */
   onDeleted: (categoryId: Id, name: string, stamp: string) => void;
 }
@@ -162,8 +163,8 @@ export function CategoryEditScreen({
 
   const archive = async () => {
     try {
-      await archiveCategory(db, categoryId, today, new Date());
-      onArchived(categoryId, category.name);
+      const snapshots = await archiveCategory(db, categoryId, today, new Date());
+      onArchived(categoryId, category.name, snapshots);
     } catch (error) {
       setProblem({ where: 'archive', text: describe(error, 'category') });
     }

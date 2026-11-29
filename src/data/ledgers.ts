@@ -14,10 +14,13 @@ export interface LedgerView {
   categories: LedgerCategoryView[];
 }
 
-/** All ledgers that aren't deleted or archived, in display order. */
-export async function listLedgers(db: TallyDatabase): Promise<Ledger[]> {
+/**
+ * All ledgers that aren't deleted, in display order. Archived ones are left
+ * out unless `includeArchived` is set, for screens that show history.
+ */
+export async function listLedgers(db: TallyDatabase, options: { includeArchived?: boolean } = {}): Promise<Ledger[]> {
   const ledgers = await db.ledgers.orderBy('sortOrder').toArray();
-  return ledgers.filter((l) => live(l) && !l.archived);
+  return ledgers.filter((l) => live(l) && (!l.archived || options.includeArchived));
 }
 
 /** The ledgers with at least one bill or subscription category, where a recurring payment can go. */
@@ -29,15 +32,16 @@ export async function listLedgersWithRepeating(db: TallyDatabase): Promise<Ledge
   ]);
   const repeating = new Set(categories.filter((c) => live(c) && !c.archived && c.recurring !== null).map((c) => c.id));
   const withRepeating = new Set(
-    ledgerCategories.filter((lc) => live(lc) && repeating.has(lc.categoryId)).map((lc) => lc.ledgerId),
+    ledgerCategories.filter((lc) => live(lc) && !lc.archived && repeating.has(lc.categoryId)).map((lc) => lc.ledgerId),
   );
   return ledgers.filter((l) => withRepeating.has(l.id));
 }
 
 /**
  * A ledger with its categories and their subcategories, or undefined if it
- * doesn't exist. Archived categories are left out unless `includeArchived` is
- * set, for screens that show past periods, where they can still have spending.
+ * doesn't exist. Archived categories, and ones taken out of the ledger, are
+ * left out unless `includeArchived` is set, for screens that show past
+ * periods, where they can still have spending.
  */
 export async function getLedgerView(
   db: TallyDatabase,
@@ -48,7 +52,7 @@ export async function getLedgerView(
   if (!ledger || !live(ledger)) return undefined;
 
   const ledgerCategories = (await db.ledgerCategories.where('ledgerId').equals(ledgerId).toArray())
-    .filter(live)
+    .filter((lc) => live(lc) && (!lc.archived || options.includeArchived))
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const categoryIds = ledgerCategories.map((lc) => lc.categoryId);
   const categories = new Map((await db.categories.bulkGet(categoryIds)).flatMap((c) => (c ? [[c.id, c]] : [])));

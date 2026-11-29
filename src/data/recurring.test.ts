@@ -274,6 +274,33 @@ describe('schema upgrades', () => {
     const life = await getLedgerView(upgraded, ledgers[1]!.id);
     const subscriptionsId = STARTER_CATEGORIES.findIndex((c) => c.name === 'Subscriptions');
     expect(life!.categories.find((c) => c.category.name === 'Subscriptions')!.category.id).toBe(`c${subscriptionsId}`);
+    expect((await upgraded.ledgerCategories.get('lc0'))!.archived).toBe(false);
+    await upgraded.delete();
+  });
+
+  it('marks every ledger category as not archived when a version 5 database opens', async () => {
+    const name = `test-${newId()}`;
+    const v5 = new Dexie(name);
+    v5.version(5).stores({
+      categories: 'id, sortOrder, updatedAt',
+      subcategories: 'id, categoryId, updatedAt',
+      ledgers: 'id, sortOrder, updatedAt',
+      ledgerCategories: 'id, ledgerId, categoryId, updatedAt',
+      expenses: 'id, date, ledgerCategoryId, [ledgerCategoryId+date], recurringId, updatedAt',
+      recurring: 'id, ledgerCategoryId, updatedAt',
+      budgets: 'id, ledgerCategoryId, updatedAt',
+    });
+    const sync = { ownerId: null, updatedAt: now.toISOString(), deletedAt: null };
+    await v5.table('ledgerCategories').bulkAdd([
+      { id: 'lc1', ledgerId: 'l1', categoryId: 'c1', sortOrder: 0, ...sync },
+      { id: 'lc2', ledgerId: 'l1', categoryId: 'c2', sortOrder: 1, ...sync },
+    ]);
+    await v5.table('budgets').add({ id: 'b1', ledgerCategoryId: 'lc1', startsFrom: '2026-01', amount: 20000, ...sync });
+    v5.close();
+
+    const upgraded = new TallyDatabase(name);
+    expect((await upgraded.ledgerCategories.toArray()).map((lc) => lc.archived)).toEqual([false, false]);
+    expect(await upgraded.budgets.get('b1')).toMatchObject({ amount: 20000 });
     await upgraded.delete();
   });
 });
