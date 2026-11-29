@@ -251,7 +251,7 @@ export function CategoryDetailScreen({
 
       <section className={styles.section} aria-labelledby="expenses">
         <div className={styles.sectionHead}>
-          <h2 id="expenses" className={styles.sectionTitle}>Recent expenses</h2>
+          <h2 id="expenses" className={styles.sectionTitle}>Recent</h2>
           {inPeriod.length > LATEST_COUNT && (
             <HapticButton
               wrapClassName={styles.seeAllWrap}
