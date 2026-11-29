@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
 import { progress } from '../../domain/budget.ts';
 import { BudgetCard } from './BudgetCard.tsx';
 
@@ -12,16 +12,13 @@ it.each([
   ['2026-10', 2500, 'Under budget', '25%', '£75.00 left'],
   ['2026-10', 10000, 'On budget', '100%', '£0.00 left'],
 ])('shows the ring percentage and status for %s spending %i', (key, spent, status, percentage, balance) => {
-  const onSetBudget = key === '2026-11' ? vi.fn() : null;
-  render(<BudgetCard progress={progress('month', key, 10000, spent, '2026-11-29')} unit="month" periodName={key} onSetBudget={onSetBudget} />);
+  render(<BudgetCard progress={progress('month', key, 10000, spent, '2026-11-29')} periodName={key} />);
   expect(screen.getByText(percentage)).toBeTruthy();
   expect(screen.getByText(status)).toBeTruthy();
   expect(screen.getByRole('img').getAttribute('aria-label')).toContain(balance);
-  if (onSetBudget) {
+  if (key === '2026-11') {
     expect(screen.getByText('2 days left')).toBeTruthy();
     expect(screen.queryByText('Average today')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Set monthly budget' }));
-    expect(onSetBudget).toHaveBeenCalledOnce();
   } else {
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByText('Average today')).toBeNull();
@@ -29,7 +26,7 @@ it.each([
 });
 
 it('uses yearly progress for the ring', () => {
-  render(<BudgetCard progress={progress('year', '2026', 300000, 134000, '2026-11-29')} unit="year" periodName="2026" onSetBudget={vi.fn()} />);
+  render(<BudgetCard progress={progress('year', '2026', 300000, 134000, '2026-11-29')} periodName="2026" />);
   expect(screen.getByText('45%')).toBeTruthy();
   expect(screen.getByText('33 days left')).toBeTruthy();
   expect(screen.getByRole('img').getAttribute('aria-label')).toBe('45% of the budget spent; £1,660.00 left');

@@ -252,6 +252,9 @@ it('sets a budget from home and shows what is left to spend', async () => {
   expect(within(summary).getByText('Spent')).toBeTruthy();
   expect(within(summary).getByText('Budget')).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
+  expect(within(summary).queryByRole('button')).toBeNull();
+  fireEvent.click(within(screen.getByRole('heading', { name: 'Everyday', level: 1 }).closest('header')!).getByRole('button', { name: 'Set budget' }));
+  expect(await screen.findByRole('dialog', { name: 'Monthly budget' })).toBeTruthy();
 });
 
 it('offers Undo after adding an expense', async () => {
@@ -316,6 +319,7 @@ it('shows category tiles and goes back to earlier months', async () => {
   expect(within(screen.getByRole('list', { name: 'Categories' })).getByRole('button', { name: /Dining.*£25\.00/ })).toBeTruthy();
   expect(screen.getByText(`Spent in ${monthName.split(' ')[0]}`)).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'No budget yet' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Set budget' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
   expect(await screen.findByText('No expenses yet this month')).toBeTruthy();
 });

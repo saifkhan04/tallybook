@@ -7,10 +7,7 @@ import styles from './BudgetCard.module.css';
 
 export interface BudgetCardProps {
   progress: Progress;
-  unit: 'month' | 'year';
   periodName: string;
-  /** Earlier periods are view-only. */
-  onSetBudget: (() => void) | null;
 }
 
 const PACE_LABEL: Record<Pace, string> = { 'on-track': 'On track', 'above-pace': 'Above pace', over: 'Over budget' };
@@ -21,7 +18,7 @@ const PACE_CLASS: Record<Pace, string | undefined> = {
 };
 
 /** Spending and the amount left, with the percentage at the end of the filled arc. */
-export function BudgetCard({ progress, unit, periodName, onSetBudget }: BudgetCardProps) {
+export function BudgetCard({ progress, periodName }: BudgetCardProps) {
   const over = progress.left < 0;
   const past = progress.daysLeft === 0;
   const paceLabel = past && !over ? (progress.left === 0 ? 'On budget' : 'Under budget') : PACE_LABEL[progress.pace];
@@ -33,11 +30,6 @@ export function BudgetCard({ progress, unit, periodName, onSetBudget }: BudgetCa
 
   return (
     <section className={styles.card} aria-label={`Budget for ${periodName}`}>
-      {onSetBudget && (
-        <HapticButton wrapClassName={styles.setWrap} className={styles.set} onClick={onSetBudget} aria-label={`Set ${unit === 'month' ? 'monthly' : 'yearly'} budget`}>
-          <Icon name="pencil" size={15} />Set budget
-        </HapticButton>
-      )}
       <div className={styles.main}>
         <div
           className={`${styles.ring} ${over ? styles.over : ''}`}

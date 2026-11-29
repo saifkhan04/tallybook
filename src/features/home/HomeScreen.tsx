@@ -140,7 +140,6 @@ export function HomeScreen({
               </span>
             </HapticButton>
           </h1>
-          <p className={styles.month}>{period.label}</p>
         </div>
         <div className={styles.arrows}>
           <HapticButton
@@ -164,14 +163,20 @@ export function HomeScreen({
             </span>
           </HapticButton>
         </div>
+        <div className={styles.periodRow}>
+          <p className={styles.month}>{period.label}</p>
+          {isCurrent && !showPrompt && (
+            <HapticButton className={styles.setBudget} onClick={onSetBudget}>
+              <Icon name="pencil" size={15} />Set budget
+            </HapticButton>
+          )}
+        </div>
       </header>
 
       {budget > 0 && (
         <BudgetCard
           progress={progress(ledgerPeriod, key, budget, total, today)}
-          unit={unit}
           periodName={period.label}
-          onSetBudget={isCurrent ? onSetBudget : null}
         />
       )}
 
@@ -193,7 +198,6 @@ export function HomeScreen({
           <p className={styles.heroAmount}>{formatPence(total)}</p>
           <div className={styles.spendingFoot}>
             <p className={styles.heroNote}>{count === 1 ? '1 expense' : `${count} expenses`}</p>
-            {isCurrent && <HapticButton className={styles.setBudget} onClick={onSetBudget}>Set budget</HapticButton>}
           </div>
         </section>
       )}

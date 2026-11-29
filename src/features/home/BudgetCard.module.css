@@ -166,30 +166,6 @@
   color: var(--danger-text);
 }
 
-.setWrap {
-  justify-content: center;
-  margin-bottom: 4px;
-}
-
-.set {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--link);
-  font: inherit;
-  font-size: .8125rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.set:active, .set[data-pressed] {
-  opacity: .6;
-}
-
 .empty {
   background: var(--card);
   border: 1px solid var(--card-border);
