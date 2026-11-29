@@ -4,7 +4,7 @@ import { Icon } from './Icon.tsx';
 
 export interface AddButtonProps {
   onClick: () => void;
-  /** Places the button, for example in the middle of the tab bar. */
+  /** Places the button, for example above the right edge of the tab bar. */
   wrapClassName?: string | undefined;
 }
 

@@ -371,6 +371,7 @@ export default function App() {
           key={undoMessage.id}
           message={undoMessage.message}
           actionLabel="Undo"
+          aboveFloatingAction={screen.name === 'home'}
           onAction={() => {
             undoMessage.undo().catch((error: unknown) => console.error('Could not undo', error));
             setUndoMessage(null);

@@ -60,6 +60,28 @@ it('adds an expense with quick add, counts it on home and lists it in Transactio
   expect(screen.getByRole('button', { name: /^Food on the go/ })).toBeTruthy();
 });
 
+it('shows quick add only on Home, including when leaving for a category detail', async () => {
+  render(<App />);
+  expect(await screen.findByRole('button', { name: 'Add expense' })).toBeTruthy();
+
+  for (const name of ['Transactions', 'Reports', 'Settings']) {
+    fireEvent.click(tabs().getByRole('button', { name }));
+    expect(await screen.findByRole('heading', { name, level: 1 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
+    expect(tabs().getAllByRole('button')).toHaveLength(4);
+  }
+
+  fireEvent.click(tabs().getByRole('button', { name: 'Home' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Groceries/ }));
+  expect(await screen.findByRole('heading', { name: 'Groceries', level: 1 })).toBeTruthy();
+  expect(tabs().getByRole('button', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
+
+  fireEvent.click(tabs().getByRole('button', { name: 'Home' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+  expect(await screen.findByRole('dialog', { name: 'Add expense' })).toBeTruthy();
+});
+
 it('closes quick add on Cancel without saving', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add expense' }));

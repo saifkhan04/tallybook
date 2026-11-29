@@ -4,7 +4,7 @@ import styles from './AddRow.module.css';
 
 /**
  * A labelled "+ Add …" row in its own card, used on list pages in Settings, so
- * the round + in the tab bar only ever means "add an expense".
+ * the floating + on Home only ever means "add an expense".
  */
 export function AddRow({ label, onClick }: { label: string; onClick: () => void }) {
   return (
