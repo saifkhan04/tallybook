@@ -27,7 +27,7 @@ const SETTINGS: Tab = {
   screens: ['settings', 'backup', 'recurring', 'budgets', 'ledgers', 'ledgerEdit', 'categories', 'categoryEdit'],
 };
 
-/** The tab bar fixed at the bottom, with the + button in the middle. */
+/** Four tabs fixed at the bottom, with quick add above the right edge on Home. */
 export function TabBar({ screen, onAdd }: TabBarProps) {
   const tab = (t: Tab) => {
     // A category belongs to the tab it was opened from.
@@ -49,9 +49,9 @@ export function TabBar({ screen, onAdd }: TabBarProps) {
     <nav className={styles.bar} aria-label="Tabs">
       {tab(HOME)}
       {tab(TRANSACTIONS)}
-      <AddButton wrapClassName={styles.add} onClick={onAdd} />
       {tab(REPORTS)}
       {tab(SETTINGS)}
+      {screen.name === 'home' && <AddButton wrapClassName={styles.add} onClick={onAdd} />}
     </nav>
   );
 }

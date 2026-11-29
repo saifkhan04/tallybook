@@ -11,6 +11,8 @@ export interface ToastProps {
   onDone: () => void;
   /** How long it stays, in milliseconds. */
   duration?: number;
+  /** Leaves room for a floating action above the tab bar. */
+  aboveFloatingAction?: boolean;
 }
 
 /**
@@ -18,14 +20,14 @@ export interface ToastProps {
  * to Groceries · Undo". It goes away by itself. Give it a new `key` for each
  * message so the timer starts again.
  */
-export function Toast({ message, actionLabel, onAction, onDone, duration = 5000 }: ToastProps) {
+export function Toast({ message, actionLabel, onAction, onDone, duration = 5000, aboveFloatingAction = false }: ToastProps) {
   useEffect(() => {
     const timer = setTimeout(onDone, duration);
     return () => clearTimeout(timer);
   }, [onDone, duration]);
 
   return (
-    <div className={styles.toast} role="status">
+    <div className={`${styles.toast} ${aboveFloatingAction ? styles.aboveFloatingAction : ''}`} role="status">
       <span className={styles.tick}>
         <Icon name="check" size={14} strokeWidth={3} />
       </span>

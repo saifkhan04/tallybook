@@ -9,7 +9,7 @@
   animation: ledger-in 220ms ease-out;
   max-width: 560px;
   margin: 0 auto;
-  padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 112px);
+  padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 152px);
   display: flex;
   flex-direction: column;
   gap: 12px;
