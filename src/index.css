@@ -18,6 +18,25 @@ body {
   overscroll-behavior: none;
 }
 
+/*
+ * Like a native app, interface text can't be selected: otherwise holding a
+ * finger down to drag a row, swipe or pull a sheet starts a blue text
+ * selection with a Copy menu. Text fields still select and paste as normal.
+ */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 button {
   cursor: pointer;
 }
