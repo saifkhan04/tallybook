@@ -166,6 +166,10 @@
   color: var(--danger-text);
 }
 
+.setWrap {
+  align-self: flex-end;
+}
+
 .set {
   display: flex;
   align-items: center;
