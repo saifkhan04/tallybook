@@ -2,7 +2,7 @@
 
 Tally is an expense tracker for logging day-to-day spending and seeing where your money goes.
 
-It is a Progressive Web App (PWA): you install it to the Home Screen straight from the browser on iPhone, Android or desktop, with no app store involved. Data is stored on the device first, so the app is fast and works offline, and it is designed to sync across devices through a user account.
+It is a Progressive Web App (PWA): you install it to the Home Screen straight from the browser on iPhone, Android or desktop, with no app store involved. This phase is for use on one iPhone: data stays on the device, the app works offline, and manual backups keep a separate copy. Accounts and device sync are deferred.
 
 > **Status:** early development. The app shell and tooling are in place; features are being built.
 
@@ -13,9 +13,9 @@ It is a Progressive Web App (PWA): you install it to the Home Screen straight fr
 | App | React 19 + TypeScript, built with Vite |
 | PWA | `vite-plugin-pwa` (manifest and service worker) |
 | Local data | IndexedDB (offline-first), planned |
-| Sync and auth | Supabase (Postgres + Auth + row-level security), planned |
+| Sync and auth | Deferred; no account required for this phase |
 | Lint and tests | oxlint, Vitest + Testing Library |
-| Hosting | Static hosting such as Cloudflare Pages, planned |
+| Hosting | GitHub Pages over HTTPS, deployed with GitHub Actions |
 
 ## Getting started
 
@@ -64,6 +64,16 @@ VS Code users will be offered the recommended extensions (oxlint and Vitest) whe
 3. Tap **Share → Add to Home Screen**, and keep **Open as Web App** on.
 
 Plain `http` is enough to check the look and layout. Offline mode and the install prompt need HTTPS, so for those use a tunnel such as `cloudflared` or a preview deploy.
+
+### GitHub Pages
+
+The production address is <https://saifkhan04.github.io/tallybook/>. In the repository's **Settings → Pages**, choose **GitHub Actions** as the publishing source. The Deploy to GitHub Pages workflow checks and builds the app on pushes to `main`, then publishes only `dist/`. Pull requests check both the local and Pages builds.
+
+The Pages build uses `npm run build -- --mode github-pages`, which sets the asset base to `/tallybook/`. Screen links use fragments, for example `/tallybook/#/transactions`, so opening or refreshing a screen doesn't require a server rewrite. The manifest, icons and service worker stay under `/tallybook/`. Normal development and builds keep the existing root paths.
+
+On iPhone, open the production address in Safari, then **Share → Add to Home Screen**. A new address has separate storage: back up the current installed app first, and restore that backup inside the new Home Screen app. Keep manual backups; hosting doesn't store expenses on GitHub. Test opening the installed app on mobile data, reopening it in airplane mode, and cancelling a backup share without changing Last backup.
+
+If a release breaks a key flow, revert its code change with a new pull request and redeploy. Keep the same production address so the phone keeps its database; don't erase the app or its data to roll back a release.
 
 ### iOS PWA layout rule
 
