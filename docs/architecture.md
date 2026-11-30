@@ -4,10 +4,10 @@ How Tally is built, and the rules that keep it maintainable as it grows. Read th
 
 ## Goals
 
-1. **Fast and offline.** Every screen reads from the phone's own database, so the app opens instantly and works with no signal. The network is only used for sync.
-2. **Never lose data.** Local storage is marked persistent, sync keeps a copy in the cloud, and a full backup can be exported at any time.
+1. **Fast and offline.** Every screen reads from the phone's own database, so the app opens instantly and works with no signal. HTTPS hosting delivers the app and its updates; device sync is deferred.
+2. **Keep a separate backup.** The app requests persistent local storage and can export a full backup at any time. This phase has no cloud copy: manual backups are required to recover from losing the device or its stored data.
 3. **Simple to change.** Business rules live in plain TypeScript with tests, away from React and the database, so screens can be redesigned without touching the rules.
-4. **Ready for later phases.** Phase 1 is one person on their own devices. The data model already has an owner on every row, so accounts (phase 2) and shared ledgers (phase 3) add rules rather than a rewrite.
+4. **Ready for later phases.** This phase is one person using their iPhone. The data model already has an owner on every row, so later accounts, device sync and shared ledgers add rules rather than a rewrite.
 
 ## Product model
 
@@ -43,7 +43,7 @@ These are the words used in code, the database and the UI.
 | Install and offline | Progressive web app via `vite-plugin-pwa` | Installs from Safari to the Home Screen, with no App Store. The service worker caches the app for offline use. |
 | Local database | IndexedDB through **Dexie** | Dexie adds versioned schema upgrades, indexes and live queries that update the screen when data changes. |
 | Cloud and sign-in | **Supabase** (Postgres, Auth, row-level security) | Free tier, a real SQL database, and per-row access rules that already fit phases 2 and 3. |
-| Hosting | **Cloudflare Pages** | Free static hosting over HTTPS, with a preview link for every pull request. |
+| Hosting | **GitHub Pages** | Static hosting over HTTPS from the existing GitHub repository; GitHub Actions checks, builds and publishes `dist/` on pushes to `main`. |
 | Routing | **React Router** (declarative mode) | Four tabs plus detail screens. Back-swipe and links work as on any website. |
 | Styling | Plain CSS with custom properties, and CSS Modules per component | No extra library. Design tokens (colours, spacing, type) live in one file, and light and dark themes swap the token values. |
 | Budget import | A Node script in `scripts/`, using **fflate** to unzip the `.xlsx` | The import runs once, so it stays out of the app. The script turns Budget's export into a Tally backup file, which the app restores. |
@@ -156,7 +156,7 @@ Because of the predictable IDs, the catch-up can run any number of times, on any
 
 ## Sync
 
-Phase 1 syncs one person's data across their own devices.
+Deferred beyond the current iPhone-only phase. The following is the proposed future design for syncing one person's data across their own devices; it is not implemented or required for hosting.
 
 - **Every row has** `ownerId`, `updatedAt` (set by the device), `deletedAt` (set instead of deleting, so deletions sync too) and `serverUpdatedAt` (set by the database).
 - **Push.** Rows changed since the last sync are sent to Supabase in batches (upsert).

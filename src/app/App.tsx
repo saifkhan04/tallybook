@@ -42,7 +42,7 @@ import type { Recurring } from '../domain/recurring.ts';
 import { formatPence } from '../domain/money.ts';
 import { Sheet } from '../ui/Sheet.tsx';
 import { Toast } from '../ui/Toast.tsx';
-import { navigate, paths, useScreen } from './router.ts';
+import { homeUrl, navigate, paths, useScreen } from './router.ts';
 import { TabBar } from './TabBar.tsx';
 import { useLedgerParam } from './useLedgerParam.ts';
 import { useSystemTheme } from './theme.ts';
@@ -216,7 +216,7 @@ export default function App() {
             today={today}
             fromWelcome
             onBack={() => navigate(paths.home)}
-            onRestored={() => window.location.replace('/')}
+            onRestored={() => window.location.replace(homeUrl())}
           />
         ) : (
           <WelcomeScreen onStartEmpty={openNewLedger} onRestore={() => navigate(paths.backup)} />
@@ -293,7 +293,7 @@ export default function App() {
           onOpenLedgers={() => navigate(paths.ledgers)}
           onOpenBudgets={() => navigate(paths.budgets)}
           // Start again from Welcome with nothing left over in memory.
-          onErased={() => window.location.replace('/')}
+          onErased={() => window.location.replace(homeUrl())}
         />
       )}
       {screen.name === 'ledgers' && (
@@ -363,7 +363,7 @@ export default function App() {
           today={today}
           onBack={() => navigate(paths.settings)}
           // Start again from the restored data: reload on home, which also runs the recurring catch-up.
-          onRestored={() => window.location.replace('/')}
+          onRestored={() => window.location.replace(homeUrl())}
         />
       )}
       {undoMessage && (

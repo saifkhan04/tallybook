@@ -47,14 +47,24 @@ const CHANGE = 'tally:navigate';
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener('popstate', onChange);
+  window.addEventListener('hashchange', onChange);
   window.addEventListener(CHANGE, onChange);
   return () => {
     window.removeEventListener('popstate', onChange);
+    window.removeEventListener('hashchange', onChange);
     window.removeEventListener(CHANGE, onChange);
   };
 };
 
-const currentLocation = () => window.location.pathname + window.location.search;
+// Subpath hosting uses fragment routes so opening or refreshing any screen
+// requests the same index.html, without needing server-side route rewrites.
+const usesHashRouting = () => import.meta.env.BASE_URL !== '/';
+const currentLocation = () => usesHashRouting()
+  ? window.location.hash.slice(1) || '/'
+  : window.location.pathname + window.location.search;
+
+/** The app's entry address, including its hosting subdirectory. */
+export const homeUrl = () => import.meta.env.BASE_URL;
 
 /** Reads the screen from a URL's path and query. Unknown paths show home. */
 export function screenFor(location: string): Screen {
@@ -96,7 +106,12 @@ export function useScreen(): Screen {
  */
 export function navigate(path: string, options: { replace?: boolean } = {}): void {
   if (path === currentLocation()) return;
-  const url = new URL(path, window.location.origin);
+  const url = new URL(usesHashRouting() ? homeUrl() : path, window.location.origin);
+  if (usesHashRouting()) {
+    // Keep the chosen ledger outside the route, where useLedgerParam reads it.
+    url.search = window.location.search;
+    url.hash = path;
+  }
   if (options.replace) window.history.replaceState(null, '', url);
   else window.history.pushState(null, '', url);
   window.dispatchEvent(new Event(CHANGE));
